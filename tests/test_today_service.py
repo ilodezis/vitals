@@ -626,3 +626,9 @@ async def test_attention_sorts_by_severity_and_preserves_freshness(db_session):
 
     assert messages == ["block_new", "block_old", "warn_new", "warn_old", "info_new", "info_old"]
 
+
+
+def test_fallback_narrative_dates_a_stale_weight():
+    old = (today_local() - timedelta(days=7)).isoformat()
+    text = today_service._fallback_narrative({"weight": {"latest_kg": 97.4, "latest_date": old}}, None)
+    assert "7" in text and text != today_service._fallback_narrative({"weight": {"latest_kg": 97.4}}, None)

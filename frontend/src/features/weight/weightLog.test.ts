@@ -39,14 +39,37 @@ describe('saveWeight', () => {
   })
 
   it('writes to the day the server calls today', async () => {
-    const client = clientWithToday()
-    POST.mockResolvedValue({ data: { id: 7, created: true } })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 29, 9, 0))
+    try {
+      const client = clientWithToday()
+      POST.mockResolvedValue({ data: { id: 7, created: true } })
 
-    await saveWeight(client, 85.5, { override: true })
+      await saveWeight(client, 85.5, { override: true })
 
-    expect(POST).toHaveBeenCalledExactlyOnceWith('/api/v1/weight/logs', {
-      body: { date: '2026-09-29', weight_kg: 85.5, override: true },
-    })
+      expect(POST).toHaveBeenCalledExactlyOnceWith('/api/v1/weight/logs', {
+        body: { date: '2026-09-29', weight_kg: 85.5, override: true },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not file a morning weight on yesterday from a stale cache', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 8, 30, 8, 5))
+    try {
+      const client = clientWithToday() // still says 2026-09-29
+      POST.mockResolvedValue({ data: { id: 7, created: true } })
+
+      await saveWeight(client, 85.5, { override: false })
+
+      expect(POST).toHaveBeenCalledExactlyOnceWith('/api/v1/weight/logs', {
+        body: { date: '2026-09-30', weight_kg: 85.5, override: false },
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('asks the server again once it is saved, for the day and for the rail', async () => {

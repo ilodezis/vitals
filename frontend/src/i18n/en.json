@@ -498,7 +498,7 @@
   "app.nutrition.today": "Today",
   "app.nutrition.today_meals": "Meals for today",
   "app.off_short": "off",
-  "app.offline_toast": "No connection — will save when online",
+  "app.offline_toast": "No connection — nothing saves until you are back online",
   "app.on_short": "on",
   "app.photo_original": "Original",
   "app.rail.days_ago": "{n} d ago",

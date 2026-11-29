@@ -30,6 +30,9 @@
   gap: 8px;
   margin-top: 6px;
 }
+/* A reading that is not today's says how old it is. */
+.today-figs > .f-weight .f-age { color: var(--muted); }
+.today-figs > .f-weight .f-age.stale { color: var(--warn); }
 .today-figs > *:nth-child(even) { padding: 14px var(--s4) 14px 0; border-left: 0; }
 .today-figs > *:nth-child(odd):not(.f-weight) { padding: 14px 0 14px var(--s4); border-left: 1px solid var(--line); }
 .today-figs > :not(.f-weight) .go { display: none; }

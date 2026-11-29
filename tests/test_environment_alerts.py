@@ -187,7 +187,8 @@ async def test_the_badge_stays_until_the_air_is_clearly_better_and_then_one_note
     t2 = t1 + timedelta(minutes=4)
     await lay(db_session, t2, co2=[(4, 1100)])
     (ok,) = await _evaluate(db_session, notifier, t2)
-    assert notifier.sent[-1] == "Воздух в норме: 1100 ppm"
+    # 1100 is past the alarm but still over the line the screen calls stuffy.
+    assert notifier.sent[-1] == "Уже лучше: CO₂ 1100 ppm, но ещё душновато"
     assert ok.dedupe_key.endswith(":ok")
     assert "env_co2_bad" not in await _active(db_session)
 
@@ -361,6 +362,29 @@ async def test_warn_level_co2_is_a_badge_without_a_message(db_session):
     badge = (await _active(db_session))["env_co2_warn"]
     assert badge.severity == "info" and notifier.sent == []
     assert "env_co2_bad" not in await _active(db_session)
+
+
+async def test_back_to_normal_says_normal_only_below_the_stuffy_line(db_session):
+    notifier = FakeNotifier()
+    await lay(db_session, NOW, co2=[(10, 1500)])
+    await _evaluate(db_session, notifier, NOW)
+    t1 = NOW + timedelta(minutes=10)
+    await lay(db_session, t1, co2=[(4, 850)])
+    await _evaluate(db_session, notifier, t1)
+    assert notifier.sent[-1] == "Воздух в норме: 850 ppm"
+
+
+async def test_the_stuffy_badge_clears_when_the_screen_stops_calling_it_stuffy(db_session):
+    """At 950 ppm the environment screen reads normal; the Today badge must not still say
+    CO₂ is above 1000."""
+    notifier = FakeNotifier()
+    await lay(db_session, NOW, co2=[(16, 1100)])
+    await _evaluate(db_session, notifier, NOW)
+    assert "env_co2_warn" in await _active(db_session)
+    t1 = NOW + timedelta(minutes=10)
+    await lay(db_session, t1, co2=[(4, 950)])
+    await _evaluate(db_session, notifier, t1)
+    assert "env_co2_warn" not in await _active(db_session)
 
 
 @pytest.mark.parametrize(

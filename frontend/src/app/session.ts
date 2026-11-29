@@ -23,18 +23,26 @@ export const sessionQuery = queryOptions({
 
 export const useSession = (): SessionView => useSuspenseQuery(sessionQuery).data
 
-/** Server-authoritative local date (`VITALS_TIMEZONE`) from `/api/v1/session`, with a safe
- *  local-calendar fallback for isolated component tests where session isn't prefetched. */
+/** Today's date for a new entry, given the server's date as last read.
+ *
+ *  The server's date (`VITALS_TIMEZONE`) wins — except when it is behind the device's calendar.
+ *  The date never runs backwards, so that only means the reading is stale: the app was opened in
+ *  the morning from a cache written last night, and a weight saved before the refetch landed
+ *  would go on yesterday and push yesterday's reading out. */
+export function freshTodayIso(serverToday: string | undefined, now: Date = new Date()): string {
+  const device = toIsoDate(now)
+  if (!serverToday) return device
+  return serverToday < device ? device : serverToday
+}
+
+/** The local date (see `freshTodayIso`), with a local-calendar fallback for isolated component
+ *  tests where session isn't prefetched. */
 export const useToday = (): Date => {
-  const { data } = useQuery({ ...sessionQuery, retry: false })
-  return useMemo(() => {
-    if (data?.today) return parseIsoDate(data.today)
-    const now = new Date()
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  }, [data?.today])
+  const iso = useTodayIso()
+  return useMemo(() => parseIsoDate(iso), [iso])
 }
 
 export const useTodayIso = (): string => {
   const { data } = useQuery({ ...sessionQuery, retry: false })
-  return useMemo(() => data?.today ?? toIsoDate(new Date()), [data?.today])
+  return freshTodayIso(data?.today)
 }

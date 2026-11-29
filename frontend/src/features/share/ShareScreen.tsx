@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ok, failText } from '@/api/client'
 import { OptionGroup } from '@/components/controls/Choices'
+import { ConfirmButton } from '@/components/controls/ConfirmButton'
 import { Badge } from '@/components/controls/Marks'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { toast } from '@/components/controls/toast'
@@ -453,13 +454,14 @@ export default function ShareScreen() {
                             <Icon name="trash" />
                           </button>
                         ) : (
-                          <button
-                            type="button"
-                            className="ghost danger"
-                            onClick={() => handleRevoke(s.id)}
-                          >
-                            {t('share.revoke_action')}
-                          </button>
+                          // No undo: a revoked link is dead for the doctor holding it.
+                          <ConfirmButton
+                            text
+                            icon="x"
+                            className="danger"
+                            label={t('share.revoke_action')}
+                            onConfirm={() => void handleRevoke(s.id)}
+                          />
                         )}
                       </span>
                     </div>

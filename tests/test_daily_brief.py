@@ -957,3 +957,19 @@ async def test_test_send_without_a_channel_says_so(auth_client, db_session, monk
     r = await auth_client.post("/api/v1/reports/briefs/test")
     assert r.status_code == 400
     assert "telegram_bot_not_configured" in r.text
+
+
+def test_a_weight_that_is_not_todays_says_how_old_it_is():
+    day = date(2026, 11, 29)
+    assert compose.weight_age_suffix("2026-11-29", day) == ""
+    assert compose.weight_age_suffix("2026-11-28", day) == " (вчера)"
+    assert compose.weight_age_suffix("2026-11-22", day) == " (7 дн назад)"
+    assert compose.weight_age_suffix(None, day) == ""
+
+
+def test_the_brief_header_dates_a_stale_weight():
+    from vitals.utils.timeutils import today_local
+
+    old = (today_local() - timedelta(days=7)).isoformat()
+    text = compose.render(compose.header_blocks({"weight": {"latest_kg": 97.4, "latest_date": old}}))
+    assert "дн назад" in text

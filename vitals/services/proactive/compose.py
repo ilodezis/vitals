@@ -24,6 +24,8 @@ from dataclasses import dataclass
 from datetime import date as date_type, datetime
 from typing import Iterable, Optional
 
+from vitals.utils.timeutils import today_local
+
 # Block kinds (also the priority ladder below).
 KIND_GARMIN = "garmin"
 KIND_ENVIRONMENT = "environment"  # last night's bedroom air
@@ -223,6 +225,21 @@ def _is_fresh(value, on_date: date_type) -> bool:
     return parsed is not None and (on_date - parsed).days <= FRESH_DAYS
 
 
+def weight_age_suffix(latest_date, on_date: Optional[date_type] = None) -> str:
+    """An "N days ago" suffix (in Russian, like the rest of the brief) after a
+    weight that is not today's; "" for today's.
+
+    ``latest_kg`` is the newest weigh-in ever, so a bare number reads as this
+    morning's even when the scale has gone quiet for a week."""
+    parsed = _parse_date(latest_date)
+    if parsed is None:
+        return ""
+    days = ((on_date or today_local()) - parsed).days
+    if days <= 0:
+        return ""
+    return " (вчера)" if days == 1 else f" ({days} дн назад)"
+
+
 def header_blocks(ctx: dict) -> list[Block]:
     """The deterministic header: recovery numbers, then weight and its trend.
 
@@ -273,7 +290,7 @@ def header_blocks(ctx: dict) -> list[Block]:
     weight = ctx.get("weight") or {}
     wparts = []
     if weight.get("latest_kg") is not None:
-        wparts.append(f"Вес {_num(weight['latest_kg'])} кг")
+        wparts.append(f"Вес {_num(weight['latest_kg'])} кг{weight_age_suffix(weight.get('latest_date'))}")
     slope = weight.get("trend_kg_per_week")
     if slope is not None:
         wparts.append(f"тренд {slope:+.2f} кг/нед")

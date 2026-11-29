@@ -553,7 +553,15 @@ def _fallback_narrative(ctx: dict, calories: Optional[float]) -> str:
     garmin = ctx.get("garmin") or {}
     parts = []
     if weight.get("latest_kg") is not None:
-        parts.append(t("today.said_weight", value=_num(weight["latest_kg"])))
+        said = t("today.said_weight", value=_num(weight["latest_kg"]))
+        # The newest weigh-in ever: say when, or a week-old number reads as today's.
+        latest = _as_date(weight["latest_date"]) if weight.get("latest_date") else None
+        age = (today_local() - latest).days if latest is not None else 0
+        if age == 1:
+            said += f" ({t('app.yesterday_word').lower()})"
+        elif age > 1:
+            said += f" ({t('app.rail.days_ago', n=age)})"
+        parts.append(said)
     if weight.get("trend_kg_per_week") is not None:
         parts.append(t("today.said_trend", value=_signed(weight["trend_kg_per_week"])))
     for key in ("sleep_score", "hrv_avg"):

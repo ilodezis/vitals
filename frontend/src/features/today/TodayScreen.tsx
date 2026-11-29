@@ -17,9 +17,10 @@ import { useScreen } from '@/components/shell/ScreenFrame'
 import { requestNewEvent } from '@/features/timeline/newEventIntent'
 import { WeightForm } from '@/features/weight/WeightForm'
 import { useLastWeighed } from '@/features/weight/useLastWeighed'
+import { useLatestWeight } from '@/features/weight/weightLog'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
-import { fullDate, longDate, parseIsoDate, relativeDay } from '@/lib/dates'
+import { daysBetween, fullDate, longDate, parseIsoDate, relativeDay } from '@/lib/dates'
 import { formatCompact, formatInt, formatNumber, formatPercent, formatSigned } from '@/lib/format'
 import { prefersReducedMotion } from '@/lib/motion'
 import { durationText } from '@/lib/units'
@@ -111,6 +112,10 @@ export default function TodayScreen() {
   const leadWords = lead.split(' ').length
 
   const weight = figureOf(view, 'weight')
+  // The big number is the latest reading, which can be a week old: say so, or the screen
+  // hides that the weigh-ins stopped.
+  const latestWeighIn = useLatestWeight().date
+  const weightAgeDays = latestWeighIn === null ? 0 : daysBetween(parseIsoDate(latestWeighIn), today)
   const sleep = figureOf(view, 'sleep_score')
   const hrv = figureOf(view, 'hrv_avg')
   const battery = figureOf(view, 'body_battery_high')
@@ -166,6 +171,9 @@ export default function TodayScreen() {
             </div>
             <div className="f-l">
               {t('today.metric_weight')}
+              {weightAgeDays > 0 && (
+                <span className={cx('f-age', weightAgeDays >= 3 && 'stale')}>{weightAgeDays === 1 ? t('app.yesterday_word').toLowerCase() : t('app.rail.days_ago', { n: weightAgeDays })}</span>
+              )}
               {trend !== null && (
                 <>
                   {' '}

@@ -90,6 +90,18 @@ def _limit(value: float) -> str:
     return f"{value:g}"
 
 
+def _co2_ok_text(value: float, cfg: env_settings.EnvSettings) -> str:
+    """The follow-up to a stuffy-room alarm once the room drops below it.
+
+    The alarm releases under ``co2_bad`` with some margin, which can still be
+    above ``co2_warn`` — the line the environment screen already calls stuffy.
+    Saying "back to normal" there contradicts the screen, so it says so only
+    when it is true."""
+    if value >= cfg.co2_warn:
+        return f"Уже лучше: CO₂ {round(value)} ppm, но ещё душновато"
+    return f"Воздух в норме: {round(value)} ppm"
+
+
 @dataclass(frozen=True)
 class Rule:
     key: str
@@ -104,7 +116,7 @@ class Rule:
     # Telegram: ``None`` = badge only. Both take the current value.
     cooldown_h: Optional[float] = None
     text: Optional[Callable[[float], str]] = None
-    ok_text: Optional[Callable[[float], str]] = None
+    ok_text: Optional[Callable[[float, env_settings.EnvSettings], str]] = None
 
     def breached(self, value: float, cfg: env_settings.EnvSettings) -> bool:
         limit = self.trigger(cfg)
@@ -125,12 +137,15 @@ RULES: tuple[Rule, ...] = (
         trigger=lambda c: c.co2_bad, release=lambda c: c.co2_bad * 0.9,
         cooldown_h=2,
         text=lambda v: f"Душно: CO₂ {round(v)} ppm. Открой окно минут на 10.",
-        ok_text=lambda v: f"Воздух в норме: {round(v)} ppm",
+        ok_text=_co2_ok_text,
     ),
     Rule(
         key="env_co2_warn", metric="co2", above=True, strict=False, window_min=15,
         severity=Severity.INFO.value, i18n_key="alert.env_co2_warn",
-        trigger=lambda c: c.co2_warn, release=lambda c: c.co2_warn * 0.9,
+        # Badge only, never a message, so only a sensor-noise margin under the line:
+        # the Today badge clears about when the environment screen stops calling the
+        # room stuffy, instead of lingering 100 ppm into what it reads as normal.
+        trigger=lambda c: c.co2_warn, release=lambda c: c.co2_warn * 0.97,
     ),
     Rule(
         key="env_temp_high", metric="temp", above=True, strict=False, window_min=15,
@@ -138,7 +153,7 @@ RULES: tuple[Rule, ...] = (
         trigger=lambda c: c.temp_day_max + 1, release=lambda c: c.temp_day_max + 0.5,
         cooldown_h=3,
         text=lambda v: f"В комнате {_temp(v)} °C, жарковато.",
-        ok_text=lambda v: f"Температура в норме: {_temp(v)} °C",
+        ok_text=lambda v, c: f"Температура в норме: {_temp(v)} °C",
     ),
     Rule(
         key="env_temp_low", metric="temp", above=False, strict=False, window_min=15,
@@ -146,7 +161,7 @@ RULES: tuple[Rule, ...] = (
         trigger=lambda c: c.temp_day_min - 1, release=lambda c: c.temp_day_min - 0.5,
         cooldown_h=3,
         text=lambda v: f"В комнате {_temp(v)} °C, прохладно.",
-        ok_text=lambda v: f"Температура в норме: {_temp(v)} °C",
+        ok_text=lambda v, c: f"Температура в норме: {_temp(v)} °C",
     ),
     Rule(
         key="env_rh_low", metric="rh", above=False, strict=True, window_min=60,
@@ -154,7 +169,7 @@ RULES: tuple[Rule, ...] = (
         trigger=lambda c: c.rh_alert_low, release=lambda c: c.rh_alert_low * 1.1,
         cooldown_h=6,
         text=lambda v: f"Сухой воздух: {round(v)}%.",
-        ok_text=lambda v: f"Влажность в норме: {round(v)}%",
+        ok_text=lambda v, c: f"Влажность в норме: {round(v)}%",
     ),
     Rule(
         key="env_rh_high", metric="rh", above=True, strict=True, window_min=60,
@@ -162,7 +177,7 @@ RULES: tuple[Rule, ...] = (
         trigger=lambda c: c.rh_alert_high, release=lambda c: c.rh_alert_high * 0.9,
         cooldown_h=6,
         text=lambda v: f"Влажно: {round(v)}%.",
-        ok_text=lambda v: f"Влажность в норме: {round(v)}%",
+        ok_text=lambda v, c: f"Влажность в норме: {round(v)}%",
     ),
 )
 
@@ -267,7 +282,7 @@ async def _send_breach(
 
 async def _send_ok(
     session: AsyncSession, notifier: Any, rule: Rule, episode: Optional[str], value: float,
-    local_now: datetime,
+    local_now: datetime, cfg: env_settings.EnvSettings,
 ) -> Optional[Notification]:
     """One "back to normal" — only for an episode that actually spoke, and only
     once. ``episode`` is the one that just ended; when its badge was dismissed and
@@ -284,7 +299,7 @@ async def _send_ok(
     return await delivery.send(
         session,
         notifier,
-        text=rule.ok_text(value),
+        text=rule.ok_text(value, cfg),
         category=delivery.CATEGORY_ENVIRONMENT,
         dedupe_key=f"{last.dedupe_key}:ok",
         now=local_now,
@@ -342,7 +357,7 @@ async def _run_rule(
         if began is not None and now - began <= timedelta(minutes=OK_MESSAGE_WINDOW_MIN):
             row = await _send_ok(
                 session, notifier, rule, alert.entity_ref if alert is not None else None,
-                values[-1][1], local_now,
+                values[-1][1], local_now, cfg,
             )
             if row is not None:
                 sent.append(row)

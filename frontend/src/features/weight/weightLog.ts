@@ -10,7 +10,7 @@ import { api, ok } from '@/api/client'
 import { applyLoggedWeight } from '@/features/today/optimistic'
 import { todayQuery } from '@/features/today/useTodayView'
 import type { TodayView } from '@/features/today/types'
-import { toIsoDate } from '@/lib/dates'
+import { freshTodayIso } from '@/app/session'
 
 interface Vars {
   kg: number
@@ -66,7 +66,7 @@ export async function saveWeight(
   kg: number,
   { override }: { override: boolean },
 ): Promise<{ undo: (() => Promise<void>) | undefined }> {
-  const date = queryClient.getQueryData(todayQuery.queryKey)?.date ?? toIsoDate(new Date())
+  const date = freshTodayIso(queryClient.getQueryData(todayQuery.queryKey)?.date)
   const saved = await new MutationObserver(queryClient, logWeightMutation(queryClient)).mutate({ kg, date, override })
   if (!saved.created) return { undo: undefined }
   return {

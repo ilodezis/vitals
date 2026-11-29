@@ -498,7 +498,7 @@
   "app.nutrition.today": "Сегодня",
   "app.nutrition.today_meals": "Приёмы за сегодня",
   "app.off_short": "выкл",
-  "app.offline_toast": "Нет сети — сохраню, когда появится",
+  "app.offline_toast": "Нет сети — пока она не вернётся, записи не сохранятся",
   "app.on_short": "вкл",
   "app.photo_original": "Оригинал",
   "app.rail.days_ago": "{n} дн назад",
