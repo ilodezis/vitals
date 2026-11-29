@@ -1,7 +1,7 @@
 """``/api/v1/supplements`` — Supplements catalog endpoints."""
 from __future__ import annotations
 
-from fastapi import Depends, Response, status
+from fastapi import Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vitals.services import supplements_service
@@ -10,6 +10,7 @@ from web.api.schemas.supplements import (
     SupplementCreate,
     SupplementCreated,
     SupplementItem,
+    SupplementRemoved,
     SupplementToggle,
     SupplementUpdate,
     SupplementsView,
@@ -113,12 +114,14 @@ async def toggle_supplement(
     return SupplementItem.model_validate(item)
 
 
-@router.delete("/{supplement_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{supplement_id}", response_model=SupplementRemoved)
 async def delete_supplement(
     supplement_id: int, db: AsyncSession = Depends(get_session)
 ):
-    """Delete a supplement from the catalog."""
-    if not await supplements_service.delete_supplement(db, supplement_id):
+    """Take a supplement out of the catalog. One ever taken is archived (switched
+    off, intake history kept); one never taken is deleted."""
+    result = await supplements_service.remove_supplement(db, supplement_id)
+    if result is None:
         return not_found()
     await db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    return SupplementRemoved(result=result)

@@ -79,9 +79,10 @@ async def test_add_list_toggle_delete(db_session):
     active_only = await supplements_service.list_supplements(db_session, active_only=True)
     assert s.id not in [x.id for x in active_only]
 
+    # Taken once, so deleting archives it rather than erasing its history.
     assert await supplements_service.delete_supplement(db_session, s.id) is True
     await db_session.commit()
-    assert len(await supplements_service.list_supplements(db_session)) == 0
+    assert [x.id for x in await supplements_service.list_supplements(db_session)] == [s.id]
 
 
 async def test_resolver_shape(db_session):

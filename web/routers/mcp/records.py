@@ -182,7 +182,9 @@ async def delete_record(domain: str, record_id: int | str, confirm: bool = False
     skincare_photo (a face photo and its file), skincare_observation,
     skincare_day_flags (one day's conflict-flag row — the old hand-filled
     checklist; ticks are taken back with ``save_skincare(entry="check",
-    done=false)``, not here), supplements (a catalog entry), genetics (a variant),
+    done=false)``, not here), supplements (a catalog entry; one that was ever
+    taken is switched off instead and its intake history kept — only a never-taken
+    entry is really deleted), genetics (a variant),
     signals (one parsed signal — the raw message stays in the lake; for a whole
     batch parsed wrongly use ``save_signal(entry="misparse")`` instead).
 

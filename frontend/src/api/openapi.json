@@ -11410,6 +11410,23 @@
         "title": "SupplementItem",
         "type": "object"
       },
+      "SupplementRemoved": {
+        "properties": {
+          "result": {
+            "enum": [
+              "deleted",
+              "archived"
+            ],
+            "title": "Result",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "SupplementRemoved",
+        "type": "object"
+      },
       "SupplementToggle": {
         "properties": {
           "active": {
@@ -20277,7 +20294,7 @@
     },
     "/api/v1/supplements/{supplement_id}": {
       "delete": {
-        "description": "Delete a supplement from the catalog.",
+        "description": "Take a supplement out of the catalog. One ever taken is archived (switched\noff, intake history kept); one never taken is deleted.",
         "operationId": "delete_supplement",
         "parameters": [
           {
@@ -20291,7 +20308,14 @@
           }
         ],
         "responses": {
-          "204": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplementRemoved"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "401": {

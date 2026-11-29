@@ -247,10 +247,20 @@ async def test_full_backup_round_trips_the_periods(db_session, on_day):
     ]
 
 
-async def test_deleting_a_supplement_takes_its_history_with_it(db_session, on_day):
+async def test_deleting_a_taken_supplement_keeps_its_history(db_session, on_day):
     row = await supplements_service.add_supplement(db_session, name="Zinc")
     await db_session.commit()
-    assert await supplements_service.delete_supplement(db_session, row.id)
+    assert await supplements_service.remove_supplement(db_session, row.id) == "archived"
     await db_session.commit()
-    assert (await db_session.execute(select(SupplementPeriod))).scalars().all() == []
+    await db_session.refresh(row)
+    assert row.active is False
+    assert len((await db_session.execute(select(SupplementPeriod))).scalars().all()) == 1
+
+
+async def test_deleting_a_never_taken_supplement_removes_it(db_session, on_day):
+    row = await supplements_service.add_supplement(db_session, name="Typo", active=False)
+    await db_session.commit()
+    assert await supplements_service.remove_supplement(db_session, row.id) == "deleted"
+    await db_session.commit()
+    assert await supplements_service.list_supplements(db_session) == []
 

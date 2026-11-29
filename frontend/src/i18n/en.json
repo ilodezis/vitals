@@ -2530,6 +2530,7 @@
   "supplements.timing_label": "Timing",
   "supplements.timing_placeholder": "Morning, Daytime, Evening…",
   "supplements.to_archive": "Archive",
+  "supplements.toast_archived": "You took it before, so it moved to the archive with its history",
   "supplements.unarchive_title": "Restore from archive",
   "sync.day_few": "days",
   "sync.day_many": "days",

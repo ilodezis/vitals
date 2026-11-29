@@ -77,11 +77,22 @@ async def test_supplements_crud(auth_client):
     assert len(data["archived"]) == 1
     assert data["archived"][0]["id"] == supp_id
 
-    # 5. Delete
+    # 5. Delete — it was taken, so it stays archived with its history
     r = await auth_client.delete(f"{URL}/{supp_id}")
-    assert r.status_code == 204
+    assert r.status_code == 200
+    assert r.json() == {"result": "archived"}
 
     r = await auth_client.get(URL)
     data = r.json()
-    assert data["totalCount"] == 0
-    assert len(data["archived"]) == 0
+    assert len(data["archived"]) == 1
+
+
+async def test_delete_never_taken_supplement_removes_it(auth_client):
+    r = await auth_client.post(URL, json={"name": "Опечатка", "active": False})
+    assert r.status_code == 201
+    supp_id = r.json()["id"]
+    r = await auth_client.delete(f"{URL}/{supp_id}")
+    assert r.status_code == 200
+    assert r.json() == {"result": "deleted"}
+    r = await auth_client.get(URL)
+    assert r.json()["totalCount"] == 0

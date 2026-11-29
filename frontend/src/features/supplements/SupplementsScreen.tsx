@@ -137,10 +137,10 @@ export default function SupplementsScreen() {
 
   const handleDelete = async (item: SupplementItem) => {
     try {
-      await ok(api.DELETE('/api/v1/supplements/{supplement_id}', {
+      const removed = await ok(api.DELETE('/api/v1/supplements/{supplement_id}', {
         params: { path: { supplement_id: item.id } },
       }))
-      toast(t('common.deleted'))
+      toast(removed.result === 'archived' ? t('supplements.toast_archived') : t('common.deleted'))
       refresh()
     } catch (err) {
       toast(failText(err, t('app.delete_failed')), { icon: 'warn' })

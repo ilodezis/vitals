@@ -80,6 +80,66 @@ def _source_priority(source: str) -> int:
     return _SOURCE_PRIORITY.get(source, 1)
 
 
+# ── Rejected imports ──────────────────────────────────────────────────────────
+# Garmin's daily bundle repeats a weigh-in on every poll, and when export to
+# Garmin is on it repeats Vitals' own weight back as well. A deleted weight would
+# therefore return within hours — re-imported, or promoted from the Garmin copy
+# kept under it. Each deleted active weight is remembered here per date, and a
+# passive import of the same value for that date is ignored from then on. A
+# different value (a new weigh-in) still comes through.
+REJECTED_IMPORTS_SETTING = "weight.rejected_imports"
+_REJECTED_KEEP_DAYS = 400
+_REJECTED_TOLERANCE_KG = 0.05
+
+
+def _is_passive(source: str) -> bool:
+    """A device import rather than a direct measurement (see ``_SOURCE_PRIORITY``)."""
+    return _source_priority(source) < 2
+
+
+def _same_reading(left: float, right: float) -> bool:
+    return math.isclose(left, right, rel_tol=0.0, abs_tol=_REJECTED_TOLERANCE_KG)
+
+
+async def _rejected_values(session: AsyncSession) -> dict[str, list[float]]:
+    from vitals.models.app_settings import AppSetting
+
+    setting = await session.get(AppSetting, REJECTED_IMPORTS_SETTING)
+    if setting is None or not isinstance(setting.value, dict):
+        return {}
+    return {
+        str(day): [float(v) for v in values if isinstance(v, (int, float))]
+        for day, values in setting.value.items()
+        if isinstance(values, list)
+    }
+
+
+async def _remember_rejected(session: AsyncSession, on_date: date_type, weight_kg: float) -> None:
+    from vitals.models.app_settings import AppSetting
+
+    values = await _rejected_values(session)
+    day = on_date.isoformat()
+    known = values.setdefault(day, [])
+    if not any(_same_reading(v, weight_kg) for v in known):
+        known.append(weight_kg)
+    horizon = (today_local() - timedelta(days=_REJECTED_KEEP_DAYS)).isoformat()
+    values = {d: v for d, v in values.items() if d >= horizon}
+    setting = await session.get(AppSetting, REJECTED_IMPORTS_SETTING)
+    if setting is None:
+        session.add(AppSetting(key=REJECTED_IMPORTS_SETTING, value=values))
+    else:
+        setting.value = values
+    await session.flush()
+
+
+async def is_rejected_import(session: AsyncSession, on_date: date_type, weight_kg: float) -> bool:
+    """True when the owner already deleted this value for this date."""
+    return any(
+        _same_reading(v, weight_kg)
+        for v in (await _rejected_values(session)).get(on_date.isoformat(), [])
+    )
+
+
 # Sanity bounds for the write path. These tools are reachable over MCP (an LLM),
 # which bypasses the HTML form's min/max entirely, so a hallucinated 900 kg or a
 # 0 has to be rejected here rather than land in the data lake — the same reasoning
@@ -638,13 +698,21 @@ async def delete_weight_log(session: AsyncSession, log_id: int) -> bool:
     await session.flush()
 
     if was_active:
+        await _remember_rejected(session, target_date, deleted_weight_kg)
         remaining = await session.execute(
             select(WeightLog)
             .where(WeightLog.date == target_date)
             .order_by(WeightLog.id.desc())
             .execution_options(populate_existing=True)
         )
-        rows = remaining.scalars().all()
+        # A passive import carrying the very value just deleted is the same
+        # reading (Garmin's copy of it) — promoting it would undo the delete.
+        # It stays in the lake, superseded.
+        rows = [
+            r
+            for r in remaining.scalars().all()
+            if not (_is_passive(r.source) and _same_reading(r.weight_kg, deleted_weight_kg))
+        ]
         # Reactivate the highest-priority source (manual/scan beat Garmin), and
         # among ties the newest row (id desc, already the scan order).
         next_row = max(
@@ -770,6 +838,11 @@ async def update_weight_log(
             override=override,
             entity_ref=f"weight:{on_date.isoformat()}",
         )
+        if _is_passive(row.source) and not _same_reading(row.weight_kg, weight_kg):
+            # A corrected import is the owner's number now. Left as a Garmin row
+            # it would tie with the next poll's copy and lose to it.
+            await _remember_rejected(session, on_date, row.weight_kg)
+            row.source = Source.MANUAL.value
         row.weight_kg = weight_kg
         row.note = note
         await session.flush()

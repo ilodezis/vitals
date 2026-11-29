@@ -2530,6 +2530,7 @@
   "supplements.timing_label": "Тайминг",
   "supplements.timing_placeholder": "Утро, День, Вечер…",
   "supplements.to_archive": "В архив",
+  "supplements.toast_archived": "Ты её уже принимал — убрал в архив, история приёма осталась",
   "supplements.unarchive_title": "Вернуть из архива",
   "sync.day_few": "дня",
   "sync.day_many": "дней",

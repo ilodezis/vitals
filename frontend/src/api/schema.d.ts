@@ -2188,7 +2188,8 @@ export interface paths {
         post?: never;
         /**
          * Delete Supplement
-         * @description Delete a supplement from the catalog.
+         * @description Take a supplement out of the catalog. One ever taken is archived (switched
+         *     off, intake history kept); one never taken is deleted.
          */
         delete: operations["delete_supplement"];
         options?: never;
@@ -6708,6 +6709,14 @@ export interface components {
             timingBucket?: string | null;
             /** Timingslot */
             timingSlot?: string | null;
+        };
+        /** SupplementRemoved */
+        SupplementRemoved: {
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "deleted" | "archived";
         };
         /** SupplementToggle */
         SupplementToggle: {
@@ -13504,11 +13513,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["SupplementRemoved"];
+                };
             };
             /** @description Unauthorized */
             401: {
@@ -14916,4 +14927,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: 99dcb592e02c01be7183135a0df91623b827b2e604bf7112b2f408275380ed4c
+// openapi.json sha256: 9f46ffdc78c4659dbb1073a94b071d6fb5b5071076394f28687a761317b81238

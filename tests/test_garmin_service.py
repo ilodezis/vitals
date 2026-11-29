@@ -920,6 +920,65 @@ async def test_daily_bridges_weigh_in_and_manual_supersedes(db_session):
     assert len(rows) == 2
 
 
+async def test_deleted_garmin_weight_is_not_reimported(db_session):
+    await garmin_service.ingest_daily(db_session, DAY, RAW_DAY)
+    await db_session.commit()
+    row = await weight_service.get_active_weight(db_session, DAY)
+    await weight_service.delete_weight_log(db_session, row.id)
+    await db_session.commit()
+
+    # The next poll carries the same weigh-in again.
+    await garmin_service.ingest_daily(db_session, DAY, RAW_DAY)
+    await db_session.commit()
+    assert await weight_service.get_active_weight(db_session, DAY) is None
+
+
+async def test_edited_garmin_weight_survives_the_next_poll(db_session):
+    await garmin_service.ingest_daily(db_session, DAY, RAW_DAY)
+    await db_session.commit()
+    row = await weight_service.get_active_weight(db_session, DAY)
+    await weight_service.update_weight_log(db_session, row.id, on_date=DAY, weight_kg=84.2)
+    await db_session.commit()
+
+    await garmin_service.ingest_daily(db_session, DAY, RAW_DAY)
+    await db_session.commit()
+    active = await weight_service.get_active_weight(db_session, DAY)
+    assert active.weight_kg == 84.2
+    assert active.source == "manual"
+
+
+async def test_deleted_own_weight_echoed_by_garmin_stays_deleted(db_session):
+    """Vitals exports its weight to Garmin; the poll brings the same value back
+    as a Garmin row under it. Deleting the weight must not promote that copy."""
+    await weight_service.log_weight(db_session, on_date=DAY, weight_kg=85.0)
+    await garmin_service.ingest_daily(db_session, DAY, RAW_DAY)  # 85.0 echo
+    await db_session.commit()
+    own = await weight_service.get_active_weight(db_session, DAY)
+    assert own.source == "manual"
+
+    await weight_service.delete_weight_log(db_session, own.id)
+    await db_session.commit()
+    assert await weight_service.get_active_weight(db_session, DAY) is None
+
+    await garmin_service.ingest_daily(db_session, DAY, RAW_DAY)
+    await db_session.commit()
+    assert await weight_service.get_active_weight(db_session, DAY) is None
+
+
+async def test_new_garmin_weigh_in_after_a_delete_still_imports(db_session):
+    await garmin_service.ingest_daily(db_session, DAY, RAW_DAY)
+    await db_session.commit()
+    row = await weight_service.get_active_weight(db_session, DAY)
+    await weight_service.delete_weight_log(db_session, row.id)
+    await db_session.commit()
+
+    fresh = dict(RAW_DAY, body_composition={"totalAverage": {"weight": 84600.0}})
+    await garmin_service.ingest_daily(db_session, DAY, fresh)
+    await db_session.commit()
+    active = await weight_service.get_active_weight(db_session, DAY)
+    assert active is not None and active.weight_kg == 84.6
+
+
 # ── Activities ────────────────────────────────────────────────────────────────
 async def test_ingest_activities_upserts_by_id(db_session):
     activity = {
@@ -1321,6 +1380,77 @@ async def test_health_auto_export_ingest(db_session):
     assert row.resting_hr == 50
     assert row.sleep_seconds == int(7.5 * 3600)
     assert row.source == "health_auto_export"
+
+
+def _hae(*metrics):
+    return {"data": {"metrics": list(metrics)}}
+
+
+async def test_health_auto_export_keeps_the_whole_upload_raw(db_session):
+    payload = _hae(
+        {"name": "step_count", "units": "count",
+         "data": [{"date": "2026-06-10 00:00:00 +0000", "qty": 9000}]},
+        {"name": "unmapped_metric", "units": "x",
+         "data": [{"date": "2026-06-10 00:00:00 +0000", "qty": 1}]},
+    )
+    await garmin_service.ingest_health_auto_export(db_session, payload)
+    await db_session.commit()
+    raws = (await db_session.execute(
+        select(RawPayload).where(RawPayload.source == "health_auto_export")
+    )).scalars().all()
+    assert len(raws) == 1
+    assert raws[0].payload == payload
+    row = await garmin_service.get_daily(db_session, DAY)
+    assert row.raw_payload_id == raws[0].id
+
+
+async def test_health_auto_export_sums_totals_and_averages_rates(db_session):
+    payload = _hae(
+        {"name": "step_count", "units": "count", "data": [
+            {"date": "2026-06-10 08:00:00 +0000", "qty": 1200},
+            {"date": "2026-06-10 09:00:00 +0000", "qty": 800},
+        ]},
+        {"name": "heart_rate_variability", "units": "ms", "data": [
+            {"date": "2026-06-10 02:00:00 +0000", "qty": 40},
+            {"date": "2026-06-10 04:00:00 +0000", "qty": 60},
+        ]},
+    )
+    await garmin_service.ingest_health_auto_export(db_session, payload)
+    await db_session.commit()
+    row = await garmin_service.get_daily(db_session, DAY)
+    assert row.steps == 2000
+    assert row.hrv_avg == 50
+
+
+async def test_health_auto_export_converts_kilojoules(db_session):
+    payload = _hae({"name": "active_energy", "units": "kJ",
+                    "data": [{"date": "2026-06-10 00:00:00 +0000", "qty": 2092}]})
+    await garmin_service.ingest_health_auto_export(db_session, payload)
+    await db_session.commit()
+    row = await garmin_service.get_daily(db_session, DAY)
+    assert row.active_calories == 500
+
+
+async def test_health_auto_export_only_fills_gaps_on_a_garmin_day(db_session):
+    await garmin_service.ingest_daily(db_session, DAY, RAW_DAY)
+    await db_session.commit()
+    before = await garmin_service.get_daily(db_session, DAY)
+    steps, source = before.steps, before.source
+    assert steps is not None
+
+    payload = _hae(
+        {"name": "step_count", "units": "count",
+         "data": [{"date": "2026-06-10 00:00:00 +0000", "qty": 1}]},
+        {"name": "blood_oxygen_saturation", "units": "%",
+         "data": [{"date": "2026-06-10 00:00:00 +0000", "qty": 0.96}]},
+    )
+    await garmin_service.ingest_health_auto_export(db_session, payload)
+    await db_session.commit()
+    row = await garmin_service.get_daily(db_session, DAY)
+    assert row.steps == steps
+    assert row.source == source
+    if before.spo2_avg is None:
+        assert row.spo2_avg == 96
 
 
 # ── Historical reparse (recover new fields with zero new Garmin calls) ────────

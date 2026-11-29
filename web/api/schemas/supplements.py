@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
@@ -91,3 +91,9 @@ class SupplementToggle(CamelModel):
 
 class SupplementCreated(BaseModel):
     id: int
+
+
+class SupplementRemoved(BaseModel):
+    # "archived": it was taken at some point, so it was switched off and its
+    # intake history kept; "deleted": never taken, gone from the catalog.
+    result: Literal["deleted", "archived"]

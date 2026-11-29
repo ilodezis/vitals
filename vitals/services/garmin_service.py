@@ -588,7 +588,11 @@ async def ingest_daily(
         )
 
     weight_kg = _extract_weight_kg(raw)
-    if weight_kg is not None:
+    # A weight the owner deleted for this date (his own, echoed back by Garmin
+    # after export, or a Garmin reading he threw out) stays deleted.
+    if weight_kg is not None and not await weight_service.is_rejected_import(
+        session, on_date, weight_kg
+    ):
         # The weight service enforces manual-over-Garmin priority for the date.
         await weight_service.log_weight(
             session, on_date=on_date, weight_kg=weight_kg, source=Source.GARMIN_API.value
@@ -1030,62 +1034,107 @@ async def pulse_job(session_factory, redis=None) -> None:
 # ── Health Auto Export (backup channel) ───────────────────────────────────────
 # Map Health Auto Export metric names → the daily column they populate, with the
 # unit conversion needed (HAE reports minutes for sleep, count for steps, etc.).
-_HAE_METRIC_MAP = {
-    "step_count": ("steps", lambda q: _intish(q)),
-    "active_energy": ("active_calories", lambda q: _intish(q)),
-    "basal_energy_burned": ("bmr_calories", lambda q: _intish(q)),
-    "resting_heart_rate": ("resting_hr", lambda q: _intish(q)),
-    "heart_rate_variability": ("hrv_avg", lambda q: _num(q)),
-    "respiratory_rate": ("avg_respiration", lambda q: _num(q)),
-    "blood_oxygen_saturation": ("spo2_avg", lambda q: _num(q)),
-    "sleep_analysis": ("sleep_seconds", lambda q: _intish((q or 0) * 3600)),  # hours → s
+# Metric name → (column, how a day's points combine, unit scale to the column's
+# unit). A dump can hold one point per day or one per minute: totals (steps,
+# energy, sleep) add up, rates (heart rate, HRV, SpO2) average.
+_HAE_METRIC_MAP: dict[str, tuple[str, str]] = {
+    "step_count": ("steps", "sum"),
+    "active_energy": ("active_calories", "sum"),
+    "basal_energy_burned": ("bmr_calories", "sum"),
+    "resting_heart_rate": ("resting_hr", "mean"),
+    "heart_rate_variability": ("hrv_avg", "mean"),
+    "respiratory_rate": ("avg_respiration", "mean"),
+    "blood_oxygen_saturation": ("spo2_avg", "mean"),
+    "sleep_analysis": ("sleep_seconds", "sum"),
 }
+_HAE_INT_COLUMNS = {"steps", "active_calories", "bmr_calories", "resting_hr", "sleep_seconds"}
+_KJ_PER_KCAL = 4.184
 
 
-async def ingest_health_auto_export(session: AsyncSession, payload: dict) -> dict:
-    """Ingest a Health Auto Export JSON dump into ``garmin_daily`` rows
-    (``source='health_auto_export'``). The full payload is kept raw. Tolerant of
-    the documented shape ``{"data": {"metrics": [{name, data: [{date, qty}]}]}}``."""
-    metrics = _dig(payload, "data", "metrics") or payload.get("metrics") or []
-    # Accumulate per-date field values from the flat metric list.
-    by_date: dict[date_type, dict] = {}
+def _hae_point_value(name: str, units: Optional[str], point: dict) -> Optional[float]:
+    """One point's value in the column's unit, or None when it has none."""
+    qty = point.get("qty")
+    if name == "sleep_analysis" and qty is None:
+        # Newer sleep exports carry the night's parts instead of a qty.
+        qty = point.get("totalSleep") if point.get("totalSleep") is not None else point.get("asleep")
+    value = _num(qty)
+    if value is None:
+        return None
+    unit = (units or "").strip().lower()
+    if name in ("active_energy", "basal_energy_burned") and unit == "kj":
+        value /= _KJ_PER_KCAL
+    if name == "sleep_analysis":
+        value *= 60 if unit in ("min", "mins", "minutes") else 3600  # → seconds
+    if name == "blood_oxygen_saturation" and value <= 1:
+        value *= 100  # a fraction rather than a percentage
+    return value
+
+
+def _hae_daily_fields(metrics: list) -> dict[date_type, dict]:
+    sums: dict[date_type, dict[str, list[float]]] = {}
     for metric in metrics:
         name = (metric or {}).get("name")
         mapping = _HAE_METRIC_MAP.get(name)
         if not mapping:
             continue
-        column, convert = mapping
+        column, _ = mapping
         for point in metric.get("data") or []:
-            day = _parse_hae_date(point.get("date"))
+            day = _parse_hae_date((point or {}).get("date"))
             if day is None:
                 continue
-            value = convert(point.get("qty"))
+            value = _hae_point_value(name, metric.get("units"), point)
             if value is not None:
-                by_date.setdefault(day, {})[column] = value
+                sums.setdefault(day, {}).setdefault(column, []).append(value)
+    how = {column: combine for column, combine in _HAE_METRIC_MAP.values()}
+    out: dict[date_type, dict] = {}
+    for day, columns in sums.items():
+        fields = {}
+        for column, values in columns.items():
+            total = sum(values) if how[column] == "sum" else statistics.fmean(values)
+            fields[column] = round(total) if column in _HAE_INT_COLUMNS else round(total, 2)
+        out[day] = fields
+    return out
+
+
+async def ingest_health_auto_export(session: AsyncSession, payload: dict) -> dict:
+    """Ingest a Health Auto Export JSON dump into ``garmin_daily`` rows.
+
+    The upload is kept raw exactly as sent (every metric, known or not), so a
+    better parser can re-read it later. It is a backup channel: on a day Garmin
+    already wrote, it only fills what Garmin left empty and the day stays
+    Garmin's. Tolerant of the documented shape
+    ``{"data": {"metrics": [{name, units, data: [{date, qty}]}]}}``."""
+    import hashlib
+    import json
+
+    metrics = _dig(payload, "data", "metrics") or payload.get("metrics") or []
+    by_date = _hae_daily_fields(metrics)
+    digest = hashlib.sha256(
+        json.dumps(payload, sort_keys=True, default=str).encode()
+    ).hexdigest()[:32]
+    raw_row = await raw_payload_service.upsert_raw_payload(
+        session,
+        domain=DOMAIN,
+        source=Source.HEALTH_AUTO_EXPORT.value,
+        external_id=f"hae:upload:{digest}",
+        payload=payload,
+    )
 
     written = 0
     for day, fields in sorted(by_date.items()):
-        raw_row = await raw_payload_service.upsert_raw_payload(
-            session,
-            domain=DOMAIN,
-            source=Source.HEALTH_AUTO_EXPORT.value,
-            external_id=f"hae:{day.isoformat()}",
-            payload={"metrics": fields, "source_payload": True},
-        )
         row = await get_daily(session, day)
         if row is None:
-            row = GarminDaily(date=day, domain=DOMAIN)
+            row = GarminDaily(date=day, domain=DOMAIN, source=Source.HEALTH_AUTO_EXPORT.value)
             session.add(row)
-        # Only fill columns HAE provides; don't clobber existing Garmin-API values
-        # with nulls (HAE is a supplementary backup, not the source of truth).
-        row.source = Source.HEALTH_AUTO_EXPORT.value
-        if row.raw_payload_id is None:
+        backup_owns_day = row.source == Source.HEALTH_AUTO_EXPORT.value
+        if backup_owns_day:
             row.raw_payload_id = raw_row.id
         for key, value in fields.items():
-            setattr(row, key, value)
+            if backup_owns_day or getattr(row, key) is None:
+                setattr(row, key, value)
         await session.flush()
-        raw_row.processed_at = now_local()
         written += 1
+    raw_row.processed_at = now_local()
 
     return {"dates": written}
 

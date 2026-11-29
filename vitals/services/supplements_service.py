@@ -19,7 +19,7 @@ import re
 from datetime import date as date_type
 from typing import Any, Optional, Sequence
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vitals.enums import Domain, Source
@@ -397,7 +397,34 @@ async def set_active(
     return row
 
 
-async def delete_supplement(session: AsyncSession, supplement_id: int) -> bool:
+async def remove_supplement(session: AsyncSession, supplement_id: int) -> Optional[str]:
+    """Take a supplement out of the catalog: ``"deleted"``, ``"archived"`` or None.
+
+    One that was ever taken is switched off instead of deleted — deleting it
+    would cascade away every period of when it was taken, and that history is
+    what lets a supplement be read against labs and weight later. One that was
+    never taken (a typo, a plan dropped) is deleted outright."""
+    row = await session.get(Supplement, supplement_id)
+    if row is None:
+        return None
+    taken = await session.scalar(
+        select(func.count())
+        .select_from(SupplementPeriod)
+        .where(SupplementPeriod.supplement_id == supplement_id)
+    )
+    if taken:
+        await set_active(session, supplement_id, False)
+        return "archived"
+    await delete_supplement(session, supplement_id, _checked=True)
+    return "deleted"
+
+
+async def delete_supplement(
+    session: AsyncSession, supplement_id: int, *, _checked: bool = False
+) -> bool:
+    """Delete-or-archive (see ``remove_supplement``); True when the id existed."""
+    if not _checked:
+        return await remove_supplement(session, supplement_id) is not None
     row = await session.get(Supplement, supplement_id)
     if row is None:
         return False
