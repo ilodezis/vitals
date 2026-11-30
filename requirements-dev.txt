@@ -44,7 +44,7 @@ attrs==26.1.0
     #   jsonschema
     #   jsonschema-path
     #   referencing
-authlib==1.9.9
+authlib==1.9.10
     # via
     #   -c requirements.txt
     #   fastmcp-slim
@@ -56,7 +56,7 @@ beartype==0.23.1
     # via
     #   -c requirements.txt
     #   py-key-value-aio
-cachetools==8.0.2
+cachetools==8.0.3
     # via
     #   -c requirements.txt
     #   py-key-value-aio
@@ -68,7 +68,7 @@ cbor2==6.3.0
     # via
     #   -c requirements.txt
     #   webauthn
-certifi==2026.10.23
+certifi==2026.11.20
     # via
     #   -c requirements.txt
     #   curl-cffi
@@ -81,7 +81,7 @@ cffi==2.1.1
     #   -c requirements.txt
     #   cryptography
     #   curl-cffi
-charset-normalizer==3.5.2
+charset-normalizer==3.5.3
     # via
     #   -c requirements.txt
     #   requests
@@ -89,7 +89,7 @@ click==8.5.1
     # via
     #   -c requirements.txt
     #   uvicorn
-coverage==7.17.3
+coverage==7.17.5
     # via
     #   -r requirements-dev.in
     #   pytest-cov
@@ -105,7 +105,7 @@ curl-cffi==0.17.0
     # via
     #   -c requirements.txt
     #   garminconnect
-cyclopts==5.5.2
+cyclopts==5.5.3
     # via
     #   -c requirements.txt
     #   fastmcp-slim
@@ -125,17 +125,17 @@ exceptiongroup==1.3.2
     # via
     #   -c requirements.txt
     #   fastmcp-slim
-fakeredis==2.40.0
+fakeredis==2.41.0
     # via -r requirements-dev.in
 fastapi==0.165.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
-fastmcp==4.2.2
+fastmcp==4.2.6
     # via
     #   -c requirements.txt
     #   -r requirements.in
-fastmcp-slim==4.2.2
+fastmcp-slim==4.2.6
     # via
     #   -c requirements.txt
     #   fastmcp
@@ -175,7 +175,7 @@ httptools==0.9.0
     # via
     #   -c requirements.txt
     #   uvicorn
-httpx==0.28.1
+httpx==0.29.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -269,7 +269,7 @@ onnxruntime==1.32.0
     # via
     #   -c requirements.txt
     #   pymupdf
-openai==3.56.0
+openai==3.60.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -283,7 +283,7 @@ opentelemetry-api==1.45.2
     #   fastapi
     #   fastmcp-slim
     #   mcp
-packaging==26.3
+packaging==26.4
     # via
     #   -c requirements.txt
     #   fastmcp-slim
@@ -298,7 +298,7 @@ pillow==13.0.0
     #   -c requirements.txt
     #   -r requirements.in
     #   -r requirements-dev.in
-platformdirs==4.14.7
+platformdirs==4.14.8
     # via
     #   -c requirements.txt
     #   fastmcp-slim
@@ -359,18 +359,18 @@ pyjwt==2.15.1
     # via
     #   -c requirements.txt
     #   mcp
-pymupdf==2.1
+pymupdf==2.2
     # via
     #   -c requirements.txt
     #   -r requirements.in
     #   pymupdf-layout
     #   pymupdf4llm
-pymupdf-layout==2.1
+pymupdf-layout==2.2
     # via
     #   -c requirements.txt
     #   pymupdf
     #   pymupdf4llm
-pymupdf4llm==2.1
+pymupdf4llm==2.2
     # via
     #   -c requirements.txt
     #   pymupdf
@@ -407,7 +407,7 @@ python-multipart==0.0.34
     #   -r requirements.in
     #   fastmcp-slim
     #   mcp
-pyyaml==6.0.3
+pyyaml==6.0.4
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -415,7 +415,7 @@ pyyaml==6.0.3
     #   jsonschema-path
     #   pymupdf
     #   uvicorn
-redis==8.1.0
+redis==8.2.0
     # via
     #   -c requirements.txt
     #   -r requirements.in
@@ -460,7 +460,7 @@ sqlalchemy==2.1.9
     #   -c requirements.txt
     #   -r requirements.in
     #   alembic
-sse-starlette==3.7.0
+sse-starlette==3.7.1
     # via
     #   -c requirements.txt
     #   mcp
