@@ -292,3 +292,141 @@ async def test_display_failure_warns_once_per_change(caplog):
     with patch.object(cubic_mod, "_http_upload_and_set", return_value=True):
         assert await push_to_cubic("http://cubic.local", co2=900, temp=20.0, rh=50.0) is True
     assert any("recovered" in r.getMessage() for r in caplog.records if r.levelno == logging.INFO)
+
+
+# ── Redesigned HUD: sparkline, ETA, alert border, comfort tags, i18n ──────────
+
+@pytest.mark.parametrize("lang", ["en", "ru"])
+@pytest.mark.parametrize(
+    "co2,temp,rh,slope,zone,stale",
+    [
+        (615, 21.4, 46.0, 5.0, "good", False),
+        (890, 22.1, 33.0, 190.0, "ok", False),
+        (1040, 20.6, 42.0, -360.0, "warn", False),
+        (1185, 23.8, 27.0, 260.0, "warn", False),
+        (1580, 26.8, 28.0, 220.0, "bad", False),
+        (1480, 23.4, 38.0, -420.0, "bad", False),
+        (740, 17.2, 65.0, None, "good", False),
+        (810, 21.0, 45.0, 100.0, "ok", True),
+        (None, None, None, None, "none", False),
+    ],
+)
+def test_render_air_frame_all_states_and_languages(lang, co2, temp, rh, slope, zone, stale):
+    history = [620.0 + i * 12.0 for i in range(36)] if co2 is not None else None
+    raw = render_air_frame(
+        co2=co2,
+        temp=temp,
+        rh=rh,
+        co2_zone=zone,
+        stale=stale,
+        slope_ppm_per_h=slope,
+        history=history,
+        lang=lang,
+    )
+    assert 1000 < len(raw) < 25000
+    img = Image.open(io.BytesIO(raw))
+    assert img.format == "JPEG"
+    assert img.size == (240, 240)
+    # Corner pixel stays black (<= 4 allows JPEG 8x8 block ringing near alert border)
+    assert max(img.getpixel((0, 0))) <= 4
+
+
+def test_render_bad_alert_frame_lights_red_led_arc():
+    raw = render_air_frame(co2=1580, temp=24.0, rh=40.0, co2_zone="bad", slope_ppm_per_h=200.0, lang="ru")
+    img = Image.open(io.BytesIO(raw))
+    # Top apex of the 16-block LED arc (cx=120, cy=106, r=84..98 -> y~15) glows coral-red
+    r, g, b = img.getpixel((112, 16))
+    assert r > 180 and r > g * 2 and r > b * 1.5
+
+
+def test_render_status_frame_both_languages():
+    for lang in ("en", "ru"):
+        for label in ("OFFLINE", "NO DATA"):
+            raw = cubic_mod.render_status_frame(label, since="08.12 22:15", lang=lang)
+            assert 1000 < len(raw) < 20000
+            img = Image.open(io.BytesIO(raw))
+            assert img.format == "JPEG"
+            assert img.size == (240, 240)
+
+
+def test_round_eta_buckets_to_protect_flash():
+    assert cubic_mod._round_eta(0.2) is None
+    assert cubic_mod._round_eta(8.4) == 8
+    assert cubic_mod._round_eta(23.0) == 25
+    assert cubic_mod._round_eta(61.0) is None
+
+
+@pytest.mark.asyncio
+async def test_push_to_cubic_dedupes_minor_slope_jitter():
+    store = {}
+    redis = AsyncMock()
+    redis.get.side_effect = lambda key: store.get(key)
+
+    async def fake_set(key, value, ex=None):
+        store[key] = value.encode() if isinstance(value, str) else value
+
+    redis.set.side_effect = fake_set
+
+    with patch.object(cubic_mod, "_http_upload_and_set", return_value=True) as http:
+        assert await push_to_cubic(
+            "http://cubic.local",
+            co2=695.0,
+            temp=21.4,
+            rh=46.0,
+            slope_ppm_per_h=10.0,
+            lang="ru",
+            redis=redis,
+        )
+        assert await push_to_cubic(
+            "http://cubic.local",
+            co2=696.0,
+            temp=21.42,
+            rh=46.2,
+            slope_ppm_per_h=28.0,  # still < 40 (steady)
+            lang="ru",
+            redis=redis,
+        )
+    assert http.call_count == 1
+
+
+@pytest.mark.asyncio
+async def test_job_passes_slope_language_and_settings(monkeypatch):
+    from vitals.services.environment.settings import EnvSettings
+
+    live = LiveState(
+        station=LiveStation(
+            status=STATUS_ONLINE,
+            last_seen_at=datetime(2026, 10, 12, 9, 30, tzinfo=timezone.utc),
+            age_s=10,
+        ),
+        now=LiveNow(
+            co2_ppm=910,
+            temperature_c=22.1,
+            humidity_pct=32.0,
+            co2_zone="ok",
+            co2_trend_ppm_per_h=185.0,
+        ),
+    )
+    factory = _job_env(monkeypatch, live)
+
+    async def fake_lang(_session, _redis):
+        return "ru"
+
+    custom_cfg = EnvSettings(co2_ok_max=750, co2_warn=950, co2_bad=1350)
+
+    async def fake_settings(_session):
+        return custom_cfg
+
+    monkeypatch.setattr(cubic_mod, "get_language", fake_lang)
+    monkeypatch.setattr(cubic_mod.env_settings, "get_settings", fake_settings)
+
+    captured = []
+    monkeypatch.setattr(cubic_mod, "render_air_frame", lambda **kw: captured.append(kw) or b"jpeg")
+    with patch.object(cubic_mod, "_http_upload_and_set", return_value=True):
+        await environment_cubic_job(factory, None)
+
+    assert len(captured) == 1
+    call = captured[0]
+    assert call["lang"] == "ru"
+    assert call["slope_ppm_per_h"] == 185.0
+    assert call["settings"] == custom_cfg
