@@ -1,7 +1,7 @@
 services:
   vitals_db:
     image: postgres:18-alpine
-    container_name: vitals_db
+    container_name: vitals-db
     environment:
       POSTGRES_USER: ${VITALS_DB_USER:-vitals}
       POSTGRES_PASSWORD: ${VITALS_DB_PASSWORD:?VITALS_DB_PASSWORD must be set}
@@ -20,14 +20,14 @@ services:
 
   vitals_redis:
     image: redis:8-alpine
-    container_name: vitals_redis
+    container_name: vitals-redis
     restart: unless-stopped
     volumes:
       - vitals_redis_data:/data
 
   vitals_app:
     build: .
-    container_name: vitals_app
+    container_name: vitals
     depends_on:
       vitals_db:
         condition: service_healthy
@@ -74,7 +74,7 @@ services:
 
   vitals_backup:
     image: postgres:18-alpine
-    container_name: vitals_backup
+    container_name: vitals-backup
     depends_on:
       vitals_db:
         condition: service_healthy

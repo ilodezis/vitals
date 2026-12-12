@@ -22,9 +22,9 @@ purpose-built loop over historical activity ids) with the rate-limit caution
 the original plan called out — deliberately not attempted here.
 
 Run inside the app container so VITALS_DATABASE_URL is already the real one:
-    docker exec vitals_app python scripts/backfill_garmin_reparse.py --stats
-    docker exec vitals_app python scripts/backfill_garmin_reparse.py --limit 3
-    docker exec vitals_app python scripts/backfill_garmin_reparse.py
+    docker exec vitals python scripts/backfill_garmin_reparse.py --stats
+    docker exec vitals python scripts/backfill_garmin_reparse.py --limit 3
+    docker exec vitals python scripts/backfill_garmin_reparse.py
 """
 import argparse
 import asyncio
