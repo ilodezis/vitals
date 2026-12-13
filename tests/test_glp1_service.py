@@ -65,6 +65,56 @@ async def test_update_and_delete_injection(db_session):
     assert len(await glp1_service.list_injections(db_session)) == 0
 
 
+async def test_log_and_update_injection_coordinates(db_session):
+    inj = await glp1_service.log_injection(
+        db_session,
+        on_date=date(2026, 6, 1),
+        drug=Drug.TIRZEPATIDE.value,
+        dose_mg=5.0,
+        site=InjectionSite.ABDOMEN_LEFT.value,
+        site_x=0.31234,
+        site_y=0.67891,
+    )
+    await db_session.commit()
+    assert inj.site == "abdomen_left"
+    assert inj.site_x == 0.3123
+    assert inj.site_y == 0.6789
+
+    # Updating coordinates updates both; clearing site clears coordinates.
+    await glp1_service.update_injection(
+        db_session,
+        inj.id,
+        on_date=date(2026, 6, 1),
+        drug=Drug.TIRZEPATIDE.value,
+        dose_mg=5.0,
+        site=InjectionSite.ABDOMEN_RIGHT.value,
+        site_x=0.72,
+        site_y=0.41,
+    )
+    await db_session.commit()
+    await db_session.refresh(inj)
+    assert inj.site == "abdomen_right"
+    assert inj.site_x == 0.72
+    assert inj.site_y == 0.41
+
+    # Reject half-pairs, out-of-range values, and coords without a site.
+    for kwargs in (
+        {"site": "abdomen_left", "site_x": 0.3},
+        {"site": "abdomen_left", "site_y": 0.3},
+        {"site": "abdomen_left", "site_x": 1.2, "site_y": 0.5},
+        {"site": "abdomen_left", "site_x": -0.1, "site_y": 0.5},
+        {"site": None, "site_x": 0.3, "site_y": 0.5},
+    ):
+        with pytest.raises(ValueError):
+            await glp1_service.log_injection(
+                db_session,
+                on_date=date(2026, 6, 2),
+                drug=Drug.TIRZEPATIDE.value,
+                dose_mg=5.0,
+                **kwargs,
+            )
+
+
 # ── Dose phases ───────────────────────────────────────────────────────────────
 async def test_open_phase_closes_previous(db_session):
     """A second open-ended phase closes the first the day before it starts."""

@@ -203,8 +203,51 @@ async def test_an_injection_is_edited(auth_client):
     (inj,) = (await auth_client.get(URL)).json()["injections"]
     assert inj == {
         "id": inj_id, "dateIso": yesterday.isoformat(), "site": "thigh_right",
+        "siteX": None, "siteY": None,
         "doseMg": 1.0, "drug": "tirzepatide", "note": "Corrected",
     }
+
+
+async def test_injection_coordinates_round_trip(auth_client):
+    today = today_local().isoformat()
+    r = await auth_client.post(
+        f"{URL}/injections",
+        json={
+            "date": today, "doseMg": 12.5, "drug": "tirzepatide",
+            "site": "abdomen_left", "siteX": 0.28, "siteY": 0.74,
+        },
+    )
+    assert r.status_code == 201
+    inj_id = r.json()["id"]
+
+    (inj,) = (await auth_client.get(URL)).json()["injections"]
+    assert inj["site"] == "abdomen_left"
+    assert inj["siteX"] == 0.28
+    assert inj["siteY"] == 0.74
+
+    # Edit coordinates via PATCH
+    r = await auth_client.patch(
+        f"{URL}/injections/{inj_id}",
+        json={
+            "date": today, "doseMg": 12.5, "drug": "tirzepatide",
+            "site": "abdomen_right", "siteX": 0.71, "siteY": 0.33,
+        },
+    )
+    assert r.status_code == 200
+    (inj,) = (await auth_client.get(URL)).json()["injections"]
+    assert inj["site"] == "abdomen_right"
+    assert inj["siteX"] == 0.71
+    assert inj["siteY"] == 0.33
+
+    # Out-of-range coordinates rejected with 400
+    bad = await auth_client.post(
+        f"{URL}/injections",
+        json={
+            "date": today, "doseMg": 12.5, "drug": "tirzepatide",
+            "site": "abdomen_left", "siteX": 1.5, "siteY": 0.4,
+        },
+    )
+    assert bad.status_code == 400
 
 
 async def test_editing_an_injection_that_is_not_there_is_a_404(auth_client):

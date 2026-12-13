@@ -34,6 +34,11 @@ class Injection(Base, InsightsMixin, TimestampMixin):
     __table_args__ = (
         insights_index(__tablename__),
         CheckConstraint("dose_mg > 0", name="ck_glp1_injections_dose_positive"),
+        CheckConstraint(
+            "(site_x IS NULL AND site_y IS NULL) OR "
+            "(site_x >= 0 AND site_x <= 1 AND site_y >= 0 AND site_y <= 1)",
+            name="ck_glp1_injections_site_coords_range",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -42,6 +47,10 @@ class Injection(Base, InsightsMixin, TimestampMixin):
     # Body-map rotation site (vitals.enums.InjectionSite); nullable so a shot can
     # be logged without recording where.
     site: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    # Normalised [0..1] tap coordinates inside the site's zone map (abdomen/thigh/arm);
+    # null for legacy rows or shots logged without placing an exact spot.
+    site_x: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    site_y: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 

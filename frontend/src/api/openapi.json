@@ -3086,6 +3086,28 @@
               }
             ],
             "title": "Site"
+          },
+          "siteX": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitex"
+          },
+          "siteY": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitey"
           }
         },
         "required": [
@@ -3143,6 +3165,28 @@
               }
             ],
             "title": "Site"
+          },
+          "siteX": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitex"
+          },
+          "siteY": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitey"
           }
         },
         "required": [
@@ -3207,6 +3251,28 @@
               }
             ],
             "title": "Site"
+          },
+          "siteX": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitex"
+          },
+          "siteY": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sitey"
           }
         },
         "required": [

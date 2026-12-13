@@ -29,6 +29,8 @@ export function toGlp1View(data: RawGlp1View): Glp1View {
       id: i.id ?? undefined,
       dateIso: i.dateIso,
       site: (i.site ?? null) as SiteId | null,
+      siteX: i.siteX ?? undefined,
+      siteY: i.siteY ?? undefined,
       doseMg: i.doseMg,
       drug: i.drug ?? undefined,
       note: i.note ?? undefined,

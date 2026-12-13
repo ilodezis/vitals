@@ -62,6 +62,8 @@ async def log_glp1(
     dose_mg: float,
     on_date: Optional[str] = None,
     site: Optional[str] = None,
+    site_x: Optional[float] = None,
+    site_y: Optional[float] = None,
     note: Optional[str] = None,
     override: bool = False,
 ) -> dict:
@@ -79,7 +81,7 @@ async def log_glp1(
         try:
             row = await glp1_service.log_injection(
                 session, on_date=parsed_date, drug=drug, dose_mg=dose_mg,
-                site=site, note=note, override=override,
+                site=site, site_x=site_x, site_y=site_y, note=note, override=override,
             )
         except ConflictBlocked as e:
             return _conflict_payload(e)
@@ -99,6 +101,8 @@ async def update_glp1(
     dose_mg: Optional[float] = None,
     on_date: Optional[str] = None,
     site: Optional[str] = None,
+    site_x: Optional[float] = None,
+    site_y: Optional[float] = None,
     note: Optional[str] = None,
     override: bool = False,
 ) -> dict:
@@ -111,12 +115,22 @@ async def update_glp1(
     session_factory = get_session_factory()
     parsed_date = _parse_date(on_date, field="on_date")
     async with session_factory() as session:
+        existing = await session.get(Injection, injection_id)
+        if existing is None:
+            return {"error": f"Injection {injection_id} not found"}
+        # If the caller switched sites without supplying new coordinates, clear
+        # stale coordinates from the previous zone instead of carrying them over.
+        clear_coords = site is not None and site != existing.site and site_x is None and site_y is None
         merged = await _merged(
             session, Injection, injection_id,
-            date=parsed_date, drug=drug, dose_mg=dose_mg, site=site, note=note,
+            date=parsed_date, drug=drug, dose_mg=dose_mg, site=site,
+            site_x=site_x, site_y=site_y, note=note,
         )
         if merged is None:
             return {"error": f"Injection {injection_id} not found"}
+        if clear_coords:
+            merged["site_x"] = None
+            merged["site_y"] = None
         try:
             row = await glp1_service.update_injection(
                 session, injection_id, on_date=merged.pop("date"),
@@ -230,6 +244,8 @@ async def save_glp1(
     dose_mg: Optional[float] = None,
     on_date: Optional[str] = None,
     site: Optional[str] = None,
+    site_x: Optional[float] = None,
+    site_y: Optional[float] = None,
     effect_type: Optional[str] = None,
     severity: Optional[int] = None,
     start_date: Optional[str] = None,
@@ -241,8 +257,9 @@ async def save_glp1(
 
     ``entry``:
       * ``injection`` — ``drug``, ``dose_mg``, ``on_date`` (default today),
-        optional ``site``, ``note``. With ``record_id``: edits only the fields
-        passed (a left-out ``on_date`` keeps the injection's own date).
+        optional ``site``, ``site_x``/``site_y`` (0..1 map spot), ``note``.
+        With ``record_id``: edits only the fields passed (a left-out ``on_date``
+        keeps the injection's own date).
       * ``side_effect`` — ``effect_type`` ("nausea"), ``severity`` 1–5, ``on_date``.
       * ``dose_phase`` — a period on ``drug`` + ``dose_mg`` from ``start_date``
         [to ``end_date``], overlaid on the weight chart; an open-ended phase
@@ -253,8 +270,8 @@ async def save_glp1(
     A hard conflict block returns ``{"blocked": true, ...}``; repeat with
     ``override=true`` only if the owner insists."""
     args = dict(
-        drug=drug, dose_mg=dose_mg, on_date=on_date, site=site, effect_type=effect_type,
-        severity=severity, start_date=start_date, end_date=end_date, note=note,
-        override=override,
+        drug=drug, dose_mg=dose_mg, on_date=on_date, site=site, site_x=site_x,
+        site_y=site_y, effect_type=effect_type, severity=severity,
+        start_date=start_date, end_date=end_date, note=note, override=override,
     )
     return await dispatch("save_glp1", "entry", entry, _GLP1_ENTRIES, args, record_id)

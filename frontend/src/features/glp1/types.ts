@@ -4,12 +4,26 @@ export type SiteId =
   | 'abdomen_left' | 'abdomen_right'
   | 'thigh_left' | 'thigh_right'
 
+/** High-level injection area shown as an interactive anatomical map. */
+export type SiteZone = 'abdomen' | 'thigh' | 'arm'
+
+/** Exact normalised [0..1] tap spot inside a zone map, paired with its coarse SiteId. */
+export interface SiteSpot {
+  zone: SiteZone
+  site: SiteId
+  x: number
+  y: number
+}
+
 export interface Injection {
   /** The record's id: what an edit or a delete names. */
   id?: number
   dateIso: string
   /** Null for an entry that was logged without a site. */
   site: SiteId | null
+  /** Normalised [0..1] tap coordinates inside the zone map; null for legacy rows. */
+  siteX?: number | null
+  siteY?: number | null
   doseMg: number
   drug?: string
   note?: string

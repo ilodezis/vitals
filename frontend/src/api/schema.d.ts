@@ -3682,6 +3682,10 @@ export interface components {
             note?: string | null;
             /** Site */
             site?: string | null;
+            /** Sitex */
+            siteX?: number | null;
+            /** Sitey */
+            siteY?: number | null;
         };
         /** Glp1InjectionCreate */
         Glp1InjectionCreate: {
@@ -3703,6 +3707,10 @@ export interface components {
             override: boolean;
             /** Site */
             site?: string | null;
+            /** Sitex */
+            siteX?: number | null;
+            /** Sitey */
+            siteY?: number | null;
         };
         /** Glp1InjectionCreated */
         Glp1InjectionCreated: {
@@ -3732,6 +3740,10 @@ export interface components {
             override: boolean;
             /** Site */
             site?: string | null;
+            /** Sitex */
+            siteX?: number | null;
+            /** Sitey */
+            siteY?: number | null;
         };
         /** Glp1SideEffect */
         Glp1SideEffect: {
@@ -14927,4 +14939,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: 9f46ffdc78c4659dbb1073a94b071d6fb5b5071076394f28687a761317b81238
+// openapi.json sha256: 13a019db108b45fcbd0c181bcc4fb0415cc5cef0bb0eb877ab8006b71ad12a6a

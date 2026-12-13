@@ -12,6 +12,23 @@ describe('buildInjectionPatch', () => {
     expect(buildInjectionPatch({ ...base, site: null, note: '' })).toMatchObject({ site: null, note: null })
   })
 
+  it('includes coordinates when present and clears them when the site is removed', () => {
+    expect(buildInjectionPatch({ ...base, site: 'abdomen_left', siteX: 0.3, siteY: 0.7 })).toEqual({
+      date: '2026-09-20',
+      doseMg: 0.5,
+      drug: 'semaglutide',
+      site: 'abdomen_left',
+      siteX: 0.3,
+      siteY: 0.7,
+      note: 'evening',
+    })
+    expect(buildInjectionPatch({ ...base, site: null, siteX: 0.3, siteY: 0.7 })).toMatchObject({
+      site: null,
+      siteX: null,
+      siteY: null,
+    })
+  })
+
   it('is not a body without a date, a drug or a positive dose', () => {
     expect(buildInjectionPatch({ ...base, date: '' })).toBeNull()
     expect(buildInjectionPatch({ ...base, drug: '  ' })).toBeNull()

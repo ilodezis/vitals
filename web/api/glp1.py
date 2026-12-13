@@ -57,6 +57,8 @@ async def create_glp1_injection(
         drug=drug,
         dose_mg=body.dose_mg,
         site=body.site,
+        site_x=body.site_x,
+        site_y=body.site_y,
         note=body.note,
         override=body.override,
     )
@@ -81,6 +83,8 @@ async def update_glp1_injection(
         drug=body.drug,
         dose_mg=body.dose_mg,
         site=body.site,
+        site_x=body.site_x,
+        site_y=body.site_y,
         note=body.note,
         override=body.override,
     )

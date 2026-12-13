@@ -19,6 +19,7 @@ wired end-to-end, consistent with the weight service.
 from __future__ import annotations
 
 from datetime import date as date_type, timedelta
+import math
 from typing import Optional, Sequence
 
 from sqlalchemy import select
@@ -49,8 +50,13 @@ _INJECTION_SITES = frozenset(s.value for s in InjectionSite)
 
 
 def _validate_injection(
-    *, drug: str, dose_mg: float, site: Optional[str]
-) -> tuple[str, Optional[str]]:
+    *,
+    drug: str,
+    dose_mg: float,
+    site: Optional[str],
+    site_x: Optional[float] = None,
+    site_y: Optional[float] = None,
+) -> tuple[str, Optional[str], Optional[float], Optional[float]]:
     """Sanitise write-path inputs before they touch the DB. The GLP-1 write tools
     are reachable from MCP (an LLM), which bypasses the HTML form entirely — so a
     hallucinated ``dose_mg=-5`` or a garbage ``site`` must be rejected here, not
@@ -58,7 +64,9 @@ def _validate_injection(
 
     ``drug`` stays free-text (real GLP-1 agonists are broader than the two-value
     enum) but must be non-empty; ``site`` must be a known ``InjectionSite`` or null.
-    Returns the cleaned ``(drug, site)``.
+    ``site_x`` and ``site_y`` are optional normalised [0..1] coordinates inside the
+    zone map and must appear as a valid pair together with a non-null ``site``.
+    Returns the cleaned ``(drug, site, site_x, site_y)``.
     """
     clean_drug = (drug or "").strip()
     if not clean_drug:
@@ -72,7 +80,24 @@ def _validate_injection(
         clean_site = "arm_right"
     if clean_site is not None and clean_site not in _INJECTION_SITES:
         raise ValueError(f"unknown injection site: {site!r}")
-    return clean_drug, clean_site
+
+    clean_x: Optional[float] = None
+    clean_y: Optional[float] = None
+    if site_x is not None or site_y is not None:
+        if site_x is None or site_y is None:
+            raise ValueError("site_x and site_y must be provided together")
+        if clean_site is None:
+            raise ValueError("site is required when coordinates are provided")
+        fx = float(site_x)
+        fy = float(site_y)
+        if not (math.isfinite(fx) and math.isfinite(fy)):
+            raise ValueError("site coordinates must be finite numbers")
+        if not (0.0 <= fx <= 1.0 and 0.0 <= fy <= 1.0):
+            raise ValueError("site coordinates must be between 0 and 1")
+        clean_x = round(fx, 4)
+        clean_y = round(fy, 4)
+
+    return clean_drug, clean_site, clean_x, clean_y
 
 
 # ── Injections ────────────────────────────────────────────────────────────────
@@ -83,10 +108,14 @@ async def log_injection(
     drug: str,
     dose_mg: float,
     site: Optional[str] = None,
+    site_x: Optional[float] = None,
+    site_y: Optional[float] = None,
     note: Optional[str] = None,
     override: bool = False,
 ) -> Injection:
-    drug, site = _validate_injection(drug=drug, dose_mg=dose_mg, site=site)
+    drug, site, clean_x, clean_y = _validate_injection(
+        drug=drug, dose_mg=dose_mg, site=site, site_x=site_x, site_y=site_y
+    )
     await conflict_engine.enforce(
         session,
         Domain.GLP1.value,
@@ -101,6 +130,8 @@ async def log_injection(
         drug=drug,
         dose_mg=dose_mg,
         site=site,
+        site_x=clean_x,
+        site_y=clean_y,
         note=note,
     )
     session.add(row)
@@ -141,13 +172,17 @@ async def update_injection(
     drug: str,
     dose_mg: float,
     site: Optional[str] = None,
+    site_x: Optional[float] = None,
+    site_y: Optional[float] = None,
     note: Optional[str] = None,
     override: bool = False,
 ) -> Optional[Injection]:
     row = await session.get(Injection, injection_id)
     if row is None:
         return None
-    drug, site = _validate_injection(drug=drug, dose_mg=dose_mg, site=site)
+    drug, site, clean_x, clean_y = _validate_injection(
+        drug=drug, dose_mg=dose_mg, site=site, site_x=site_x, site_y=site_y
+    )
     # Run the same conflict-engine gate as log_injection so editing a shot can't
     # slip past a cross-domain block that a fresh log would have caught.
     await conflict_engine.enforce(
@@ -161,6 +196,8 @@ async def update_injection(
     row.drug = drug
     row.dose_mg = dose_mg
     row.site = site
+    row.site_x = clean_x
+    row.site_y = clean_y
     row.note = note
     await session.flush()
     return row
@@ -490,11 +527,13 @@ async def collect(
 
     inj_list = []
     for inj in injections:
-        site_key = SITE_TO_FRONTEND.get(inj.site, inj.site or "abdomen_left")
+        site_key = SITE_TO_FRONTEND.get(inj.site, inj.site) if inj.site else None
         inj_list.append({
             "id": inj.id,
             "dateIso": inj.date.isoformat(),
             "site": site_key,
+            "siteX": inj.site_x,
+            "siteY": inj.site_y,
             "doseMg": inj.dose_mg,
             "drug": inj.drug,
             "note": inj.note,

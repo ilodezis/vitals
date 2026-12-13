@@ -75,6 +75,8 @@ describe('LogSheet request body builders', () => {
         customDoseRaw: '1,25',
         drug: 'semaglutide',
         site: 'thigh_right',
+        siteX: 0.71,
+        siteY: 0.44,
         override: true,
       }),
     ).toEqual({
@@ -82,6 +84,8 @@ describe('LogSheet request body builders', () => {
       doseMg: 1.25,
       drug: 'semaglutide',
       site: 'thigh_right',
+      siteX: 0.71,
+      siteY: 0.44,
       override: true,
     })
   })

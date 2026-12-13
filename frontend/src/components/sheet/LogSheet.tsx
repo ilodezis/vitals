@@ -12,7 +12,9 @@ import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
 import { useLayout } from '@/components/shell/layout'
 import { sheetCloses } from '@/components/shell/stageMotion'
-import { siteUsage } from '@/features/glp1/sites'
+import { SiteMap } from '@/features/glp1/SiteMap'
+import { formatInjectionSite } from '@/features/glp1/sites'
+import type { SiteSpot } from '@/features/glp1/types'
 import { doseLabel } from '@/features/glp1/doseLabel'
 import { useGlp1Snapshot } from '@/features/glp1/useGlp1View'
 import { WeightForm } from '@/features/weight/WeightForm'
@@ -63,7 +65,9 @@ export interface InjectionInput {
   currentDoseMg: number | null
   customDoseRaw?: string
   drug: string | null
-  site: string
+  site: string | null
+  siteX?: number | null
+  siteY?: number | null
   override?: boolean
 }
 
@@ -73,13 +77,26 @@ export function buildInjectionBody(input: InjectionInput) {
   const typed = parseLocaleNumber(input.customDoseRaw ?? '')
   const doseMg = input.mode === 'other' ? typed : input.currentDoseMg
   if (doseMg === undefined || doseMg === null || doseMg <= 0) return null
-  return {
+  const body: {
+    date: string
+    doseMg: number
+    drug?: string
+    site?: string
+    siteX?: number
+    siteY?: number
+    override: boolean
+  } = {
     date: input.date,
     doseMg,
     drug: input.drug || undefined,
-    site: input.site,
+    site: input.site ?? undefined,
     override: input.override ?? false,
   }
+  if (input.site && input.siteX != null && input.siteY != null) {
+    body.siteX = input.siteX
+    body.siteY = input.siteY
+  }
+  return body
 }
 
 export interface MeasureInput {
@@ -378,33 +395,37 @@ function MealPane({ enter }: { enter: boolean }) {
   )
 }
 
-const SITES = ['abdomen_left', 'abdomen_right', 'shoulder_left', 'thigh_left', 'thigh_right', 'shoulder_right'] as const
-
 function DosePane({ enter }: { enter: boolean }) {
   const { t, tOr, lang } = useT()
   const queryClient = useQueryClient()
   const today = useToday()
   const todayIso = useTodayIso()
   // The sheet is always mounted, so it reads the injections without waiting on them: until they
-  // are in, there is no current dose and no "least used" site to offer.
+  // are in, there is no current dose and no history points to draw on the site map.
   const view = useGlp1Snapshot()
   const injections = useMemo(() => view?.injections ?? [], [view?.injections])
-  const usage = useMemo(() => siteUsage(injections, today, parseIsoDate), [injections, today])
-  const leastUsedSite = injections.length > 0 ? (usage[0]?.site ?? null) : null
   const currentDose = view?.doseMg ?? null
   const currentDrug = view?.drug ?? null
 
   const [drugMode, setDrugMode] = useState<'current' | 'other'>('current')
   const [customDose, setCustomDose] = useState('')
-  const [selectedSite, setSelectedSite] = useState<string | null>(null)
+  const [spot, setSpot] = useState<SiteSpot | null>(null)
   // An injection is often logged afterwards, so the day can be set back; left alone it is today.
   const [pickedDate, setPickedDate] = useState<string | null>(null)
   const date = pickedDate !== null && pickedDate !== '' && pickedDate <= todayIso ? pickedDate : todayIso
-  const site = selectedSite ?? leastUsedSite ?? SITES[0]
   const button = useRef<PrimaryButtonHandle>(null)
   // Without a current phase the dose can only be typed in.
   const mode = currentDose === null ? 'other' : drugMode
-  const bodyNow = buildInjectionBody({ date, mode, currentDoseMg: currentDose, customDoseRaw: customDose, drug: currentDrug, site })
+  const bodyNow = buildInjectionBody({
+    date,
+    mode,
+    currentDoseMg: currentDose,
+    customDoseRaw: customDose,
+    drug: currentDrug,
+    site: spot?.site ?? null,
+    siteX: spot?.x ?? null,
+    siteY: spot?.y ?? null,
+  })
 
   const invalidateGlp1Queries = () =>
     Promise.all([
@@ -421,18 +442,28 @@ function DosePane({ enter }: { enter: boolean }) {
         currentDoseMg: currentDose,
         customDoseRaw: customDose,
         drug: currentDrug,
-        site,
+        site: spot?.site ?? null,
+        siteX: spot?.x ?? null,
+        siteY: spot?.y ?? null,
         override,
       })
       if (body === null) throw new Error('no dose to log')
       const data = await ok(api.POST('/api/v1/glp1/injections', { body }))
-      toast(t('app.log.dose.saved', { site: tOr(`app.site.${site}`, site) }), {
-        undo: () =>
-          void api
-            .DELETE('/api/v1/glp1/injections/{injection_id}', { params: { path: { injection_id: data.id } } })
-            .then(() => invalidateGlp1Queries()),
-      })
+      const savedSiteText =
+        spot !== null ? formatInjectionSite(spot.site, spot.x, spot.y, t, tOr, view?.siteLabels) : null
+      toast(
+        savedSiteText !== null
+          ? t('app.log.dose.saved', { site: savedSiteText })
+          : t('app.log.dose.saved_no_site'),
+        {
+          undo: () =>
+            void api
+              .DELETE('/api/v1/glp1/injections/{injection_id}', { params: { path: { injection_id: data.id } } })
+              .then(() => invalidateGlp1Queries()),
+        },
+      )
       await invalidateGlp1Queries()
+      setSpot(null)
       setPickedDate(null)
       return data
     },
@@ -484,17 +515,17 @@ function DosePane({ enter }: { enter: boolean }) {
       )}
       <div className="field">
         <span className="flabel">{t('app.log.dose.site')}</span>
-        <OptionGroup
-          value={site}
-          onChange={(id) => {
-            setSelectedSite(id)
+        <SiteMap
+          mode="picker"
+          injections={injections}
+          today={today}
+          siteLabels={view?.siteLabels}
+          value={spot}
+          onChange={(next) => {
+            setSpot(next)
             conflict.clearConflict()
           }}
-          options={SITES.map((id) => ({
-            id,
-            label: tOr(`app.site.${id}`, id),
-            hint: id === leastUsedSite ? t('app.glp1.least_used') : undefined,
-          }))}
+          allowClear
         />
       </div>
       <label className="field">

@@ -13,13 +13,13 @@ import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useToday } from '@/app/session'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
-import { addDays, daysBetween, longDate, parseIsoDate, shortDate, toIsoDate, weekdayLongDate, weekdayShort } from '@/lib/dates'
+import { addDays, daysBetween, longDate, parseIsoDate, toIsoDate, weekdayLongDate, weekdayShort } from '@/lib/dates'
 import { formatCompact, formatSigned } from '@/lib/format'
-import { BodyMap } from './BodyMap'
 import { drugName } from './doseLabel'
 import { DosePhases, InjectionHistory, refetchAfterGlp1, useGlp1Delete } from './Glp1Records'
-import { siteUsage } from './sites'
-import type { SiteId } from './types'
+import { SiteMap } from './SiteMap'
+import { formatInjectionSite } from './sites'
+import type { Injection } from './types'
 import { useGlp1View } from './useGlp1View'
 import './glp1.css'
 
@@ -70,10 +70,9 @@ export default function Glp1Screen() {
 
   const removeSideEffect = useGlp1Delete((id) => ok(api.DELETE('/api/v1/glp1/side-effects/{effect_id}', { params: { path: { effect_id: id } } })))
 
-  const usage = useMemo(() => siteUsage(view.injections, today, parseIsoDate), [view.injections, today])
   const phases = useMemo(() => view.dosePhases.map((p) => ({ from: parseIsoDate(p.fromIso), doseMg: p.doseMg })), [view.dosePhases])
   const trend = useMemo(() => view.trend.map((p) => ({ date: parseIsoDate(p.date), kg: p.kg })), [view.trend])
-  const siteName = (site: SiteId | null): string => (site === null ? '—' : tOr(`app.site.${site}`, view.siteLabels[site] ?? site))
+  const siteLabel = (inj: Injection): string => formatInjectionSite(inj.site, inj.siteX, inj.siteY, t, tOr, view.siteLabels)
 
   // Only what the weight really did on this dose; with a single weigh-in there is no phrase.
   const summaryText =
@@ -200,19 +199,7 @@ export default function Glp1Screen() {
 
         <div className="c5">
           <Section title={t('app.glp1.sites_title')} meta={t('app.glp1.sites_meta')}>
-            <div className="sites">
-              <div>
-                <BodyMap usage={usage} label={t('app.glp1.sites_title')} />
-              </div>
-              <div className="site-list">
-                {[...usage].reverse().map((u) => (
-                  <div key={u.site} className={u.mark.kind === 'next' ? 'sug' : undefined}>
-                    <span>{siteName(u.site)}</span>
-                    <span>{u.mark.kind === 'next' ? t('app.glp1.least_used') : u.last === null ? '—' : shortDate(u.last, lang)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <SiteMap mode="view" injections={view.injections} today={today} siteLabels={view.siteLabels} />
           </Section>
 
           <Section
@@ -331,7 +318,12 @@ export default function Glp1Screen() {
             title={t('app.glp1.history_title')}
             meta={plural(view.injections.length, t('app.glp1.injections.one', { n: view.injections.length }), t('app.glp1.injections.few', { n: view.injections.length }), t('app.glp1.injections.many', { n: view.injections.length }))}
           >
-            <InjectionHistory injections={showAllInjections ? view.injections : view.injections.slice(0, 5)} siteName={siteName} />
+            <InjectionHistory
+              injections={showAllInjections ? view.injections : view.injections.slice(0, 5)}
+              allInjections={view.injections}
+              siteLabels={view.siteLabels}
+              siteLabel={siteLabel}
+            />
             {view.injections.length > 5 && !showAllInjections && (
               <button
                 type="button"

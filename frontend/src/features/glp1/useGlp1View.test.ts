@@ -39,4 +39,15 @@ describe('toGlp1View', () => {
 
     expect(view.injections).toEqual([{ dateIso: '2026-09-20', site: null, doseMg: 0.5 }])
   })
+
+  it('preserves injection coordinates when returned by the server', () => {
+    const view = toGlp1View({
+      ...EMPTY,
+      injections: [{ id: 4, dateIso: '2026-09-20', doseMg: 12.5, site: 'abdomen_left', siteX: 0.31, siteY: 0.68 }],
+    })
+
+    expect(view.injections).toEqual([
+      { id: 4, dateIso: '2026-09-20', site: 'abdomen_left', siteX: 0.31, siteY: 0.68, doseMg: 12.5 },
+    ])
+  })
 })

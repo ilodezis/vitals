@@ -22,16 +22,41 @@ export interface InjectionPatch {
   doseMg: number
   drug: string
   site: string | null
+  siteX?: number | null
+  siteY?: number | null
   note: string | null
 }
 
 /** The whole injection as the edit form holds it: a site or a note taken off is `null`,
  *  which removes it. */
-export function buildInjectionPatch(fields: { date: string; dose: string; drug: string; site: string | null; note: string }): InjectionPatch | null {
+export function buildInjectionPatch(fields: {
+  date: string
+  dose: string
+  drug: string
+  site: string | null
+  siteX?: number | null
+  siteY?: number | null
+  note: string
+}): InjectionPatch | null {
   const doseMg = positive(fields.dose)
   const drug = fields.drug.trim()
   if (fields.date === '' || drug === '' || doseMg === null) return null
-  return { date: fields.date, doseMg, drug, site: fields.site, note: fields.note.trim() || null }
+  const hasCoords = fields.site !== null && fields.siteX != null && fields.siteY != null
+  const out: InjectionPatch = {
+    date: fields.date,
+    doseMg,
+    drug,
+    site: fields.site,
+    note: fields.note.trim() || null,
+  }
+  if (hasCoords) {
+    out.siteX = fields.siteX
+    out.siteY = fields.siteY
+  } else if (fields.siteX !== undefined || fields.siteY !== undefined) {
+    out.siteX = null
+    out.siteY = null
+  }
+  return out
 }
 
 export interface PhaseBody {

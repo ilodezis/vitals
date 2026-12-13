@@ -19,6 +19,8 @@ class Glp1Injection(CamelModel):
     id: Optional[int] = None
     date_iso: str
     site: Optional[str] = None
+    site_x: Optional[float] = None
+    site_y: Optional[float] = None
     dose_mg: float
     drug: Optional[str] = None
     note: Optional[str] = None
@@ -77,6 +79,8 @@ class Glp1InjectionCreate(CamelModel):
     dose_mg: float = Field(default=..., alias="doseMg")
     drug: Optional[str] = None
     site: Optional[str] = None
+    site_x: Optional[float] = None
+    site_y: Optional[float] = None
     note: Optional[str] = None
     override: bool = False
 
@@ -88,6 +92,8 @@ class Glp1InjectionPatch(CamelModel):
     dose_mg: float = Field(default=..., alias="doseMg")
     drug: str
     site: Optional[str] = None
+    site_x: Optional[float] = None
+    site_y: Optional[float] = None
     note: Optional[str] = None
     override: bool = False
 

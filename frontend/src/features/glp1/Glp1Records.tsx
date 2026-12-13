@@ -2,7 +2,6 @@ import { Fragment, useState } from 'react'
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { api, failText, InvalidError, ok } from '@/api/client'
 import { useToday, useTodayIso } from '@/app/session'
-import { OptionGroup } from '@/components/controls/Choices'
 import { ConfirmButton } from '@/components/controls/ConfirmButton'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
 import { TextButton } from '@/components/controls/Marks'
@@ -15,8 +14,9 @@ import { formatCompact } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
 import { doseLabel, drugName } from './doseLabel'
 import { buildInjectionPatch, buildPhaseBody, drugOptions } from './glp1Forms'
-import { SITE_IDS } from './sites'
-import type { DosePhase, Injection, SiteId } from './types'
+import { SiteMap } from './SiteMap'
+import { siteToZone } from './sites'
+import type { DosePhase, Injection, SiteId, SiteSpot } from './types'
 
 /** Everything a GLP-1 record changes: the screen, the day, the rail, and the weight chart's
  *  dose bands. */
@@ -57,15 +57,45 @@ function DrugSelect({ value, onChange }: { value: string; onChange: (drug: strin
 
 type SavedInjection = Injection & { id: number }
 
-function InjectionEdit({ injection, siteName, onClose }: { injection: SavedInjection; siteName: (site: SiteId) => string; onClose: () => void }) {
-  const { t } = useT()
+function InjectionEdit({
+  injection,
+  allInjections,
+  siteLabels,
+  onClose,
+}: {
+  injection: SavedInjection
+  allInjections: readonly Injection[]
+  siteLabels?: Record<string, string>
+  onClose: () => void
+}) {
+  const { t, tOr } = useT()
+  const today = useToday()
   const queryClient = useQueryClient()
   const [date, setDate] = useState(injection.dateIso)
   const [dose, setDose] = useState(String(injection.doseMg))
   const [drug, setDrug] = useState(injection.drug ?? drugOptions(null)[0] ?? '')
-  const [site, setSite] = useState<SiteId | null>(injection.site)
+  const initialZone = siteToZone(injection.site) ?? 'abdomen'
+  const [spot, setSpot] = useState<SiteSpot | null>(() =>
+    injection.site !== null && injection.siteX != null && injection.siteY != null
+      ? { zone: initialZone, site: injection.site, x: injection.siteX, y: injection.siteY }
+      : null,
+  )
+  // Legacy shots without coordinates keep their coarse site unless the user taps a new spot or clears it.
+  const [legacySite, setLegacySite] = useState<SiteId | null>(() =>
+    injection.site !== null && (injection.siteX == null || injection.siteY == null) ? injection.site : null,
+  )
   const [note, setNote] = useState(injection.note ?? '')
-  const body = buildInjectionPatch({ date, dose, drug, site, note })
+  const effectiveSite = spot?.site ?? legacySite
+  const body = buildInjectionPatch({
+    date,
+    dose,
+    drug,
+    site: effectiveSite,
+    siteX: spot?.x ?? null,
+    siteY: spot?.y ?? null,
+    note,
+  })
+  const peerInjections = allInjections.filter((x) => x.id !== injection.id)
 
   const save = useConflictMutation({
     mutationFn: async ({ override }) => {
@@ -117,13 +147,29 @@ function InjectionEdit({ injection, siteName, onClose }: { injection: SavedInjec
       />
       <div className="field">
         <span className="flabel">{t('glp1.site_header')}</span>
-        {/* A second tap on the chosen site takes it off: an injection may have none. */}
-        <OptionGroup
-          label={t('glp1.site_header')}
-          value={site ?? ''}
-          onChange={(id) => setSite(id === site ? null : (id as SiteId))}
-          options={SITE_IDS.map((id) => ({ id, label: siteName(id) }))}
+        <SiteMap
+          mode="picker"
+          compact
+          injections={peerInjections}
+          today={today}
+          siteLabels={siteLabels}
+          initialZone={initialZone}
+          value={spot}
+          onChange={(next) => {
+            setSpot(next)
+            setLegacySite(null)
+            save.clearConflict()
+          }}
+          allowClear
         />
+        {spot === null && legacySite !== null && (
+          <div className="smap-foot">
+            <span className="smap-hint">{tOr(`app.site.${legacySite}`, siteLabels?.[legacySite] ?? legacySite)}</span>
+            <button type="button" className="smap-link" onClick={() => setLegacySite(null)}>
+              {t('app.glp1.map_clear_spot')}
+            </button>
+          </div>
+        )}
       </div>
       <label className="field">
         <span className="flabel">{t('common.note_optional')}</span>
@@ -143,7 +189,17 @@ function InjectionEdit({ injection, siteName, onClose }: { injection: SavedInjec
 }
 
 /** The injections, newest first: each can be corrected or deleted. */
-export function InjectionHistory({ injections, siteName }: { injections: readonly Injection[]; siteName: (site: SiteId | null) => string }) {
+export function InjectionHistory({
+  injections,
+  allInjections,
+  siteLabels,
+  siteLabel,
+}: {
+  injections: readonly Injection[]
+  allInjections?: readonly Injection[]
+  siteLabels?: Record<string, string>
+  siteLabel: (inj: Injection) => string
+}) {
   const { t, lang } = useT()
   const today = useToday()
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -156,7 +212,7 @@ export function InjectionHistory({ injections, siteName }: { injections: readonl
         <Fragment key={j.id ?? `${j.dateIso}-${i}`}>
           <div className="row r-inj">
             <div className="t">{relativeDay(parseIsoDate(j.dateIso), today, lang, labels)}</div>
-            <span className="m">{siteName(j.site)}</span>
+            <span className="m">{siteLabel(j)}</span>
             <div className="v">
               {formatCompact(j.doseMg, lang, 3)}
               <span className="u">{t('app.unit.mg')}</span>
@@ -179,7 +235,14 @@ export function InjectionHistory({ injections, siteName }: { injections: readonl
               ) : null}
             </div>
           </div>
-          {j.id !== undefined && editingId === j.id ? <InjectionEdit injection={j as SavedInjection} siteName={siteName} onClose={() => setEditingId(null)} /> : null}
+          {j.id !== undefined && editingId === j.id ? (
+            <InjectionEdit
+              injection={j as SavedInjection}
+              allInjections={allInjections ?? injections}
+              siteLabels={siteLabels}
+              onClose={() => setEditingId(null)}
+            />
+          ) : null}
         </Fragment>
       ))}
     </div>
