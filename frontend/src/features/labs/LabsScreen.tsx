@@ -18,10 +18,10 @@ import { DomainAlerts } from '@/components/controls/DomainAlerts'
 import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
-import { longDate, monthLong, parseIsoDate, shortDate, toIsoDate } from '@/lib/dates'
+import { longDate, parseIsoDate, shortDate, toIsoDate } from '@/lib/dates'
 import { formatNumber } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
-import { markerTrend, rangeText } from './notes'
+import { buildMarkerNote, rangeText } from './notes'
 import { statusOf, type LabMarker } from './types'
 import { failureLine, hasSummary, uploadLabFile, type QueueTally } from './uploadQueue'
 import { useLabsView } from './useLabsView'
@@ -313,19 +313,13 @@ export default function LabsScreen() {
 
   const pick = (id: string) => setSelected((prev) => (desktop ? id : prev === id ? null : id))
   const statusText = (m: LabMarker) => t(`app.labs.status.${statusOf(m)}`)
-  const noteFor = (m: LabMarker) => {
-    const trend = markerTrend(m)
-    const since = monthLong(parseIsoDate(m.history[0]?.dateIso ?? view.collectedIso), lang)
-    const start = t(trend.direction === 'up' ? 'app.labs.note.up' : 'app.labs.note.down', { date: since, from: num(m, trend.first), to: num(m, trend.last), unit: m.unit })
-    const low = trend.status === 'low'
-    const verdict =
-      trend.status === 'ok'
-        ? t('app.labs.note.ok')
-        : trend.improving
-          ? t(low ? 'app.labs.note.improving_low' : 'app.labs.note.improving_high')
-          : t(low ? 'app.labs.note.worsening_low' : 'app.labs.note.worsening_high')
-    return `${start} ${verdict}`
-  }
+  const noteFor = (m: LabMarker) =>
+    buildMarkerNote(m, {
+      collectedIso: view.collectedIso,
+      lang,
+      t,
+      formatVal: (v) => num(m, v),
+    })
   const historyOf = (m: LabMarker) => m.history.map((h) => ({ date: parseIsoDate(h.dateIso), value: h.value }))
 
   const deleteConfirmText = (m: LabMarker) => {

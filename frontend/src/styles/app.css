@@ -262,7 +262,10 @@ a.row:hover { background: rgba(255, 255, 255, .02); }
 .stepper .val { position: relative; text-align: center; font-family: var(--f-display); font-weight: 400; font-size: 44px; letter-spacing: -.035em; line-height: 1.1; cursor: text; }
 .stepper .val .u { font-family: var(--f-text); font-size: var(--t-ui); color: var(--muted); letter-spacing: 0; font-weight: 500; margin-left: 4px; vertical-align: 6px; }
 .stepper .val input { position: absolute; inset: 0; width: 100%; background: var(--surface); border: 0; color: var(--fg); text-align: center; font: inherit; letter-spacing: inherit; border-radius: var(--r); box-shadow: 0 0 0 2px var(--accent-line); }
-.stepper-cap { display: flex; justify-content: space-between; margin-top: 8px; font-size: var(--t-micro); color: var(--muted); padding: 0 4px; }
+.stepper-empty { font-family: var(--f-text); font-size: var(--t-ui); font-weight: 400; letter-spacing: 0; color: var(--faint); }
+.stepper-cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--t-micro); color: var(--muted); padding: 0 4px; }
+.weight-last-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--t-micro); color: var(--muted); padding: 0 4px; }
+.weight-repeat { height: 32px; padding: 0 10px; font-size: var(--t-label); }
 .collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--d3) var(--ease-out), opacity var(--d3); opacity: 0; }
 .collapse > div { overflow: hidden; }
 .collapse.open { grid-template-rows: 1fr; opacity: 1; }
@@ -431,6 +434,8 @@ a.row:hover { background: rgba(255, 255, 255, .02); }
 .stepper .k svg { width: 22px; height: 22px; stroke-width: 1.8; }
 .stepper .k:hover { background: #3E3747; color: var(--fg); }
 .stepper .k:active, .stepper .k.held { transform: scale(.9); background: #3E3747; }
+.stepper .k:disabled { opacity: .35; cursor: not-allowed; }
+.stepper .k:disabled:hover, .stepper .k:disabled:active { background: var(--surface-3); color: var(--fg-2); transform: none; }
 
 .bnav .plus { justify-self: center; width: 46px; height: 46px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset, 0 6px 16px -8px rgba(0, 0, 0, .6); transition: transform var(--d2) var(--ease-out), background var(--d2); }
 .bnav .plus svg { width: 24px; height: 24px; stroke-width: 2; transition: transform var(--d4) var(--ease-sheet); }
