@@ -15,6 +15,8 @@
 .nutr-bars-wrap { margin-bottom: 12px; padding: 12px; border-radius: var(--r); background: var(--surface); }
 .nutr-bars-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: var(--t-micro); color: var(--muted); }
 .nutr-bars { width: 100%; height: 52px; display: block; }
+.nutr-corridor-hint { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: var(--t-micro); color: var(--muted); }
+.nutr-corridor-hint i { width: 12px; height: 8px; border-radius: 2px; background: rgba(111, 197, 142, .25); border-top: 1px dashed var(--good); border-bottom: 1px dashed var(--good); flex: none; }
 .r-meal { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
 @container app (min-width: 768px) {
   .r-meal { grid-template-columns: 52px minmax(0, 1fr) 88px 44px 44px 44px 72px; }

@@ -3,6 +3,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { api, failText, ok } from '@/api/client'
 import { useTodayIso } from '@/app/session'
 import { setNutritionContextDate } from '@/components/sheet/logSheetStore'
+import { ConfirmButton } from '@/components/controls/ConfirmButton'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
 import { TextButton } from '@/components/controls/Marks'
 import { Meter } from '@/components/controls/Meters'
@@ -16,6 +17,7 @@ import { cx } from '@/lib/cx'
 import { clockLabel, longDate, parseIsoDate } from '@/lib/dates'
 import { formatInt, formatNumber, formatPercent } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
+import { classifyCorridor, corridorGeometry } from './corridor'
 import { mealsLabel } from './mealsLabel'
 import type { components } from '@/api/schema'
 import './nutrition.css'
@@ -167,9 +169,12 @@ export default function NutritionScreen() {
   // 30-day mini bars data (chronological: newest on right)
   const chartHeight = 44
   const maxDayCal = Math.max(calMax * 1.15, ...recentDays.map((d) => d.calories || 0), 100)
-  const yCorridorTop = chartHeight - (calMax / maxDayCal) * chartHeight
-  const yCorridorBottom = chartHeight - (calMin / maxDayCal) * chartHeight
-  const corridorHeight = Math.max(2, yCorridorBottom - yCorridorTop)
+  const { yTop: yCorridorTop, yBottom: yCorridorBottom, height: corridorHeight } = corridorGeometry(
+    calMin,
+    calMax,
+    maxDayCal,
+    chartHeight,
+  )
 
   return (
     <>
@@ -476,14 +481,11 @@ export default function NutritionScreen() {
                     >
                       <Icon name="edit" />
                     </button>
-                    <button
-                      type="button"
-                      className="ibtn danger"
-                      onClick={() => deleteMealMutation.mutate(m.id)}
-                      aria-label={t('common.delete')}
-                    >
-                      <Icon name="trash" />
-                    </button>
+                    <ConfirmButton
+                      key={m.id}
+                      label={t('common.delete')}
+                      onConfirm={() => deleteMealMutation.mutate(m.id)}
+                    />
                   </div>
                 </div>
               ))}
@@ -508,8 +510,28 @@ export default function NutritionScreen() {
                     width={recentDays.length * 10}
                     height={corridorHeight}
                     fill="var(--good)"
-                    opacity="0.12"
+                    opacity="0.14"
                     rx="1"
+                  />
+                  <line
+                    x1="0"
+                    y1={yCorridorTop}
+                    x2={recentDays.length * 10}
+                    y2={yCorridorTop}
+                    stroke="var(--good)"
+                    strokeWidth="0.8"
+                    strokeDasharray="2 2"
+                    opacity="0.7"
+                  />
+                  <line
+                    x1="0"
+                    y1={yCorridorBottom}
+                    x2={recentDays.length * 10}
+                    y2={yCorridorBottom}
+                    stroke="var(--good)"
+                    strokeWidth="0.8"
+                    strokeDasharray="2 2"
+                    opacity="0.7"
                   />
                   {/* Daily bars */}
                   {recentDays.map((d, i) => {
@@ -517,11 +539,12 @@ export default function NutritionScreen() {
                     const barH = c > 0 ? Math.max(3, (c / maxDayCal) * chartHeight) : 1
                     const barY = chartHeight - barH
                     const isSel = d.date === selectedDate
-                    const toneColor = c > calMax
+                    const zone = classifyCorridor(c, calMin, calMax)
+                    const toneColor = zone === 'above'
                       ? 'var(--bad)'
-                      : c >= calMin
+                      : zone === 'inside'
                         ? 'var(--good)'
-                        : c > 0
+                        : zone === 'below'
                           ? 'var(--warn)'
                           : 'var(--line)'
                     return (
@@ -547,6 +570,13 @@ export default function NutritionScreen() {
                     )
                   })}
                 </svg>
+                <p className="nutr-corridor-hint num">
+                  <i />
+                  {t('app.nutrition.corridor_fill_hint', {
+                    min: formatNumber(calMin, lang, 0),
+                    max: formatNumber(calMax, lang, 0),
+                  })}
+                </p>
               </div>
             )}
             <div className="rows">

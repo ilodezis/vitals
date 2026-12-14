@@ -11,7 +11,8 @@ import { toast } from '@/components/controls/toast'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { longDate, parseIsoDate, shortDate } from '@/lib/dates'
-import { formatCompact } from '@/lib/format'
+import { formatCompact, formatSigned } from '@/lib/format'
+import { compareWithPreviousSameProgram } from './compare'
 import { workoutsQuery } from './workoutsQuery'
 import './workouts.css'
 
@@ -41,6 +42,21 @@ export default function WorkoutsScreen() {
 
   const workouts = view.workouts ?? []
   const catalog = view.catalog ?? []
+  const latestSession = workouts[0]
+  const sameProgramComparison = compareWithPreviousSameProgram(workouts)
+  const comparisonParts: string[] = []
+  if (sameProgramComparison !== null) {
+    if (sameProgramComparison.durationDeltaMin != null) {
+      comparisonParts.push(
+        t('app.workouts.delta_min', { val: formatSigned(sameProgramComparison.durationDeltaMin, lang, 0) }),
+      )
+    }
+    if (sameProgramComparison.exerciseCountDelta !== 0) {
+      comparisonParts.push(
+        t('app.workouts.delta_ex', { val: formatSigned(sameProgramComparison.exerciseCountDelta, lang, 0) }),
+      )
+    }
+  }
   const activeExId = selectedTemplateId || (catalog[0]?.exercise_template_id ?? null)
   const selectedEx = catalog.find((c) => c.exercise_template_id === activeExId)
 
@@ -74,13 +90,14 @@ export default function WorkoutsScreen() {
       <Headline title={t('nav.hevy')}>
         <div className="figs inline n3">
           <div className="f">
-            <FigureBody value={view.workout_count} label={t('app.workouts.total')} />
-          </div>
-          <div className="f">
             <FigureBody
               value={view.last_workout_date ? shortDate(parseIsoDate(view.last_workout_date), lang) : '—'}
-              label={t('app.workouts.latest')}
+              label={t('app.workouts.latest_session')}
+              sub={latestSession?.title || undefined}
             />
+          </div>
+          <div className="f">
+            <FigureBody value={view.workout_count} label={t('app.workouts.total')} />
           </div>
           <div className="f">
             <FigureBody value={view.exercise_count} label={t('app.workouts.in_catalog')} />
@@ -92,7 +109,18 @@ export default function WorkoutsScreen() {
       <div className="grid">
         {/* Left Column: Workouts List */}
         <div className="c7">
-          <Section title={t('app.workouts.recent')}>
+          <Section
+            title={t('app.workouts.recent')}
+            meta={
+              sameProgramComparison !== null && comparisonParts.length > 0
+                ? t('app.workouts.prev_same_program', {
+                    date: shortDate(parseIsoDate(sameProgramComparison.previousDate), lang),
+                    program: sameProgramComparison.program,
+                    delta: comparisonParts.join(', '),
+                  })
+                : undefined
+            }
+          >
             <div className="rows">
               {workouts.length === 0 && (
                 <div className="row"><span className="m">{t('app.empty')}</span></div>
