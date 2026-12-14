@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, failText, ok } from '@/api/client'
-import { useToday, useTodayIso } from '@/app/session'
+import { useSession, useToday, useTodayIso } from '@/app/session'
 import { Alert } from '@/components/controls/Alert'
 import { OptionGroup } from '@/components/controls/Choices'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
@@ -11,6 +11,7 @@ import { Segmented } from '@/components/controls/Segmented'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
 import { useLayout } from '@/components/shell/layout'
+import { availableLogTabs } from '@/components/shell/logContext'
 import { sheetCloses } from '@/components/shell/stageMotion'
 import { SiteMap } from '@/features/glp1/SiteMap'
 import { formatInjectionSite } from '@/features/glp1/sites'
@@ -26,9 +27,7 @@ import { formatCompact, formatNumber } from '@/lib/format'
 import { EASE_SHEET, animate, settle } from '@/lib/motion'
 import { useClock } from '@/lib/useClock'
 import { useConflictMutation } from '@/lib/useConflictMutation'
-import { closeLogSheet, setLogTab, useLogSheet, type LogTab } from './logSheetStore'
-
-const TABS: readonly LogTab[] = ['weight', 'meal', 'dose', 'measure']
+import { closeLogSheet, setLogTab, useLogSheet } from './logSheetStore'
 
 /** Parse a user-typed decimal string that may use either comma or dot as decimal separator. */
 export function parseLocaleNumber(raw: string): number | undefined {
@@ -148,8 +147,11 @@ const closedTransform = (desktop: boolean): string => (desktop ? 'translateX(cal
 
 export function LogSheet() {
   const { t } = useT()
+  const { enabled_modules } = useSession()
   const { desktop } = useLayout()
-  const { open, tab, opening, switched } = useLogSheet()
+  const { open, tab, opening, switched, mealDate } = useLogSheet()
+  const availableTabs = useMemo(() => availableLogTabs(enabled_modules), [enabled_modules])
+  const effectiveTab = availableTabs.includes(tab) ? tab : 'weight'
   const sheet = useRef<HTMLDivElement>(null)
   const scrim = useRef<HTMLDivElement>(null)
   const drag = useRef<{ pointer: number; y0: number; t0: number; dy: number } | null>(null)
@@ -253,8 +255,8 @@ export function LogSheet() {
         </div>
         <div className="sheet-body">
           <Segmented
-            options={TABS.map((id) => ({ id, label: t(`app.log.tab.${id}`) }))}
-            value={tab}
+            options={availableTabs.map((id) => ({ id, label: t(`app.log.tab.${id}`) }))}
+            value={effectiveTab}
             onChange={setLogTab}
             label={t('app.log')}
           />
@@ -262,10 +264,10 @@ export function LogSheet() {
           {/* A shut sheet draws no form: nothing behind it reads the cache or keeps a clock. */}
           {(open || visible) && (
             <div key={opening}>
-              {tab === 'weight' && <WeightPane enter={switched} />}
-              {tab === 'meal' && <MealPane enter={switched} />}
-              {tab === 'dose' && <DosePane enter={switched} />}
-              {tab === 'measure' && <MeasurePane enter={switched} />}
+              {effectiveTab === 'weight' && <WeightPane enter={switched} />}
+              {effectiveTab === 'meal' && <MealPane enter={switched} initialDate={mealDate} />}
+              {effectiveTab === 'dose' && <DosePane enter={switched} />}
+              {effectiveTab === 'measure' && <MeasurePane enter={switched} />}
             </div>
           )}
         </div>
@@ -283,11 +285,12 @@ function WeightPane({ enter }: { enter: boolean }) {
   )
 }
 
-function MealPane({ enter }: { enter: boolean }) {
+function MealPane({ enter, initialDate }: { enter: boolean; initialDate: string | null }) {
   const { t } = useT()
   const queryClient = useQueryClient()
   const todayIso = useTodayIso()
   const clock = useClock()
+  const [date, setDate] = useState(() => initialDate || todayIso)
   const [name, setName] = useState('')
   const [kcal, setKcal] = useState('')
   const [protein, setProtein] = useState('')
@@ -303,7 +306,7 @@ function MealPane({ enter }: { enter: boolean }) {
   const conflict = useConflictMutation({
     mutationFn: async ({ override }) => {
       const body = buildMealBody({
-        date: todayIso,
+        date,
         time: clock,
         name,
         kcalRaw: kcal,
@@ -328,6 +331,18 @@ function MealPane({ enter }: { enter: boolean }) {
 
   return (
     <div className={enter ? 'sheet-pane enter' : 'sheet-pane'} data-pane="meal">
+      <label className="field">
+        <span className="flabel">{t('common.date')}</span>
+        <DateField
+          name="meal_date"
+          value={date}
+          max={todayIso}
+          onChange={(iso) => {
+            setDate(iso)
+            conflict.clearConflict()
+          }}
+        />
+      </label>
       <label className="field">
         <span className="flabel">{t('app.log.meal.what')}</span>
         <input

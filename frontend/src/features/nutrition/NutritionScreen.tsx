@@ -1,7 +1,8 @@
-import { useDeferredValue, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { api, failText, ok } from '@/api/client'
 import { useTodayIso } from '@/app/session'
+import { setNutritionContextDate } from '@/components/sheet/logSheetStore'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
 import { TextButton } from '@/components/controls/Marks'
 import { Meter } from '@/components/controls/Meters'
@@ -30,6 +31,11 @@ export default function NutritionScreen() {
   const pickerRef = useRef<HTMLInputElement>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editingMealId, setEditingMealId] = useState<number | null>(null)
+
+  useEffect(() => {
+    setNutritionContextDate(selectedDate)
+    return () => setNutritionContextDate(null)
+  }, [selectedDate])
 
   // Meal Form fields
   const [mealDate, setMealDate] = useState(todayStr)

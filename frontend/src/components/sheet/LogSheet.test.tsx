@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { availableLogTabs, logTabFor } from '@/components/shell/logContext'
 import {
   buildInjectionBody,
   buildMealBody,
@@ -6,6 +7,15 @@ import {
   parseLocaleNumber,
   selectDoseAlert,
 } from './LogSheet'
+import {
+  closeLogSheet,
+  getNutritionContextDate,
+  openLogSheet,
+  setLogTab,
+  setNutritionContextDate,
+  toggleLogSheet,
+  useLogSheetSnapshot,
+} from './logSheetStore'
 
 const componentAndFeatureSources = import.meta.glob<string>(
   [
@@ -177,5 +187,50 @@ describe('no fake save timers in components/ and features/', () => {
       .filter(([, content]) => content.includes('setTimeout(resolve'))
       .map(([file]) => file)
     expect(offenders).toEqual([])
+  })
+})
+
+describe('context-aware quick log tab & nutrition date propagation', () => {
+  it('maps nutrition->meal, glp1->dose, measures->measure, and others->weight based on stack.top', () => {
+    const all = availableLogTabs({ nutrition: true, glp1: true })
+    expect(all).toEqual(['weight', 'meal', 'dose', 'measure'])
+    expect(logTabFor('nutrition', all)).toBe('meal')
+    expect(logTabFor('glp1', all)).toBe('dose')
+    expect(logTabFor('measures', all)).toBe('measure')
+    expect(logTabFor('today', all)).toBe('weight')
+    expect(logTabFor('weight', all)).toBe('weight')
+    expect(logTabFor('more', all)).toBe('weight')
+    expect(logTabFor('labs', all)).toBe('weight')
+  })
+
+  it('falls back to weight when a section module is disabled', () => {
+    const restricted = availableLogTabs({ nutrition: false, glp1: false })
+    expect(restricted).toEqual(['weight', 'measure'])
+    expect(logTabFor('nutrition', restricted)).toBe('weight')
+    expect(logTabFor('glp1', restricted)).toBe('weight')
+    expect(logTabFor('measures', restricted)).toBe('measure')
+  })
+
+  it('toggles closed on second press, preserves manual tab switch, and isolates nutrition mealDate', () => {
+    closeLogSheet()
+    setNutritionContextDate('2026-12-10')
+    expect(getNutritionContextDate()).toBe('2026-12-10')
+
+    toggleLogSheet('meal', { mealDate: getNutritionContextDate() })
+    expect(useLogSheetSnapshot()).toMatchObject({ open: true, tab: 'meal', mealDate: '2026-12-10', switched: false })
+
+    // Manual tab switch is never overridden.
+    setLogTab('weight')
+    expect(useLogSheetSnapshot()).toMatchObject({ open: true, tab: 'weight', switched: true })
+
+    // Second toggle press closes and clears past nutrition date.
+    toggleLogSheet('meal', { mealDate: getNutritionContextDate() })
+    expect(useLogSheetSnapshot()).toMatchObject({ open: false, mealDate: null })
+
+    // Opening later from another screen never leaks the old nutrition date.
+    setNutritionContextDate(null)
+    openLogSheet('meal')
+    expect(useLogSheetSnapshot()).toMatchObject({ open: true, tab: 'meal', mealDate: null })
+    closeLogSheet()
   })
 })

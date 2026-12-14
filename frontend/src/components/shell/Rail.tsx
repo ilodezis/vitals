@@ -50,7 +50,7 @@ function statRow(
 
 /** The desktop rail: the log button, today, the rubrics with their sections, a status card, and
  *  the account rows. The amber plate slides to the active section. */
-export function Rail({ active }: { active: ScreenId }) {
+export function Rail({ active, onToggleLog }: { active: ScreenId; onToggleLog?: () => void }) {
   const { t, lang } = useT()
   const session = useSession()
   const rubrics = rubricsOf(session.nav.items)
@@ -88,7 +88,7 @@ export function Rail({ active }: { active: ScreenId }) {
           <Icon name="lock" />
         </button>
       </div>
-      <button type="button" className="rail-log" onClick={() => toggleLogSheet('weight')}>
+      <button type="button" className="rail-log" onClick={() => (onToggleLog ? onToggleLog() : toggleLogSheet('weight'))}>
         <Icon name="plus" />
         {t('app.log')}
         <kbd>N</kbd>

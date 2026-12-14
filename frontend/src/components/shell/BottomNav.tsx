@@ -13,7 +13,7 @@ const labelKey = (tab: BarTab): string =>
 
 /** The phone's bottom bar: today, two rubrics, More — and the amber "+" that opens the log in
  *  the middle. The amber line slides to the tab the current stack belongs to. */
-export function BottomNav({ root, depth }: { root: ScreenId; depth: number }) {
+export function BottomNav({ root, depth, onToggleLog }: { root: ScreenId; depth: number; onToggleLog?: () => void }) {
   const { t } = useT()
   const session = useSession()
   const go = useGo()
@@ -64,7 +64,7 @@ export function BottomNav({ root, depth }: { root: ScreenId; depth: number }) {
     <nav ref={bar} className="bnav">
       <i className="ink" />
       {left.map(tab)}
-      <button type="button" className="plus" aria-label={t('app.log')} onClick={() => toggleLogSheet('weight')}>
+      <button type="button" className="plus" aria-label={t('app.log')} onClick={() => (onToggleLog ? onToggleLog() : toggleLogSheet('weight'))}>
         <Icon name="plus" />
       </button>
       {right.map(tab)}

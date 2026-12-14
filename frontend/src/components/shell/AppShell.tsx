@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { useRouter } from '@tanstack/react-router'
+import { useSession } from '@/app/session'
 import { ToastHost } from '@/components/controls/ToastHost'
 import { toast } from '@/components/controls/toast'
-import { closeLogSheet, toggleLogSheet, useLogSheet } from '@/components/sheet/logSheetStore'
+import { closeLogSheet, getNutritionContextDate, toggleLogSheet, useLogSheet } from '@/components/sheet/logSheetStore'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { useT } from '@/i18n/useT'
 import type { Dictionary } from '@/i18n/translate'
@@ -10,6 +11,7 @@ import { cx } from '@/lib/cx'
 import type { Lang } from '@/lib/format'
 import { BottomNav } from './BottomNav'
 import { DESKTOP_MIN_WIDTH, LayoutContext } from './layout'
+import { availableLogTabs, logTabFor } from './logContext'
 import { screenForPath, type ScreenId } from './nav'
 import { Rail } from './Rail'
 import { Stage, type StackInfo } from './Stage'
@@ -33,6 +35,7 @@ const LogSheet = lazy(
  *  few parts that are drawn in script whether it is a desktop yet. */
 export function AppShell({ lang, dictionary }: { lang: Lang; dictionary: Dictionary }) {
   const router = useRouter()
+  const session = useSession()
   const host = useRef<HTMLDivElement>(null)
   const [desktop, setDesktop] = useState(() => window.innerWidth >= DESKTOP_MIN_WIDTH)
   const { open } = useLogSheet()
@@ -41,6 +44,13 @@ export function AppShell({ lang, dictionary }: { lang: Lang; dictionary: Diction
     const first: ScreenId = screenForPath(router.state.location.pathname) ?? 'today'
     return { root: first, top: first, depth: 1 }
   })
+
+  const availableTabs = availableLogTabs(session.enabled_modules)
+  const contextTab = logTabFor(stack.top, availableTabs)
+  const handleToggleLog = () =>
+    toggleLogSheet(contextTab, {
+      mealDate: stack.top === 'nutrition' && contextTab === 'meal' ? getNutritionContextDate() : null,
+    })
 
   useLayoutEffect(() => {
     const el = host.current
@@ -71,17 +81,21 @@ export function AppShell({ lang, dictionary }: { lang: Lang; dictionary: Diction
     return () => window.clearTimeout(id)
   }, [])
 
-  // N opens the log (from anywhere but a field), Esc closes it.
+  // N opens the context-matching log tab (from anywhere but a field), Esc closes it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as Element | null
       if (target?.closest('input, textarea, select, [contenteditable]')) return
-      if ((e.key === 'n' || e.code === 'KeyN' || e.key === '\u0442') && !e.metaKey && !e.ctrlKey && !e.altKey) toggleLogSheet('weight')
+      if ((e.key === 'n' || e.code === 'KeyN' || e.key === '\u0442') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        toggleLogSheet(contextTab, {
+          mealDate: stack.top === 'nutrition' && contextTab === 'meal' ? getNutritionContextDate() : null,
+        })
+      }
       if (e.key === 'Escape') closeLogSheet()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [])
+  }, [contextTab, stack.top])
 
   return (
     <I18nProvider lang={lang} dictionary={dictionary}>
@@ -89,9 +103,9 @@ export function AppShell({ lang, dictionary }: { lang: Lang; dictionary: Diction
       <LayoutContext value={{ desktop }}>
         <div ref={host} className="app-host">
           <div className={cx('vt', open && 'sheet-open')}>
-            <Rail active={stack.top} />
+            <Rail active={stack.top} onToggleLog={handleToggleLog} />
             <Stage onStack={setStack} />
-            <BottomNav root={stack.root} depth={stack.depth} />
+            <BottomNav root={stack.root} depth={stack.depth} onToggleLog={handleToggleLog} />
             {(sheetArmed || open) && (
               <Suspense fallback={null}>
                 <LogSheet />
