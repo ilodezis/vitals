@@ -430,33 +430,48 @@ export function SiteMap(props: SiteMapProps) {
       </div>
 
       {props.mode === 'picker' ? (
-        <div className="smap-foot">
-          {selectedText !== null ? (
-            <>
-              <span className="smap-picked">
-                <i className="smap-dot-accent" aria-hidden="true" />
-                {selectedText}
-              </span>
-              {props.allowClear && (
-                <button type="button" className="smap-link" onClick={() => props.onChange(null)}>
-                  {t('app.glp1.map_clear_spot')}
+        <>
+          <div className="smap-foot">
+            {selectedText !== null ? (
+              <>
+                <span className="smap-picked">
+                  <i className="smap-dot-accent" aria-hidden="true" />
+                  {selectedText}
+                </span>
+                {props.allowClear && (
+                  <button type="button" className="smap-link" onClick={() => props.onChange(null)}>
+                    {t('app.glp1.map_clear_spot')}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="smap-hint">{t('app.glp1.map_tap_hint')}</span>
+                <button
+                  type="button"
+                  className="smap-chip"
+                  onClick={() => props.onChange(suggested)}
+                  aria-label={`${t('app.glp1.map_use_suggested')}: ${suggestedText}`}
+                >
+                  {t('app.glp1.map_use_suggested')}
                 </button>
-              )}
-            </>
-          ) : (
-            <>
-              <span className="smap-hint">{t('app.glp1.map_tap_hint')}</span>
-              <button
-                type="button"
-                className="smap-chip"
-                onClick={() => props.onChange(suggested)}
-                aria-label={`${t('app.glp1.map_use_suggested')}: ${suggestedText}`}
-              >
-                {t('app.glp1.map_use_suggested')}
-              </button>
-            </>
-          )}
-        </div>
+              </>
+            )}
+          </div>
+          <div className="smap-subline">
+            <div className="smap-legend">
+              <span>
+                <i className="smap-dot-sug" aria-hidden="true" />
+                {t('app.glp1.map_next_legend')}
+              </span>
+              <span>
+                <i className="smap-dot-accent" aria-hidden="true" />
+                {t('app.glp1.map_picked_legend')}
+              </span>
+            </div>
+            <span className="smap-sides-note">{t('app.glp1.map_sides_note')}</span>
+          </div>
+        </>
       ) : (
         <div className="smap-meta">
           <div className="smap-readout" aria-live="polite">
@@ -498,6 +513,7 @@ export function SiteMap(props: SiteMapProps) {
                 </span>
               </div>
             )}
+            <span className="smap-sides-note">{t('app.glp1.map_sides_note')}</span>
           </div>
         </div>
       )}

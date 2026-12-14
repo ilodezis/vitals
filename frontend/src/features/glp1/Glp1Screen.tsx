@@ -20,7 +20,7 @@ import { DosePhases, InjectionHistory, refetchAfterGlp1, useGlp1Delete } from '.
 import { SiteMap } from './SiteMap'
 import { formatInjectionSite } from './sites'
 import type { Injection } from './types'
-import { useGlp1View } from './useGlp1View'
+import { describeCycleSchedule, useGlp1View } from './useGlp1View'
 import './glp1.css'
 
 const CYCLE_DAYS = 8
@@ -106,15 +106,21 @@ export default function Glp1Screen() {
       ? Math.min(87.5, Math.max(0, (daysBetween(cycle.first, today) / Math.max(1, CYCLE_DAYS - 1)) * 87.5))
       : 0
   const isOverdue = cycle !== null && (view.cycle.overdue || cycle.daysToNext < 0)
+  const schedule = cycle === null ? null : describeCycleSchedule(cycle.daysToNext, view.cycle.overdue)
   const cycleStatusText =
     cycle === null
       ? ''
       : isOverdue
-        ? plural(
-            Math.abs(cycle.daysToNext),
-            t('app.glp1.overdue.one', { n: Math.abs(cycle.daysToNext) }),
-            t('app.glp1.overdue.few', { n: Math.abs(cycle.daysToNext) }),
-            t('app.glp1.overdue.many', { n: Math.abs(cycle.daysToNext) }),
+        ? t(
+            'app.glp1.overdue_not_logged',
+            {
+              status: plural(
+                Math.abs(cycle.daysToNext),
+                t('app.glp1.overdue.one', { n: Math.abs(cycle.daysToNext) }),
+                t('app.glp1.overdue.few', { n: Math.abs(cycle.daysToNext) }),
+                t('app.glp1.overdue.many', { n: Math.abs(cycle.daysToNext) }),
+              ),
+            },
           )
         : cycle.daysToNext === 0
           ? t('app.glp1.due_today')
@@ -159,7 +165,7 @@ export default function Glp1Screen() {
               <div className="panel bare">
                 <div className="cyc-cap">
                   <div className="big">
-                    {t('app.glp1.next_is')} <span className="nw">{weekdayLongDate(cycle.next, lang)}</span>
+                    {t(schedule?.labelKey ?? 'app.glp1.next_is')} <span className="nw">{weekdayLongDate(cycle.next, lang)}</span>
                   </div>
                   <span className={cx('sub', isOverdue && 'warn')}>{cycleStatusText}</span>
                 </div>

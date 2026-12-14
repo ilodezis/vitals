@@ -45,6 +45,16 @@ export const glp1Query = queryOptions({
   staleTime: 60_000,
 })
 
+/** Classifies a GLP-1 cycle date as past due, due today, or upcoming without altering schedule math. */
+export function describeCycleSchedule(
+  daysToNext: number,
+  overdue: boolean,
+): { mode: 'overdue' | 'today' | 'upcoming'; labelKey: 'app.glp1.planned_date' | 'app.glp1.due_today_title' | 'app.glp1.next_is' } {
+  if (overdue || daysToNext < 0) return { mode: 'overdue', labelKey: 'app.glp1.planned_date' }
+  if (daysToNext === 0) return { mode: 'today', labelKey: 'app.glp1.due_today_title' }
+  return { mode: 'upcoming', labelKey: 'app.glp1.next_is' }
+}
+
 /** `GET /api/v1/glp1` for the screen: a failed read is the screen's error state. */
 export const useGlp1View = (): Glp1View => useSuspenseQuery(glp1Query).data
 

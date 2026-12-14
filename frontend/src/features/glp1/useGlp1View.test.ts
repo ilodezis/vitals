@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '@/api/schema'
-import { toGlp1View } from './useGlp1View'
+import { describeCycleSchedule, toGlp1View } from './useGlp1View'
 
 type RawGlp1View = components['schemas']['Glp1View']
 
@@ -49,5 +49,26 @@ describe('toGlp1View', () => {
     expect(view.injections).toEqual([
       { id: 4, dateIso: '2026-09-20', site: 'abdomen_left', siteX: 0.31, siteY: 0.68, doseMg: 12.5 },
     ])
+  })
+})
+
+describe('describeCycleSchedule', () => {
+  it('distinguishes yesterday (overdue), today, and tomorrow schedules', () => {
+    expect(describeCycleSchedule(-1, true)).toEqual({
+      mode: 'overdue',
+      labelKey: 'app.glp1.planned_date',
+    })
+    expect(describeCycleSchedule(-2, false)).toEqual({
+      mode: 'overdue',
+      labelKey: 'app.glp1.planned_date',
+    })
+    expect(describeCycleSchedule(0, false)).toEqual({
+      mode: 'today',
+      labelKey: 'app.glp1.due_today_title',
+    })
+    expect(describeCycleSchedule(1, false)).toEqual({
+      mode: 'upcoming',
+      labelKey: 'app.glp1.next_is',
+    })
   })
 })

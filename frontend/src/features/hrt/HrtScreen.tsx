@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, failText, InvalidError, ok } from '@/api/client'
 import { OptionGroup } from '@/components/controls/Choices'
-import { ConfirmButton } from '@/components/controls/ConfirmButton'
+import { ActionMenu, ConfirmButton } from '@/components/controls/ConfirmButton'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
 import { Disclosure } from '@/components/controls/Disclosure'
 import { DomainAlerts } from '@/components/controls/DomainAlerts'
@@ -467,9 +467,22 @@ export default function HrtScreen() {
                   <div className="hrt-acts">
                     <TextButton onClick={() => setCycleModalOpen(true)}>{t('app.hrt.new_cycle')}</TextButton>
                     <TextButton onClick={handleCloseCycle}>
-                      {t('hrt.close_cycle')}
+                      {t('app.hrt.finish_cycle')}
                     </TextButton>
-                    <ConfirmButton key={activeC.id} text label={t('hrt.delete_cycle')} onConfirm={() => void handleDeleteCycle()} />
+                    <ActionMenu label={t('app.actions_for', { name: activeC.name || tOr(`hrt.kind.${activeC.kind}`, activeC.kind) })}>
+                      {(close) => (
+                        <ConfirmButton
+                          key={activeC.id}
+                          text
+                          label={t('hrt.delete_cycle')}
+                          confirmLabel={t('app.confirm_delete_named', { name: activeC.name || tOr(`hrt.kind.${activeC.kind}`, activeC.kind) })}
+                          onConfirm={async () => {
+                            await handleDeleteCycle()
+                            close()
+                          }}
+                        />
+                      )}
+                    </ActionMenu>
                   </div>
                 </div>
 

@@ -313,6 +313,11 @@
   gap: 6px;
 }
 
+.smap-sides-note {
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
 @media (pointer: coarse) {
   .smap-zbtn {
     min-block-size: 36px;
