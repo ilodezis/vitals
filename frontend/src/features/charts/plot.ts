@@ -1,5 +1,5 @@
 import { seriesColor } from './seriesColors'
-import type { ChartPoint, CustomChartItem } from './types'
+import type { ChartOverlay, ChartPoint, CustomChartItem } from './types'
 
 const DAY_MS = 86_400_000
 
@@ -35,6 +35,36 @@ export interface PlotPanel {
   constant: boolean
 }
 
+export interface PlotOverlay {
+  start: string
+  end: string | null
+  startDay: number
+  endDay: number
+  startFrac: number
+  endFrac: number
+  isRange: boolean
+  label: string
+  tone: string
+  kind: string
+}
+
+export interface CursorSeriesValue {
+  index: number
+  label: string
+  unit: string | null
+  color: string
+  rawValue: number | null
+  displayValue: number | null
+}
+
+export interface CursorSnapshot {
+  day: number
+  date: string
+  xFrac: number
+  items: CursorSeriesValue[]
+  overlays: PlotOverlay[]
+}
+
 export interface PlotModel {
   empty: boolean
   requestedNormalized: boolean
@@ -50,6 +80,8 @@ export interface PlotModel {
   singleDay: boolean
   series: PlotSeries[]
   panels: PlotPanel[]
+  overlays: PlotOverlay[]
+  nowFrac: number | null
 }
 
 /** Convert an ISO calendar date ("YYYY-MM-DD") to an integer UTC day number without TZ drift. */
@@ -76,6 +108,117 @@ export function xAtDay(day: number, minDay: number, maxDay: number, width: numbe
 /** Round an index percentage to one decimal place. */
 export function roundIndex(value: number): number {
   return Math.round(value * 10) / 10
+}
+
+/** Map overlays onto [minDay, maxDay], clipping intervals and dropping overlays outside the range. */
+export function resolveOverlays(
+  overlays: readonly ChartOverlay[] | undefined,
+  minDay: number,
+  maxDay: number,
+): PlotOverlay[] {
+  if (!overlays || overlays.length === 0) return []
+  const out: PlotOverlay[] = []
+  for (const o of overlays) {
+    if (!o.start) continue
+    const rawStart = isoToDay(o.start)
+    const isRange = Boolean(o.end)
+    const rawEnd = o.end ? isoToDay(o.end) : rawStart
+    const lo = Math.min(rawStart, rawEnd)
+    const hi = Math.max(rawStart, rawEnd)
+    if (hi < minDay || lo > maxDay) continue
+    const clippedStart = Math.max(lo, minDay)
+    const clippedEnd = Math.min(hi, maxDay)
+    out.push({
+      start: o.start,
+      end: o.end ?? null,
+      startDay: clippedStart,
+      endDay: clippedEnd,
+      startFrac: xAtDay(clippedStart, minDay, maxDay, 1),
+      endFrac: xAtDay(clippedEnd, minDay, maxDay, 1),
+      isRange,
+      label: o.label,
+      tone: o.tone,
+      kind: o.kind,
+    })
+  }
+  return out
+}
+
+/** Position of `todayIso` along [minDay, maxDay], or `null` when outside the visible range. */
+export function resolveNowFrac(
+  todayIso: string | null | undefined,
+  minDay: number,
+  maxDay: number,
+): number | null {
+  if (!todayIso) return null
+  const day = isoToDay(todayIso)
+  if (day < minDay || day > maxDay) return null
+  return xAtDay(day, minDay, maxDay, 1)
+}
+
+/** Calendar tick days tuned to available pixel width so labels stay legible on phones. */
+export function xTickDays(minDay: number, maxDay: number, width: number): number[] {
+  if (maxDay <= minDay) return [minDay]
+  const span = maxDay - minDay
+  const targetCount = width < 380 ? 2 : width < 500 ? 3 : 5
+  if (targetCount <= 2 || span <= 1) return [minDay, maxDay]
+  const out: number[] = []
+  for (let i = 0; i < targetCount; i++) {
+    const d = Math.round(minDay + (span * i) / (targetCount - 1))
+    if (out[out.length - 1] !== d) out.push(d)
+  }
+  return out
+}
+
+/** Sorted unique days present across all visible series in a plot. */
+export function cursorDays(plot: Pick<PlotModel, 'series'>): number[] {
+  const days = new Set<number>()
+  for (const s of plot.series) {
+    for (const p of s.points) days.add(p.day)
+  }
+  return [...days].sort((a, b) => a - b)
+}
+
+/** Find the closest data day to a normalized horizontal fraction [0..1]. */
+export function nearestCursorDay(plot: Pick<PlotModel, 'minDay' | 'maxDay' | 'series'>, frac: number): number | null {
+  const days = cursorDays(plot)
+  if (days.length === 0) return null
+  const clamped = Math.min(1, Math.max(0, frac))
+  const targetDay = plot.minDay + clamped * (plot.maxDay - plot.minDay)
+  let best = days[0]!
+  let bestDist = Math.abs(best - targetDay)
+  for (const d of days) {
+    const dist = Math.abs(d - targetDay)
+    if (dist < bestDist) {
+      best = d
+      bestDist = dist
+    }
+  }
+  return best
+}
+
+/** Read raw values, display values, and active overlays across all series for a selected day. */
+export function readCursorAtDay(plot: PlotModel, day: number): CursorSnapshot {
+  const xFrac = xAtDay(day, plot.minDay, plot.maxDay, 1)
+  const items: CursorSeriesValue[] = plot.series.map((s) => {
+    const pt = s.points.find((p) => p.day === day)
+    return {
+      index: s.index,
+      label: s.label,
+      unit: s.unit,
+      color: s.color,
+      rawValue: pt ? pt.rawValue : null,
+      displayValue: pt ? pt.displayValue : null,
+    }
+  })
+  const overlays = plot.overlays.filter((o) => day >= o.startDay && day <= o.endDay)
+  return {
+    day,
+    date: dayToIso(day),
+    xFrac,
+    items,
+    overlays,
+  }
 }
 
 interface CleanPoint {
@@ -147,7 +290,7 @@ function computeYBounds(series: readonly PlotSeries[]): { yMin: number; yMax: nu
 /** Build a calendar-aligned, scale-safe plot model from a CustomChartItem without mutating it. */
 export function buildPlot(
   chart: CustomChartItem,
-  options?: { normalizeOverride?: boolean },
+  options?: { normalizeOverride?: boolean; todayIso?: string | null },
 ): PlotModel {
   const cleaned = chart.series.map((s, index) => ({
     index,
@@ -177,6 +320,8 @@ export function buildPlot(
       singleDay: false,
       series: [],
       panels: [],
+      overlays: [],
+      nowFrac: null,
     }
   }
 
@@ -246,6 +391,8 @@ export function buildPlot(
       singleDay: false,
       series: [],
       panels: [],
+      overlays: [],
+      nowFrac: null,
     }
   }
 
@@ -309,6 +456,9 @@ export function buildPlot(
     })
   }
 
+  const overlays = resolveOverlays(chart.overlays, minDay, maxDay)
+  const nowFrac = resolveNowFrac(options?.todayIso, minDay, maxDay)
+
   return {
     empty: false,
     requestedNormalized,
@@ -324,5 +474,7 @@ export function buildPlot(
     singleDay,
     series,
     panels,
+    overlays,
+    nowFrac,
   }
 }

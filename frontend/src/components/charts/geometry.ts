@@ -58,6 +58,7 @@ export interface TrendGeometry {
   height: number
   top: number
   bottom: number
+  phaseLabelY: number
   yTicks: { value: number; y: number }[]
   xTicks: { date: Date; x: number; anchor: 'start' | 'middle' | 'end' }[]
   phases: { index: number; x: number; width: number; label: string | null }[]
@@ -71,7 +72,8 @@ export interface TrendGeometry {
 export function trendGeometry(input: TrendInput): TrendGeometry {
   const { width, phone, weighings, trend, phases, end } = input
   const height = phone ? 224 : 300
-  const [L, R, T, B] = [0, 36, 26, 26]
+  const [L, R, T, B] = [0, 36, phases.length > 0 ? 34 : 26, 26]
+  const phaseLabelY = 14
   const start = trend[0]?.date ?? weighings[0]?.date ?? end
   const x0 = start.getTime()
   const x1 = end.getTime()
@@ -104,6 +106,7 @@ export function trendGeometry(input: TrendInput): TrendGeometry {
     height,
     top: T,
     bottom: B,
+    phaseLabelY,
     yTicks: niceTicks(lo, hi, phone ? 3 : 4).map((value) => ({ value, y: Y(value) })),
     xTicks: Array.from({ length: nx + 1 }, (_, i) => ({
       date: new Date(x0 + ((x1 - x0) * i) / nx),

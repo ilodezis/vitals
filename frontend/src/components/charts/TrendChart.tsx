@@ -66,10 +66,10 @@ export function TrendChart({ weighings, trend, phases, range, end }: TrendChartP
           </defs>
           {g.phases.map((ph) => (
             <g key={ph.index}>
-              <rect x={ph.x} y={g.top - 10} width={ph.width} height={g.height - g.top - g.bottom + 10} fill="#BCA4DC" fillOpacity={ph.index > 0 ? 0.05 : 0.03} />
-              <line x1={ph.x} x2={ph.x} y1={g.top - 10} y2={g.height - g.bottom} stroke="#BCA4DC" strokeOpacity=".35" strokeDasharray="2 3" />
+              <rect x={ph.x} y={g.top} width={ph.width} height={g.height - g.top - g.bottom} fill="#BCA4DC" fillOpacity={ph.index > 0 ? 0.05 : 0.03} />
+              <line x1={ph.x} x2={ph.x} y1={g.top - 4} y2={g.height - g.bottom} stroke="#BCA4DC" strokeOpacity=".35" strokeDasharray="2 3" />
               {ph.label !== null && (
-                <text x={ph.x + 7} y={g.top + 2} className="ax" style={{ fill: 'var(--violet)' }}>
+                <text x={ph.x + 7} y={g.phaseLabelY} className="ax" style={{ fill: 'var(--violet)' }}>
                   {ph.label}
                 </text>
               )}

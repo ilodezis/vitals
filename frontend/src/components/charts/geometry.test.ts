@@ -44,6 +44,11 @@ describe('trend chart', () => {
     const g = trendGeometry(base)
     expect(g.phases.map((p) => p.index)).toEqual([1])
     expect(g.phases[0]?.label).toBe('B')
+    expect(g.phaseLabelY).toBeLessThan(g.top)
+    expect(g.top - g.phaseLabelY).toBeGreaterThanOrEqual(14)
+    for (const yTick of g.yTicks) {
+      expect(yTick.y).toBeGreaterThanOrEqual(g.top)
+    }
     expect(trendGeometry({ ...base, width: 400, phone: false }).height).toBe(300)
   })
 

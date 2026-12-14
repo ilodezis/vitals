@@ -86,6 +86,7 @@
   "app.charts.index_note": "index = 100 at start",
   "app.charts.index_unavailable_common": "No common date across all series — showing raw scales",
   "app.charts.index_unavailable_zero": "Base date has a zero value — showing raw scales",
+  "app.charts.interactive_label": "Chart {name} — move pointer or use left and right arrows to inspect dates",
   "app.charts.max_8_series": "Maximum 8 series per chart",
   "app.charts.max_series": "Maximum 8 series per chart",
   "app.charts.metric": "Metric",

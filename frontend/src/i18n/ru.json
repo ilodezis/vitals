@@ -86,6 +86,7 @@
   "app.charts.index_note": "индекс = 100 в начале",
   "app.charts.index_unavailable_common": "Нет общей даты для всех рядов — показаны исходные шкалы",
   "app.charts.index_unavailable_zero": "На общей дате есть нулевое значение — показаны исходные шкалы",
+  "app.charts.interactive_label": "График {name} — проведите по графику или используйте стрелки для выбора даты",
   "app.charts.max_8_series": "Максимум 8 рядов на графике",
   "app.charts.max_series": "Максимум 8 рядов на графике",
   "app.charts.metric": "Метрика",

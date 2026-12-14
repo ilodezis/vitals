@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ok, failText } from '@/api/client'
-import { ConfirmButton } from '@/components/controls/ConfirmButton'
+import { useTodayIso } from '@/app/session'
+import { ActionMenu, ConfirmButton } from '@/components/controls/ConfirmButton'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { TextButton } from '@/components/controls/Marks'
 import { toast } from '@/components/controls/toast'
@@ -10,14 +11,15 @@ import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
 import { cx } from '@/lib/cx'
-import { formatNumber } from '@/lib/format'
 import { emptySeries, MAX_SERIES, metricOf, metricOptionLabel, metricsOf, needsParam, pickDomain, pickMetric, readCatalog, rowReady, seriesBody, type SeriesDraft } from './catalog'
-import { buildPlot, type PlotModel, type PlotPanel } from './plot'
+import { buildPlot } from './plot'
+import { SeriesPlot } from './SeriesPlot'
 import { useChartsView } from './useChartsView'
 import './charts.css'
 
 export default function ChartsScreen() {
   const { t, lang } = useT()
+  const todayIso = useTodayIso()
   const view = useChartsView()
   const queryClient = useQueryClient()
 
@@ -82,172 +84,18 @@ export default function ChartsScreen() {
     }
   }
 
-  const handleDeleteChart = async (id: string) => {
+  const handleDeleteChart = async (id: string): Promise<boolean> => {
     try {
       await ok(api.DELETE('/api/v1/charts/{chart_id}', {
         params: { path: { chart_id: id } },
       }))
       toast(t('common.deleted'))
       refresh()
+      return true
     } catch (err) {
       toast(failText(err, t('app.charts.delete_failed')), { icon: 'warn' })
+      return false
     }
-  }
-
-  const formatTick = (v: number) => formatNumber(v, lang, Math.abs(v) >= 100 ? 0 : 1)
-
-  const renderPanelSvg = (plot: PlotModel, panel: PlotPanel, showXAxis: boolean) => {
-    const w = 480
-    const h = showXAxis ? 164 : 138
-    const padLeft = 44
-    const padRight = 16
-    const padTop = 14
-    const padBottom = showXAxis ? 26 : 10
-
-    const plotW = w - padLeft - padRight
-    const plotH = h - padTop - padBottom
-    const yRange = panel.yMax - panel.yMin || 1
-    const yAt = (v: number) => padTop + plotH - ((v - panel.yMin) / yRange) * plotH
-    const xAt = (xFrac: number) => padLeft + xFrac * plotW
-
-    const firstDate = plot.minDate ? shortDate(parseIsoDate(plot.minDate), lang) : ''
-    const lastDate = plot.maxDate ? shortDate(parseIsoDate(plot.maxDate), lang) : ''
-    const showIndex100 = plot.mode === 'index' && 100 >= panel.yMin && 100 <= panel.yMax
-
-    return (
-      <svg viewBox={`0 0 ${w} ${h}`} className="chart-svg">
-        <line x1={padLeft} y1={padTop} x2={w - padRight} y2={padTop} stroke="var(--line)" strokeWidth="1" />
-        <line
-          x1={padLeft}
-          y1={padTop + plotH / 2}
-          x2={w - padRight}
-          y2={padTop + plotH / 2}
-          stroke="var(--line)"
-          strokeWidth="1"
-          strokeDasharray="2,2"
-        />
-        <line x1={padLeft} y1={padTop + plotH} x2={w - padRight} y2={padTop + plotH} stroke="var(--line)" strokeWidth="1" />
-
-        {showIndex100 && (
-          <line
-            x1={padLeft}
-            y1={yAt(100)}
-            x2={w - padRight}
-            y2={yAt(100)}
-            stroke="var(--muted)"
-            strokeWidth="1"
-            strokeDasharray="4,3"
-            opacity="0.6"
-          />
-        )}
-
-        <text x={padLeft - 6} y={padTop + 4} textAnchor="end" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
-          {formatTick(panel.yMax)}
-        </text>
-        <text x={padLeft - 6} y={padTop + plotH / 2 + 4} textAnchor="end" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
-          {formatTick(panel.yMid)}
-        </text>
-        <text x={padLeft - 6} y={padTop + plotH + 4} textAnchor="end" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
-          {formatTick(panel.yMin)}
-        </text>
-
-        {showXAxis &&
-          (plot.singleDay ? (
-            firstDate && (
-              <text x={padLeft + plotW / 2} y={h - 6} textAnchor="middle" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
-                {firstDate}
-              </text>
-            )
-          ) : (
-            <>
-              {firstDate && (
-                <text x={padLeft} y={h - 6} fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
-                  {firstDate}
-                </text>
-              )}
-              {lastDate && (
-                <text x={w - padRight} y={h - 6} textAnchor="end" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
-                  {lastDate}
-                </text>
-              )}
-            </>
-          ))}
-
-        {panel.series.map((s) => (
-          <g key={s.index}>
-            {s.gapBridges.map(([a, b], idx) => (
-              <line
-                key={`gap-${idx}`}
-                x1={xAt(a.xFrac).toFixed(1)}
-                y1={yAt(a.displayValue).toFixed(1)}
-                x2={xAt(b.xFrac).toFixed(1)}
-                y2={yAt(b.displayValue).toFixed(1)}
-                stroke={s.color}
-                strokeWidth="1.5"
-                strokeDasharray="3,3"
-                opacity="0.45"
-              />
-            ))}
-            {s.segments.map((seg, segIdx) => {
-              if (seg.length <= 1) return null
-              const pts = seg.map((p) => `${xAt(p.xFrac).toFixed(1)},${yAt(p.displayValue).toFixed(1)}`).join(' ')
-              return (
-                <polyline
-                  key={`seg-${segIdx}`}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={pts}
-                />
-              )
-            })}
-            {(s.sparse
-              ? s.points
-              : s.segments.filter((seg) => seg.length === 1).flatMap((seg) => seg)
-            ).map((p) => (
-              <circle
-                key={p.day}
-                cx={xAt(p.xFrac).toFixed(1)}
-                cy={yAt(p.displayValue).toFixed(1)}
-                r="3"
-                fill={s.color}
-              />
-            ))}
-          </g>
-        ))}
-      </svg>
-    )
-  }
-
-  const renderChartBody = (plot: PlotModel) => {
-    if (plot.empty) {
-      return <div className="chart-empty">{t('app.charts.no_data_period')}</div>
-    }
-
-    const multiPanel = plot.panels.length > 1
-    return (
-      <div className="cg-stack">
-        {plot.panels.map((panel, idx) => {
-          const isLast = idx === plot.panels.length - 1
-          return (
-            <div key={panel.id} className="cg-panel">
-              {multiPanel && (
-                <div className="cg-panel-head">
-                  <span className="cg-panel-title">
-                    <i style={{ background: panel.series[0]?.color }} />
-                    {panel.title}
-                  </span>
-                  {panel.unit && <span className="meta">{panel.unit}</span>}
-                </div>
-              )}
-              {renderPanelSvg(plot, panel, isLast)}
-            </div>
-          )
-        })}
-      </div>
-    )
   }
 
   return (
@@ -409,21 +257,29 @@ export default function ChartsScreen() {
         <div className="cgal">
           {view.charts.map((c) => {
             const override = modeOverrides[c.id]
-            const plot = buildPlot(c, { normalizeOverride: override })
+            const plot = buildPlot(c, { normalizeOverride: override, todayIso })
             const canToggleMode = !plot.empty && (c.normalize || plot.series.length > 1)
             const inIndexMode = plot.mode === 'index'
+            const visibleSeries = plot.series.filter((s) => s.points.length > 0)
             return (
               <section key={c.id} className="sec cg" data-item>
                 <div className="sec-h">
                   <h2>{c.name}</h2>
                   <span className="acts">
-                    <ConfirmButton
-                      key={c.id}
-                      text
-                      label={t('common.delete')}
-                      confirmLabel={t('app.confirm_delete_named', { name: c.name })}
-                      onConfirm={() => handleDeleteChart(c.id)}
-                    />
+                    <ActionMenu label={t('app.actions_for', { name: c.name })}>
+                      {(close) => (
+                        <ConfirmButton
+                          key={c.id}
+                          text
+                          label={t('common.delete')}
+                          confirmLabel={t('app.confirm_delete_named', { name: c.name })}
+                          onConfirm={async () => {
+                            const okDel = await handleDeleteChart(c.id)
+                            if (okDel) close()
+                          }}
+                        />
+                      )}
+                    </ActionMenu>
                   </span>
                 </div>
                 {(inIndexMode || plot.unavailableReason !== null || override !== undefined) && (
@@ -457,29 +313,29 @@ export default function ChartsScreen() {
                   </div>
                 )}
                 <div className="panel bare">
-                  <div className="chart">{renderChartBody(plot)}</div>
+                  <div className="chart">
+                    <SeriesPlot chartName={c.name} plot={plot} />
+                  </div>
                   <div className="legend">
-                    {c.series.map((s, idx) => {
-                      const ps = plot.series[idx]
-                      const color = ps?.color ?? ''
-                      return (
-                        <span key={idx}>
-                          <i style={{ background: color }} />
-                          {s.label}
-                          {s.unit && !inIndexMode ? ` (${s.unit})` : ''}
-                        </span>
-                      )
-                    })}
-                    {c.overlays?.length > 0 && (
+                    {visibleSeries.map((s) => (
+                      <span key={s.index}>
+                        <i style={{ background: s.color }} />
+                        {s.label}
+                        {s.unit && !inIndexMode ? ` (${s.unit})` : ''}
+                      </span>
+                    ))}
+                    {plot.overlays.length > 0 && (
                       <span>
                         <i className="band" />
                         {t('app.charts.timeline_events')}
                       </span>
                     )}
-                    <span>
-                      <i className="now" />
-                      {t('app.now')}
-                    </span>
+                    {plot.nowFrac !== null && (
+                      <span>
+                        <i className="now" />
+                        {t('app.now')}
+                      </span>
+                    )}
                   </div>
                 </div>
               </section>

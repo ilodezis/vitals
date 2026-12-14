@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlot, dayToIso, isoToDay, roundIndex, xAtDay } from './plot'
+import {
+  buildPlot,
+  cursorDays,
+  dayToIso,
+  isoToDay,
+  nearestCursorDay,
+  readCursorAtDay,
+  resolveNowFrac,
+  resolveOverlays,
+  roundIndex,
+  xAtDay,
+  xTickDays,
+} from './plot'
 import type { CustomChartItem } from './types'
 
 const makeChart = (partial: Partial<CustomChartItem>): CustomChartItem => ({
@@ -287,5 +299,87 @@ describe('normalization and raw multi-scale panels', () => {
       }),
     )
     expect(sparse.series[0]!.sparse).toBe(true)
+  })
+})
+
+describe('overlays, now marker, ticks, and synchronized cursor', () => {
+  it('places point overlays, clips range overlays to chart bounds, and drops out-of-range overlays', () => {
+    const minDay = isoToDay('2026-10-01')
+    const maxDay = isoToDay('2026-10-31')
+    const overlays = resolveOverlays(
+      [
+        { start: '2026-10-16', end: null, label: 'Dose up', tone: 'accent', kind: 'event' },
+        { start: '2026-09-20', end: '2026-10-11', label: 'Early span', tone: 'cool', kind: 'supplement' },
+        { start: '2026-10-21', end: '2026-11-15', label: 'Late span', tone: 'cool', kind: 'supplement' },
+        { start: '2026-08-01', end: '2026-09-01', label: 'Old span', tone: 'cool', kind: 'supplement' },
+      ],
+      minDay,
+      maxDay,
+    )
+    expect(overlays).toHaveLength(3)
+    expect(overlays[0]!.isRange).toBe(false)
+    expect(overlays[0]!.startFrac).toBeCloseTo(15 / 30, 5)
+    expect(overlays[1]!.isRange).toBe(true)
+    expect(overlays[1]!.startFrac).toBe(0)
+    expect(overlays[1]!.endFrac).toBeCloseTo(10 / 30, 5)
+    expect(overlays[2]!.startFrac).toBeCloseTo(20 / 30, 5)
+    expect(overlays[2]!.endFrac).toBe(1)
+  })
+
+  it('draws now marker only when session today falls inside the chart range', () => {
+    const minDay = isoToDay('2026-10-01')
+    const maxDay = isoToDay('2026-10-31')
+    expect(resolveNowFrac('2026-10-16', minDay, maxDay)).toBeCloseTo(15 / 30, 5)
+    expect(resolveNowFrac('2026-11-10', minDay, maxDay)).toBeNull()
+    expect(resolveNowFrac('2026-09-10', minDay, maxDay)).toBeNull()
+    expect(resolveNowFrac(null, minDay, maxDay)).toBeNull()
+  })
+
+  it('uses fewer x-axis ticks on narrow widths than on wide widths', () => {
+    const minDay = isoToDay('2026-06-18')
+    const maxDay = isoToDay('2026-12-13')
+    const narrow = xTickDays(minDay, maxDay, 320)
+    const wide = xTickDays(minDay, maxDay, 540)
+    expect(narrow.length).toBeLessThan(wide.length)
+    expect(narrow[0]).toBe(minDay)
+    expect(narrow[narrow.length - 1]).toBe(maxDay)
+  })
+
+  it('reads cursor values across all series and reports null when a series has no point on that day', () => {
+    const plot = buildPlot(
+      makeChart({
+        series: [
+          {
+            label: 'Weight',
+            unit: 'kg',
+            colorSlot: 0,
+            points: [
+              { date: '2026-12-01', value: 86.4 },
+              { date: '2026-12-02', value: 86.2 },
+            ],
+          },
+          {
+            label: 'Stress',
+            unit: 'pts',
+            colorSlot: 1,
+            points: [{ date: '2026-12-02', value: 24 }],
+          },
+        ],
+        overlays: [{ start: '2026-12-01', end: '2026-12-03', label: 'Travel', tone: 'warn', kind: 'event' }],
+      }),
+      { todayIso: '2026-12-02' },
+    )
+
+    expect(plot.nowFrac).toBe(1)
+    expect(cursorDays(plot)).toEqual([isoToDay('2026-12-01'), isoToDay('2026-12-02')])
+    expect(nearestCursorDay(plot, 0.1)).toBe(isoToDay('2026-12-01'))
+
+    const snapDay1 = readCursorAtDay(plot, isoToDay('2026-12-01'))
+    expect(snapDay1.date).toBe('2026-12-01')
+    expect(snapDay1.items[0]!.rawValue).toBe(86.4)
+    expect(snapDay1.items[0]!.unit).toBe('kg')
+    expect(snapDay1.items[1]!.rawValue).toBeNull()
+    expect(snapDay1.items[1]!.displayValue).toBeNull()
+    expect(snapDay1.overlays.map((o) => o.label)).toEqual(['Travel'])
   })
 })

@@ -223,7 +223,7 @@ a.row:hover { background: rgba(255, 255, 255, .02); }
 /* ---- Charts ---- */
 .chart { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .chart svg { overflow: visible; }
-.chart .ax { font-size: 11px; fill: var(--faint); font-family: var(--f-text); font-variant-numeric: tabular-nums; }
+.chart .ax { font-size: 12px; fill: var(--faint); font-family: var(--f-text); font-variant-numeric: tabular-nums; }
 .chart .grid { stroke: var(--line); stroke-width: 1; }
 .chart .draw { stroke-dasharray: 1; stroke-dashoffset: 0; }
 .chart.intro .draw { animation: draw 1100ms var(--ease-out) both; }
