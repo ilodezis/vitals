@@ -55,7 +55,7 @@
   color: var(--muted);
 }
 
-.gen-head .ibtn { margin-left: auto; }
+.gen-head .ibtn, .gen-head .gen-menu { margin-left: auto; }
 
 .gen-body {
   display: grid;

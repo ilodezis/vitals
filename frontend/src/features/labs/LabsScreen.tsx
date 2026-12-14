@@ -4,6 +4,7 @@ import { sessionQuery } from '@/app/session'
 import { api, failText, InvalidError, ok } from '@/api/client'
 import { MarkerChart } from '@/components/charts/MarkerChart'
 import { FilterRow } from '@/components/controls/Choices'
+import { ConfirmButton } from '@/components/controls/ConfirmButton'
 import { Disclosure } from '@/components/controls/Disclosure'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
 import { RangeBar } from '@/components/controls/Meters'
@@ -327,6 +328,13 @@ export default function LabsScreen() {
   }
   const historyOf = (m: LabMarker) => m.history.map((h) => ({ date: parseIsoDate(h.dateIso), value: h.value }))
 
+  const deleteConfirmText = (m: LabMarker) => {
+    const latestIso = m.history[m.history.length - 1]?.dateIso ?? view.collectedIso
+    const date = shortDate(parseIsoDate(latestIso), lang)
+    const val = `${num(m, m.value)}${m.unit ? ` ${m.unit}` : ''}`
+    return t('app.labs.confirm_delete', { name: m.name, date, value: val })
+  }
+
   // With no result there is no collection date either: the server's stand-in (today) is not shown.
   const hasResults = view.markers.length > 0
   const sourceLabel = tOr(`app.source.${view.source}`, view.source)
@@ -457,17 +465,14 @@ export default function LabsScreen() {
                         )}
                         <p className="mk-note">{noteFor(m)}</p>
                         <div className="mk-detail-acts">
-                          <button
-                            type="button"
-                            className="ibtn danger"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              void handleDeleteResult(m.id)
-                            }}
-                            aria-label={t('common.delete')}
-                          >
-                            <Icon name="x" />
-                          </button>
+                          <ConfirmButton
+                            key={m.id}
+                            text
+                            stopPropagation
+                            label={t('common.delete')}
+                            confirmLabel={deleteConfirmText(m)}
+                            onConfirm={() => handleDeleteResult(m.id)}
+                          />
                         </div>
                       </div>
                     </div>
@@ -515,6 +520,15 @@ export default function LabsScreen() {
                       </div>
                     )
                   })}
+                </div>
+                <div className="mk-detail-acts">
+                  <ConfirmButton
+                    key={shown.id}
+                    text
+                    label={t('common.delete')}
+                    confirmLabel={deleteConfirmText(shown)}
+                    onConfirm={() => handleDeleteResult(shown.id)}
+                  />
                 </div>
               </div>
             )}

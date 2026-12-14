@@ -1,12 +1,13 @@
 /* Reports styles ported from mockup */
 .goals { border-top: 1px solid var(--line); }
 .goal { padding: 14px 0 16px; border-bottom: 1px solid var(--line); }
-.goal-h { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; gap: 12px; align-items: center; margin-bottom: 12px; }
+.goal-h { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; margin-bottom: 12px; }
 .goal .t { font-weight: 500; }
 .goal .m { font-size: var(--t-micro); color: var(--muted); }
 .goal .v { font-family: var(--f-display); font-weight: 500; font-size: var(--t-ui); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .goal .v .u { font-family: var(--f-text); font-size: var(--t-micro); color: var(--muted); margin-left: 3px; font-weight: 500; }
-.goal .ibtn { width: 40px; height: 40px; color: var(--muted); margin-right: -10px; }
+.goal .acts { display: flex; align-items: center; gap: 4px; }
+.goal .ibtn, .arch-g .acts .ibtn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; color: var(--muted); margin: 0; }
 .goal .ibtn svg { width: 18px; height: 18px; }
 .goal-scale { display: flex; justify-content: space-between; margin-top: 8px; font-size: var(--t-micro); color: var(--muted); font-variant-numeric: tabular-nums; }
 .arch-g > svg { width: 18px; height: 18px; color: var(--faint); }

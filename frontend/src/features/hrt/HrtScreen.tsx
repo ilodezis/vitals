@@ -469,7 +469,7 @@ export default function HrtScreen() {
                     <TextButton onClick={handleCloseCycle}>
                       {t('hrt.close_cycle')}
                     </TextButton>
-                    <ConfirmButton text label={t('hrt.delete_cycle')} onConfirm={() => void handleDeleteCycle()} />
+                    <ConfirmButton key={activeC.id} text label={t('hrt.delete_cycle')} onConfirm={() => void handleDeleteCycle()} />
                   </div>
                 </div>
 

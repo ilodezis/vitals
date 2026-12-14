@@ -30,6 +30,7 @@ export const ICONS = {
   grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect class="ds" x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',
+  more: '<circle cx="6" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/>',
   x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
   chevL: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
   chevR: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',

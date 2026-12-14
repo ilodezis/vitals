@@ -2,9 +2,10 @@ import { useRef, useState } from 'react'
 import { useTodayIso } from '@/app/session'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, failText, InvalidError, ok } from '@/api/client'
+import { ActionMenu, ConfirmButton } from '@/components/controls/ConfirmButton'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
 import { Disclosure } from '@/components/controls/Disclosure'
-import { Badge } from '@/components/controls/Marks'
+import { Badge, TextButton } from '@/components/controls/Marks'
 import { PrimaryButton, type PrimaryButtonHandle } from '@/components/controls/PrimaryButton'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
@@ -135,15 +136,17 @@ export default function SupplementsScreen() {
     void toggleConflict.submit({ item })
   }
 
-  const handleDelete = async (item: SupplementItem) => {
+  const handleDelete = async (item: SupplementItem): Promise<boolean> => {
     try {
       const removed = await ok(api.DELETE('/api/v1/supplements/{supplement_id}', {
         params: { path: { supplement_id: item.id } },
       }))
       toast(removed.result === 'archived' ? t('supplements.toast_archived') : t('common.deleted'))
       refresh()
+      return true
     } catch (err) {
       toast(failText(err, t('app.delete_failed')), { icon: 'warn' })
+      return false
     }
   }
 
@@ -177,30 +180,40 @@ export default function SupplementsScreen() {
           <span />
         )}
         <span className="acts">
-          <button
-            type="button"
-            className="ibtn"
-            onClick={() => openEdit(s)}
-            aria-label={t('common.edit')}
-          >
-            <Icon name="edit" />
-          </button>
-          <button
-            type="button"
-            className="ibtn"
-            onClick={() => handleToggle(s)}
-            aria-label={archived ? t('app.supplements.restore_btn') : t('app.supplements.archive_btn')}
-          >
-            <Icon name={archived ? 'sync' : 'archive'} />
-          </button>
-          <button
-            type="button"
-            className="ibtn"
-            onClick={() => handleDelete(s)}
-            aria-label={t('common.delete')}
-          >
-            <Icon name="trash" />
-          </button>
+          <ActionMenu stopPropagation label={t('app.actions_for', { name: s.name })}>
+            {(close) => (
+              <>
+                <TextButton
+                  icon="edit"
+                  onClick={() => {
+                    close()
+                    openEdit(s)
+                  }}
+                >
+                  {t('common.edit')}
+                </TextButton>
+                <TextButton
+                  icon={archived ? 'sync' : 'archive'}
+                  onClick={() => {
+                    close()
+                    handleToggle(s)
+                  }}
+                >
+                  {archived ? t('app.supplements.restore_btn') : t('app.supplements.archive_btn')}
+                </TextButton>
+                <ConfirmButton
+                  key={s.id}
+                  text
+                  label={t('common.delete')}
+                  confirmLabel={t('app.confirm_delete_named', { name: s.name })}
+                  onConfirm={async () => {
+                    const okDel = await handleDelete(s)
+                    if (okDel) close()
+                  }}
+                />
+              </>
+            )}
+          </ActionMenu>
         </span>
       </div>
     )

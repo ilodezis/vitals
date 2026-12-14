@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ok, failText } from '@/api/client'
+import { ActionMenu, ConfirmButton } from '@/components/controls/ConfirmButton'
 import { Disclosure } from '@/components/controls/Disclosure'
 import { Badge } from '@/components/controls/Marks'
 import { Meter } from '@/components/controls/Meters'
@@ -94,15 +95,17 @@ export default function ReportsScreen() {
     }
   }
 
-  const handleDeleteGoal = async (id: number) => {
+  const handleDeleteGoal = async (id: number): Promise<boolean> => {
     try {
       await ok(api.DELETE('/api/v1/reports/milestones/{milestone_id}', {
         params: { path: { milestone_id: id } },
       }))
       toast(t('common.deleted'))
       refresh()
+      return true
     } catch (err) {
       toast(failText(err, t('app.delete_failed')), { icon: 'warn' })
+      return false
     }
   }
 
@@ -323,19 +326,26 @@ export default function ReportsScreen() {
                           <button
                             type="button"
                             className="ibtn"
+                            aria-label={t('app.reports.mark_achieved')}
                             title={t('app.reports.mark_achieved')}
                             onClick={() => handleGoalStatus(g.id, 'achieved')}
                           >
                             <Icon name="check" />
                           </button>
-                          <button
-                            type="button"
-                            className="ibtn"
-                            onClick={() => handleDeleteGoal(g.id)}
-                            aria-label={t('common.delete')}
-                          >
-                            <Icon name="trash" />
-                          </button>
+                          <ActionMenu label={t('app.actions_for', { name: g.name })}>
+                            {(close) => (
+                              <ConfirmButton
+                                key={g.id}
+                                text
+                                label={t('common.delete')}
+                                confirmLabel={t('app.confirm_delete_named', { name: g.name })}
+                                onConfirm={async () => {
+                                  const okDel = await handleDeleteGoal(g.id)
+                                  if (okDel) close()
+                                }}
+                              />
+                            )}
+                          </ActionMenu>
                         </span>
                       </div>
                       {pct != null && (
@@ -384,14 +394,20 @@ export default function ReportsScreen() {
                         </div>
                       </div>
                       <span className="acts">
-                        <button
-                          type="button"
-                          className="ibtn"
-                          onClick={() => handleDeleteGoal(g.id)}
-                          aria-label={t('common.delete')}
-                        >
-                          <Icon name="trash" />
-                        </button>
+                        <ActionMenu label={t('app.actions_for', { name: g.name })}>
+                          {(close) => (
+                            <ConfirmButton
+                              key={g.id}
+                              text
+                              label={t('common.delete')}
+                              confirmLabel={t('app.confirm_delete_named', { name: g.name })}
+                              onConfirm={async () => {
+                                const okDel = await handleDeleteGoal(g.id)
+                                if (okDel) close()
+                              }}
+                            />
+                          )}
+                        </ActionMenu>
                       </span>
                     </div>
                   )

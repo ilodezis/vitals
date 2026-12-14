@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, failText, ok, RequestError } from '@/api/client'
 import { FilterRow } from '@/components/controls/Choices'
+import { ActionMenu, ConfirmButton } from '@/components/controls/ConfirmButton'
 import { Badge, Dot, TextButton } from '@/components/controls/Marks'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { toast } from '@/components/controls/toast'
@@ -113,13 +114,15 @@ export default function GeneticsScreen() {
   }
 
   // Delete variant
-  const handleDeleteVariant = async (id: number) => {
+  const handleDeleteVariant = async (id: number): Promise<boolean> => {
     try {
       await ok(api.DELETE('/api/v1/genetics/variants/{variant_id}', { params: { path: { variant_id: id } } }))
       toast(t('common.deleted'))
       refresh()
+      return true
     } catch (err) {
       toast(failText(err, t('genetics.error_delete')), { icon: 'warn' })
+      return false
     }
   }
 
@@ -219,6 +222,7 @@ export default function GeneticsScreen() {
             {filtered.map((v) => {
               const hasRisk = v.hasRisk || Boolean(v.marker)
               const sourceText = v.source ? tOr(`app.source.${v.source}`, v.source) : ''
+              const variantTitle = v.rsid ? `${v.gene} ${v.rsid}` : v.gene
               return (
                 <div key={v.id} className="row gen-row">
                   <div className="gen-head">
@@ -229,14 +233,20 @@ export default function GeneticsScreen() {
                       <Dot tone={hasRisk ? 'bad' : 'cool'} />
                       {hasRisk ? t('genetics.conflict_marker') : t('genetics.info_tag')}
                     </span>
-                    <button
-                      type="button"
-                      className="ibtn danger"
-                      onClick={() => handleDeleteVariant(v.id)}
-                      aria-label={t('common.delete')}
-                    >
-                      <Icon name="x" />
-                    </button>
+                    <ActionMenu className="gen-menu" label={t('app.actions_for', { name: variantTitle })}>
+                      {(close) => (
+                        <ConfirmButton
+                          key={v.id}
+                          text
+                          label={t('common.delete')}
+                          confirmLabel={t('app.confirm_delete_named', { name: variantTitle })}
+                          onConfirm={async () => {
+                            const okDel = await handleDeleteVariant(v.id)
+                            if (okDel) close()
+                          }}
+                        />
+                      )}
+                    </ActionMenu>
                   </div>
 
                   <div className="gen-body">
