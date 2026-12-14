@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ok, failText } from '@/api/client'
+import { ConfirmButton } from '@/components/controls/ConfirmButton'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { TextButton } from '@/components/controls/Marks'
 import { toast } from '@/components/controls/toast'
@@ -11,8 +12,7 @@ import { parseIsoDate, shortDate } from '@/lib/dates'
 import { cx } from '@/lib/cx'
 import { formatNumber } from '@/lib/format'
 import { emptySeries, MAX_SERIES, metricOf, metricOptionLabel, metricsOf, needsParam, pickDomain, pickMetric, readCatalog, rowReady, seriesBody, type SeriesDraft } from './catalog'
-import { seriesColor } from './seriesColors'
-import type { CustomChartItem } from './types'
+import { buildPlot, type PlotModel, type PlotPanel } from './plot'
 import { useChartsView } from './useChartsView'
 import './charts.css'
 
@@ -27,7 +27,7 @@ export default function ChartsScreen() {
   const domains = useMemo(() => readCatalog(view.catalog), [view.catalog])
   const [seriesRows, setSeriesRows] = useState<SeriesDraft[]>([emptySeries()])
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [modeOverrides, setModeOverrides] = useState<Record<string, boolean>>({})
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['charts'] })
@@ -83,11 +83,6 @@ export default function ChartsScreen() {
   }
 
   const handleDeleteChart = async (id: string) => {
-    if (confirmDeleteId !== id) {
-      setConfirmDeleteId(id)
-      return
-    }
-    setConfirmDeleteId(null)
     try {
       await ok(api.DELETE('/api/v1/charts/{chart_id}', {
         params: { path: { chart_id: id } },
@@ -99,50 +94,29 @@ export default function ChartsScreen() {
     }
   }
 
-  const renderSvgChart = (chart: CustomChartItem) => {
-    const allPoints = chart.series.flatMap((s) => s.points)
-    if (!allPoints.length) {
-      return (
-        <div className="chart-empty">
-          {t('app.charts.no_data_period')}
-        </div>
-      )
-    }
+  const formatTick = (v: number) => formatNumber(v, lang, Math.abs(v) >= 100 ? 0 : 1)
 
-    const values = allPoints.map((p) => p.value)
-    const minVal = Math.min(...values)
-    const maxVal = Math.max(...values)
-    const midVal = (minVal + maxVal) / 2
-    const valRange = maxVal - minVal || 1
-
-    // Dates for X-axis
-    const allDates = allPoints.map((p) => p.date).sort()
-    const firstDateStr = allDates[0]
-    const firstDate = firstDateStr ? shortDate(parseIsoDate(firstDateStr), lang) : ''
-    const lastDateStr = allDates[allDates.length - 1]
-    const lastDate = lastDateStr ? shortDate(parseIsoDate(lastDateStr), lang) : ''
-
+  const renderPanelSvg = (plot: PlotModel, panel: PlotPanel, showXAxis: boolean) => {
     const w = 480
-    const h = 180
-    const padLeft = 40
+    const h = showXAxis ? 164 : 138
+    const padLeft = 44
     const padRight = 16
-    const padTop = 18
-    const padBottom = 26
+    const padTop = 14
+    const padBottom = showXAxis ? 26 : 10
 
     const plotW = w - padLeft - padRight
     const plotH = h - padTop - padBottom
+    const yRange = panel.yMax - panel.yMin || 1
+    const yAt = (v: number) => padTop + plotH - ((v - panel.yMin) / yRange) * plotH
+    const xAt = (xFrac: number) => padLeft + xFrac * plotW
+
+    const firstDate = plot.minDate ? shortDate(parseIsoDate(plot.minDate), lang) : ''
+    const lastDate = plot.maxDate ? shortDate(parseIsoDate(plot.maxDate), lang) : ''
+    const showIndex100 = plot.mode === 'index' && 100 >= panel.yMin && 100 <= panel.yMax
 
     return (
       <svg viewBox={`0 0 ${w} ${h}`} className="chart-svg">
-        {/* Horizontal grid lines */}
-        <line
-          x1={padLeft}
-          y1={padTop}
-          x2={w - padRight}
-          y2={padTop}
-          stroke="var(--line)"
-          strokeWidth="1"
-        />
+        <line x1={padLeft} y1={padTop} x2={w - padRight} y2={padTop} stroke="var(--line)" strokeWidth="1" />
         <line
           x1={padLeft}
           y1={padTop + plotH / 2}
@@ -152,95 +126,127 @@ export default function ChartsScreen() {
           strokeWidth="1"
           strokeDasharray="2,2"
         />
-        <line
-          x1={padLeft}
-          y1={padTop + plotH}
-          x2={w - padRight}
-          y2={padTop + plotH}
-          stroke="var(--line)"
-          strokeWidth="1"
-        />
+        <line x1={padLeft} y1={padTop + plotH} x2={w - padRight} y2={padTop + plotH} stroke="var(--line)" strokeWidth="1" />
 
-        {/* Y-axis Ticks */}
-        <text
-          x={padLeft - 6}
-          y={padTop + 3}
-          textAnchor="end"
-          fill="var(--muted)"
-          fontSize="10"
-          fontFamily="var(--f-text)"
-        >
-          {formatNumber(maxVal, lang, maxVal >= 100 ? 0 : 1)}
-        </text>
-        <text
-          x={padLeft - 6}
-          y={padTop + plotH / 2 + 3}
-          textAnchor="end"
-          fill="var(--muted)"
-          fontSize="10"
-          fontFamily="var(--f-text)"
-        >
-          {formatNumber(midVal, lang, midVal >= 100 ? 0 : 1)}
-        </text>
-        <text
-          x={padLeft - 6}
-          y={padTop + plotH + 3}
-          textAnchor="end"
-          fill="var(--muted)"
-          fontSize="10"
-          fontFamily="var(--f-text)"
-        >
-          {formatNumber(minVal, lang, minVal >= 100 ? 0 : 1)}
-        </text>
-
-        {/* X-axis start/end dates */}
-        {firstDate && (
-          <text
-            x={padLeft}
-            y={h - 6}
-            fill="var(--muted)"
-            fontSize="10"
-            fontFamily="var(--f-text)"
-          >
-            {firstDate}
-          </text>
-        )}
-        {lastDate && (
-          <text
-            x={w - padRight}
-            y={h - 6}
-            textAnchor="end"
-            fill="var(--muted)"
-            fontSize="10"
-            fontFamily="var(--f-text)"
-          >
-            {lastDate}
-          </text>
+        {showIndex100 && (
+          <line
+            x1={padLeft}
+            y1={yAt(100)}
+            x2={w - padRight}
+            y2={yAt(100)}
+            stroke="var(--muted)"
+            strokeWidth="1"
+            strokeDasharray="4,3"
+            opacity="0.6"
+          />
         )}
 
-        {/* Polylines for each series */}
-        {chart.series.map((s, sIdx) => {
-          if (!s.points.length) return null
-          const color = seriesColor(s.colorSlot)
-          const coords = s.points.map((p, i) => {
-            const x = padLeft + (i / Math.max(s.points.length - 1, 1)) * plotW
-            const y = padTop + plotH - ((p.value - minVal) / valRange) * plotH
-            return `${x.toFixed(1)},${y.toFixed(1)}`
-          })
+        <text x={padLeft - 6} y={padTop + 4} textAnchor="end" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
+          {formatTick(panel.yMax)}
+        </text>
+        <text x={padLeft - 6} y={padTop + plotH / 2 + 4} textAnchor="end" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
+          {formatTick(panel.yMid)}
+        </text>
+        <text x={padLeft - 6} y={padTop + plotH + 4} textAnchor="end" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
+          {formatTick(panel.yMin)}
+        </text>
 
+        {showXAxis &&
+          (plot.singleDay ? (
+            firstDate && (
+              <text x={padLeft + plotW / 2} y={h - 6} textAnchor="middle" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
+                {firstDate}
+              </text>
+            )
+          ) : (
+            <>
+              {firstDate && (
+                <text x={padLeft} y={h - 6} fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
+                  {firstDate}
+                </text>
+              )}
+              {lastDate && (
+                <text x={w - padRight} y={h - 6} textAnchor="end" fill="var(--muted)" fontSize="11" fontFamily="var(--f-text)">
+                  {lastDate}
+                </text>
+              )}
+            </>
+          ))}
+
+        {panel.series.map((s) => (
+          <g key={s.index}>
+            {s.gapBridges.map(([a, b], idx) => (
+              <line
+                key={`gap-${idx}`}
+                x1={xAt(a.xFrac).toFixed(1)}
+                y1={yAt(a.displayValue).toFixed(1)}
+                x2={xAt(b.xFrac).toFixed(1)}
+                y2={yAt(b.displayValue).toFixed(1)}
+                stroke={s.color}
+                strokeWidth="1.5"
+                strokeDasharray="3,3"
+                opacity="0.45"
+              />
+            ))}
+            {s.segments.map((seg, segIdx) => {
+              if (seg.length <= 1) return null
+              const pts = seg.map((p) => `${xAt(p.xFrac).toFixed(1)},${yAt(p.displayValue).toFixed(1)}`).join(' ')
+              return (
+                <polyline
+                  key={`seg-${segIdx}`}
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  points={pts}
+                />
+              )
+            })}
+            {(s.sparse
+              ? s.points
+              : s.segments.filter((seg) => seg.length === 1).flatMap((seg) => seg)
+            ).map((p) => (
+              <circle
+                key={p.day}
+                cx={xAt(p.xFrac).toFixed(1)}
+                cy={yAt(p.displayValue).toFixed(1)}
+                r="3"
+                fill={s.color}
+              />
+            ))}
+          </g>
+        ))}
+      </svg>
+    )
+  }
+
+  const renderChartBody = (plot: PlotModel) => {
+    if (plot.empty) {
+      return <div className="chart-empty">{t('app.charts.no_data_period')}</div>
+    }
+
+    const multiPanel = plot.panels.length > 1
+    return (
+      <div className="cg-stack">
+        {plot.panels.map((panel, idx) => {
+          const isLast = idx === plot.panels.length - 1
           return (
-            <polyline
-              key={sIdx}
-              fill="none"
-              stroke={color}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              points={coords.join(' ')}
-            />
+            <div key={panel.id} className="cg-panel">
+              {multiPanel && (
+                <div className="cg-panel-head">
+                  <span className="cg-panel-title">
+                    <i style={{ background: panel.series[0]?.color }} />
+                    {panel.title}
+                  </span>
+                  {panel.unit && <span className="meta">{panel.unit}</span>}
+                </div>
+              )}
+              {renderPanelSvg(plot, panel, isLast)}
+            </div>
           )
         })}
-      </svg>
+      </div>
     )
   }
 
@@ -367,10 +373,10 @@ export default function ChartsScreen() {
             </div>
 
             {seriesRows.length < MAX_SERIES && (
-            <button type="button" className="ghost" onClick={addSeriesRow}>
-              <Icon name="plus" />
-              <span>{t('app.charts.add_metric')}</span>
-            </button>
+              <button type="button" className="ghost" onClick={addSeriesRow}>
+                <Icon name="plus" />
+                <span>{t('app.charts.add_metric')}</span>
+              </button>
             )}
 
             <button type="button" className={cx('tgl', normalize && 'on')} aria-pressed={normalize} onClick={() => setNormalize(!normalize)}>
@@ -401,49 +407,84 @@ export default function ChartsScreen() {
       {/* Charts Gallery */}
       {view.charts.length > 0 ? (
         <div className="cgal">
-          {view.charts.map((c) => (
-            <section key={c.id} className="sec cg" data-item>
-              <div className="sec-h">
-                <h2>{c.name}</h2>
-                <span className="acts">
-                  <TextButton
-                    icon={confirmDeleteId === c.id ? 'warn' : 'trash'}
-                    danger={confirmDeleteId === c.id}
-                    onClick={() => handleDeleteChart(c.id)}
-                  >
-                    {confirmDeleteId === c.id ? t('common.confirm_question') : t('common.delete')}
-                  </TextButton>
-                </span>
-              </div>
-              {c.normalize && (
-                <p className="meta cg-note">{t('app.charts.normalized_note')}</p>
-              )}
-              <div className="panel bare">
-                <div className="chart">{renderSvgChart(c)}</div>
-                <div className="legend">
-                  {c.series.map((s, idx) => {
-                    const color = seriesColor(s.colorSlot)
-                    return (
-                      <span key={idx}>
-                        <i style={{ background: color }} />
-                        {s.label}
-                      </span>
-                    )
-                  })}
-                  {c.overlays?.length > 0 && (
-                    <span>
-                      <i className="band" />
-                      {t('app.charts.timeline_events')}
-                    </span>
-                  )}
-                  <span>
-                    <i className="now" />
-                    {t('app.now')}
+          {view.charts.map((c) => {
+            const override = modeOverrides[c.id]
+            const plot = buildPlot(c, { normalizeOverride: override })
+            const canToggleMode = !plot.empty && (c.normalize || plot.series.length > 1)
+            const inIndexMode = plot.mode === 'index'
+            return (
+              <section key={c.id} className="sec cg" data-item>
+                <div className="sec-h">
+                  <h2>{c.name}</h2>
+                  <span className="acts">
+                    <ConfirmButton
+                      key={c.id}
+                      text
+                      label={t('common.delete')}
+                      confirmLabel={t('app.confirm_delete_named', { name: c.name })}
+                      onConfirm={() => handleDeleteChart(c.id)}
+                    />
                   </span>
                 </div>
-              </div>
-            </section>
-          ))}
+                {(inIndexMode || plot.unavailableReason !== null || override !== undefined) && (
+                  <div className="cg-bar">
+                    <span className="meta cg-note">
+                      {inIndexMode && plot.baseDate
+                        ? [
+                            t('app.charts.index_base', { date: shortDate(parseIsoDate(plot.baseDate), lang) }),
+                            plot.earlierPointsCount > 0 ? t('app.charts.index_earlier_hint') : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : plot.unavailableReason === 'no_common_date'
+                          ? t('app.charts.index_unavailable_common')
+                          : plot.unavailableReason === 'zero_base'
+                            ? t('app.charts.index_unavailable_zero')
+                            : null}
+                    </span>
+                    {canToggleMode && plot.unavailableReason === null && (
+                      <TextButton
+                        onClick={() =>
+                          setModeOverrides((prev) => ({
+                            ...prev,
+                            [c.id]: !inIndexMode,
+                          }))
+                        }
+                      >
+                        {inIndexMode ? t('app.charts.mode_raw') : t('app.charts.mode_index')}
+                      </TextButton>
+                    )}
+                  </div>
+                )}
+                <div className="panel bare">
+                  <div className="chart">{renderChartBody(plot)}</div>
+                  <div className="legend">
+                    {c.series.map((s, idx) => {
+                      const ps = plot.series[idx]
+                      const color = ps?.color ?? ''
+                      return (
+                        <span key={idx}>
+                          <i style={{ background: color }} />
+                          {s.label}
+                          {s.unit && !inIndexMode ? ` (${s.unit})` : ''}
+                        </span>
+                      )
+                    })}
+                    {c.overlays?.length > 0 && (
+                      <span>
+                        <i className="band" />
+                        {t('app.charts.timeline_events')}
+                      </span>
+                    )}
+                    <span>
+                      <i className="now" />
+                      {t('app.now')}
+                    </span>
+                  </div>
+                </div>
+              </section>
+            )
+          })}
         </div>
       ) : (
         <div className="empty charts-empty">
