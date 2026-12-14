@@ -10,6 +10,7 @@ import { Icon } from '@/components/icons/Icon'
 import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
+import { buildShareSummary } from './summary'
 import type { CreatedShareResponse, SharedReportItem } from './types'
 import { useShareView } from './useShareView'
 import './share.css'
@@ -142,6 +143,23 @@ export default function ShareScreen() {
 
   const presetLabel = (pKey: string) => tOr(`share.preset.${pKey}`, pKey)
 
+  const summary = buildShareSummary({
+    selectedDomains,
+    availableDomains: view.availableDomains,
+    period,
+    customStart,
+    customEnd,
+    expiresDays,
+    labsFlaggedOnly,
+    domainLabel,
+  })
+  const summaryPeriodLabel =
+    summary.periodKind === 'all'
+      ? t('share.period_all')
+      : summary.periodKind === 'custom'
+        ? [summary.customStart || '…', summary.customEnd || '…'].join(' — ')
+        : t('share.period_n_days', { n: summary.periodDays })
+
   return (
     <>
       <TopBar title={t('share.title')} />
@@ -269,16 +287,23 @@ export default function ShareScreen() {
                 <div className="field">
                   <span className="flabel">{t('share.whats_included')}</span>
                   <div className="opts share-opts">
-                    {view.availableDomains.map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        className={`opt ${selectedDomains.includes(d) ? 'on' : ''}`}
-                        onClick={() => toggleDomain(d)}
-                      >
-                        {domainLabel(d)}
-                      </button>
-                    ))}
+                    {view.availableDomains.map((d) => {
+                      const checked = selectedDomains.includes(d)
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          className={`opt opt-multi ${checked ? 'on' : ''}`}
+                          aria-pressed={checked}
+                          onClick={() => toggleDomain(d)}
+                        >
+                          <span className={`opt-check ${checked ? 'on' : ''}`} aria-hidden="true">
+                            {checked && <Icon name="check" />}
+                          </span>
+                          <span>{domainLabel(d)}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
@@ -373,10 +398,27 @@ export default function ShareScreen() {
                   />
                 </label>
 
+                <div className="share-summary" aria-live="polite">
+                  <div className="share-summary-h">{t('share.summary_title')}</div>
+                  <div className="share-summary-rows">
+                    <span>
+                      {summary.activeDomains.length > 0
+                        ? t('share.summary_sections', {
+                            count: summary.activeDomains.length,
+                            list: summary.domainNames.join(', '),
+                          })
+                        : t('share.summary_none')}
+                    </span>
+                    {summary.includeLabsFlaggedNote && <span>{t('share.summary_labs_flagged')}</span>}
+                    <span>{t('share.summary_period', { period: summaryPeriodLabel })}</span>
+                    <span>{t('share.summary_expires', { expires: t('share.expires_n_days', { n: summary.expiresDays }) })}</span>
+                  </div>
+                </div>
+
                 <PrimaryButton
                   className="btn share-btn-submit"
                   onPress={handleCreateShare}
-                  disabled={isCreating}
+                  disabled={isCreating || !summary.canSubmit}
                 >
                   <Icon name="link" />
                   <span>{t('share.create_link')}</span>

@@ -23,6 +23,13 @@
 .share-grid-2 { display: grid; grid-template-columns: 1fr; gap: var(--s4); margin-top: var(--s4); }
 .share-custom-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s2); }
 .share-labs-toggle { margin-top: var(--s4); }
+.opt-multi { gap: 8px; }
+.opt-check { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--line-2); display: inline-grid; place-items: center; flex: none; }
+.opt-check.on { border-color: transparent; background: var(--bg); color: var(--fg); }
+.opt-check svg { width: 12px; height: 12px; stroke-width: 2.5; }
+.share-summary { margin-top: var(--s4); padding: 12px 14px; border-radius: var(--r); background: var(--bg-deep); border: 1px solid var(--line); }
+.share-summary-h { font-size: var(--t-micro); color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+.share-summary-rows { display: grid; gap: 3px; font-size: var(--t-label); color: var(--fg-2); }
 .share-btn-submit { width: 100%; margin-top: var(--s4); }
 
 @container app (min-width: 768px) {
