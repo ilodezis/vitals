@@ -93,7 +93,7 @@ coverage==7.18.0
     # via
     #   -r requirements-dev.in
     #   pytest-cov
-cryptography==50.0.2
+cryptography==51.0.1
     # via
     #   -c requirements.txt
     #   authlib
