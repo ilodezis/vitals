@@ -131,8 +131,9 @@ describe('Pass 2 layout guards', () => {
     expect(empty).not.toContain('class="u"')
   })
 
-  it('styles disabled primary buttons distinctly so empty forms read as inactive', () => {
+  it('styles disabled primary buttons distinctly and keeps WeightForm grid gap inside sheet-pane', () => {
     expect(appCss).toMatch(/\.btn:disabled\s*\{[^}]*opacity:\s*0?\.\d+/)
+    expect(appCss).toMatch(/\.sheet-pane\s*>\s*\.weight-form\s*\{[^}]*display:\s*grid;\s*gap:\s*16px/)
   })
 
   it('U12: TodayScreen shows figures immediately on first paint without hidden stagger delay', () => {

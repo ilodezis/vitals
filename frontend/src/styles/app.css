@@ -272,6 +272,7 @@ a.row:hover { background: rgba(255, 255, 255, .02); }
 .stepper-cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--t-micro); color: var(--muted); padding: 0 4px; }
 .weight-last-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--t-micro); color: var(--muted); padding: 0 4px; }
 .weight-repeat { height: 32px; padding: 0 10px; font-size: var(--t-label); }
+.sheet-pane > .weight-form { display: grid; gap: 16px; }
 .collapse { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--d3) var(--ease-out), opacity var(--d3); opacity: 0; }
 .collapse > div { overflow: hidden; }
 .collapse.open { grid-template-rows: 1fr; opacity: 1; }

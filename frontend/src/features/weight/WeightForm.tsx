@@ -83,39 +83,42 @@ export function WeightForm({ detailed = false, onDone, resetMs }: WeightFormProp
 
   return (
     <form
+      className="weight-form"
       onSubmit={(e) => {
         e.preventDefault()
         if (canSave) button.current?.press()
       }}
     >
-      <Stepper
-        value={draft}
-        onChange={change}
-        unit={t('app.unit.kg')}
-        placeholder={t('app.log.weight.placeholder')}
-        onInvalid={setInputError}
-      />
-      {lastWeighed !== null && latest.kg !== null && (
-        <div className="weight-last-row">
-          <span>{lastWeighed}</span>
-          <TextButton className="weight-repeat" onClick={handleRepeat}>
-            {t('app.log.weight.repeat')}
-          </TextButton>
-        </div>
-      )}
-      {detailed && (
-        <>
+      <div className="weight-stepper-block">
+        <Stepper
+          value={draft}
+          onChange={change}
+          unit={t('app.unit.kg')}
+          placeholder={t('app.log.weight.placeholder')}
+          onInvalid={setInputError}
+        />
+        {lastWeighed !== null && latest.kg !== null && (
+          <div className="weight-last-row">
+            <span>{lastWeighed}</span>
+            <TextButton className="weight-repeat" onClick={handleRepeat}>
+              {t('app.log.weight.repeat')}
+            </TextButton>
+          </div>
+        )}
+        {detailed && (
           <div className="stepper-cap">
             <span>{t('app.log.weight.hint', { step: formatNumber(0.1, lang) })}</span>
           </div>
-          <div className="meta-line">
-            <Badge tone="plain">
-              <Icon name="cal" />
-              {t('app.log.today_at', { time: clock })}
-            </Badge>
-            <Badge tone="good">{t('app.log.weight.manual_priority')}</Badge>
-          </div>
-        </>
+        )}
+      </div>
+      {detailed && (
+        <div className="meta-line">
+          <Badge tone="plain">
+            <Icon name="cal" />
+            {t('app.log.today_at', { time: clock })}
+          </Badge>
+          <Badge tone="good">{t('app.log.weight.manual_priority')}</Badge>
+        </div>
       )}
       <ConflictAlert
         violations={conflict.violations}
