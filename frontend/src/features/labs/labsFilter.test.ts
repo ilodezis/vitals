@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveLabGroups, filterLabMarkers, normalizeGroupKey } from './LabsScreen'
+import { deriveLabGroups, filterLabMarkers, normalizeGroupKey, pickSelectedMarker } from './LabsScreen'
 import type { LabMarker } from './types'
 
 describe('normalizeGroupKey', () => {
@@ -89,5 +89,75 @@ describe('labs group filter (B4)', () => {
     // Filtering by hrt_panel returns only HRT markers
     const hrtOnly = filterLabMarkers(sampleMarkers, 'hrt_panel', true)
     expect(hrtOnly.map((m) => m.id)).toEqual(['testo'])
+  })
+})
+
+const marker = (id: string, groupKey: string, value: number, lo = 10, hi = 20): LabMarker => ({
+  id,
+  name: id,
+  groupKey,
+  group: groupKey,
+  unit: 'u',
+  value,
+  lo,
+  hi,
+  min: 0,
+  max: 30,
+  decimals: 1,
+  history: [{ dateIso: '2026-12-01', value }],
+})
+
+describe('out-of-range ordering and selection sync', () => {
+  const eightMarkers: LabMarker[] = [
+    marker('m1_ok', 'metabolic', 15),
+    marker('m2_high', 'metabolic', 25),
+    marker('m3_ok', 'lipids', 14),
+    marker('m4_low', 'vitamins', 5),
+    marker('m5_ok', 'vitamins', 16),
+    marker('m6_high', 'lipids', 22),
+    marker('m7_ok', 'metabolic', 12),
+    marker('m8_ok', 'thyroid', 11),
+  ]
+
+  it('sorts out-of-range markers first in "all" while preserving relative order inside groups', () => {
+    const res = filterLabMarkers(eightMarkers, 'all', true)
+    expect(res.map((m) => m.id)).toEqual([
+      'm2_high',
+      'm4_low',
+      'm6_high',
+      'm1_ok',
+      'm3_ok',
+      'm5_ok',
+      'm7_ok',
+      'm8_ok',
+    ])
+  })
+
+  it('sorts out-of-range markers first within a group filter', () => {
+    const res = filterLabMarkers(eightMarkers, 'metabolic', true)
+    expect(res.map((m) => m.id)).toEqual(['m2_high', 'm1_ok', 'm7_ok'])
+  })
+
+  it('handles 0 out-of-range markers, empty filter results, and empty history', () => {
+    const allOk = eightMarkers.filter((m) => m.value >= m.lo && m.value <= m.hi)
+    expect(filterLabMarkers(allOk, 'all', true).map((m) => m.id)).toEqual([
+      'm1_ok',
+      'm3_ok',
+      'm5_ok',
+      'm7_ok',
+      'm8_ok',
+    ])
+    expect(filterLabMarkers(allOk, 'out', true)).toEqual([])
+    expect(filterLabMarkers(eightMarkers, 'unknown_group', true)).toEqual([])
+    expect(filterLabMarkers([], 'all', true)).toEqual([])
+  })
+
+  it('keeps selected marker inside visible list on desktop and allows null on mobile', () => {
+    const visible = filterLabMarkers(eightMarkers, 'metabolic', true)
+    expect(pickSelectedMarker(visible, 'm7_ok', true)).toBe('m7_ok')
+    expect(pickSelectedMarker(visible, 'm4_low', true)).toBe('m2_high')
+    expect(pickSelectedMarker(visible, null, true)).toBe('m2_high')
+    expect(pickSelectedMarker(visible, 'm4_low', false)).toBeNull()
+    expect(pickSelectedMarker([], 'm2_high', true)).toBeNull()
   })
 })

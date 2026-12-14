@@ -17,6 +17,22 @@ const TONES: readonly string[] = ['note', 'info', 'warn', 'block']
 /** The rung of the ladder an alert stands on; a severity the screen does not know is a heads-up. */
 export const toneOf = (severity: string): AlertTone => (TONES.includes(severity) ? (severity as AlertTone) : 'info')
 
+/** Split a domain's alerts so blockers and warnings stay visible while quiet notes fold away. */
+export function partitionDomainAlerts(alerts: readonly SystemAlert[]): {
+  urgent: SystemAlert[]
+  info: SystemAlert[]
+} {
+  const blocks: SystemAlert[] = []
+  const warns: SystemAlert[] = []
+  const info: SystemAlert[] = []
+  for (const a of alerts) {
+    if (a.severity === 'block') blocks.push(a)
+    else if (a.severity === 'warn') warns.push(a)
+    else info.push(a)
+  }
+  return { urgent: [...blocks, ...warns], info }
+}
+
 /** The alert behind a line of Today's "needs attention": the same domain, rung and words.
  *  A line that is not an alert (an observation about the night) has none and cannot be hidden. */
 export function alertIdOf(item: { domain: string | null; severity: string; message: string }, alerts: readonly SystemAlert[]): number | undefined {

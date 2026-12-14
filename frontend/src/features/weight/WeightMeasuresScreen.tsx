@@ -7,7 +7,6 @@ import { ConflictAlert } from '@/components/controls/ConflictAlert'
 import { Disclosure } from '@/components/controls/Disclosure'
 import { DomainAlerts } from '@/components/controls/DomainAlerts'
 import { Delta } from '@/components/controls/Marks'
-import { Odometer } from '@/components/controls/Odometer'
 import { PhotoRibbon } from '@/components/controls/PhotoRibbon'
 import { Segmented } from '@/components/controls/Segmented'
 import { Section } from '@/components/controls/Section'
@@ -19,6 +18,7 @@ import { longDate, parseIsoDate, shortDate } from '@/lib/dates'
 import { formatCompact, formatNumber, formatPercent } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
 import { measuresQuery } from './measuresQuery'
+import { findLastTape, formatExamplePlaceholder, lastTapeParts } from './measures'
 import { computeNavyFatPct } from './navy'
 import { groupScanMetrics, readScanMetrics, scanRefText, toScanPreview, type ScanPreviewMetric } from './scanMetrics'
 import { buildMeasureBody } from './weightEdit'
@@ -317,9 +317,8 @@ export default function WeightMeasuresScreen() {
   const photos = (view.photos ?? []).map((p) => ({ ...p, thumbUrl: p.thumb_url, screenUrl: p.screen_url }))
   const scans = view.scans ?? []
   const headlineMetrics = view.headline_metrics ?? []
-  // The last tape reading is what the empty fields hint at — nothing when there is none.
-  const lastTape = measurements.find((m) => m.source !== 'scan')
-  const hint = (value: number | null | undefined) => (value == null ? '' : formatCompact(value, lang))
+  const lastTape = findLastTape(measurements)
+  const lastTapeSummary = lastTape === null ? [] : lastTapeParts(lastTape, female, lang, t)
   const underHero = [
     average7 === null ? null : t('app.weight.avg7', { avg: formatNumber(average7, lang) }),
     bodyFat === null
@@ -333,19 +332,16 @@ export default function WeightMeasuresScreen() {
     <>
       <TopBar title={t('app.title.measures')} />
       <Headline title={t('app.title.measures')}>
-        <div className="fig-hero">
-          <div className="big" data-fig="weight">
-            {latestWeight === null ? '—' : <Odometer value={formatNumber(latestWeight, lang)} />}
-            <span className="unit">{t('app.unit.kg')}</span>
-          </div>
-          <div className="side">
-            {weekDelta !== null && (
-              <Delta tone={drop ? 'good' : undefined} icon={drop ? 'down' : 'up'}>
-                {t('app.weight.week_delta', { value: formatNumber(Math.abs(weekDelta), lang) })}
-              </Delta>
-            )}
-            {underHero.length > 0 && <span className="sub">{underHero.join(' · ')}</span>}
-          </div>
+        <div className="measures-ctx">
+          <span className="measures-wt num">
+            {latestWeight === null ? '—' : `${formatNumber(latestWeight, lang)} ${t('app.unit.kg')}`}
+          </span>
+          {weekDelta !== null && (
+            <Delta tone={drop ? 'good' : undefined} icon={drop ? 'down' : 'up'}>
+              {t('app.weight.week_delta', { value: formatNumber(Math.abs(weekDelta), lang) })}
+            </Delta>
+          )}
+          {underHero.length > 0 && <span className="sub">{underHero.join(' · ')}</span>}
         </div>
       </Headline>
       <DomainAlerts domain="weight" scope="weight" />
@@ -374,6 +370,13 @@ export default function WeightMeasuresScreen() {
                       <p className="sub editing-mark">
                         {t('weight.editing_prefix')} · {longDate(parseIsoDate(editingMeasure.date), lang)}
                       </p>
+                    ) : lastTape !== null && lastTapeSummary.length > 0 ? (
+                      <p className="last-measure num">
+                        {t('app.weight.last_measure', {
+                          date: shortDate(parseIsoDate(lastTape.date), lang),
+                          values: lastTapeSummary.join(' · '),
+                        })}
+                      </p>
                     ) : null}
                     <div className="fld">
                       <label>{t('common.date')}</label>
@@ -385,7 +388,7 @@ export default function WeightMeasuresScreen() {
                         <input
                           type="number"
                           step="0.1"
-                          placeholder={hint(lastTape?.neck_cm)}
+                          placeholder={formatExamplePlaceholder(lastTape?.neck_cm, lang, t)}
                           className="input"
                           value={neckCm}
                           onChange={(e) => setNeckCm(e.target.value)}
@@ -396,7 +399,7 @@ export default function WeightMeasuresScreen() {
                         <input
                           type="number"
                           step="0.1"
-                          placeholder={hint(lastTape?.waist_cm)}
+                          placeholder={formatExamplePlaceholder(lastTape?.waist_cm, lang, t)}
                           className="input"
                           value={waistCm}
                           onChange={(e) => setWaistCm(e.target.value)}
@@ -409,7 +412,7 @@ export default function WeightMeasuresScreen() {
                         <input
                           type="number"
                           step="0.1"
-                          placeholder={hint(lastTape?.hips_cm)}
+                          placeholder={formatExamplePlaceholder(lastTape?.hips_cm, lang, t)}
                           className="input"
                           value={hipsCm}
                           onChange={(e) => setHipsCm(e.target.value)}

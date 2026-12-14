@@ -697,6 +697,8 @@ textarea.input { height: auto; min-height: 48px; padding: 12px 14px; line-height
 /* A domain's alerts at the top of its screen, and the cross that hides one */
 .sec.alerts-sec { margin-top: var(--s6); }
 .alerts-h { display: flex; justify-content: flex-end; margin: calc(-1 * var(--s2)) -12px var(--s1) 0; }
+.alerts-fold .disc { border-top: 1px solid var(--line); }
+.alerts-fold .disc-body { padding: 0 0 var(--s3) 0; }
 .alert.has-x { grid-template-columns: 20px 1fr auto; }
 .alert-x { width: 36px; height: 36px; margin: -8px -8px -8px 0; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--muted); transition: background var(--d1), color var(--d1); }
 .alert .alert-x svg { width: 16px; height: 16px; margin: 0; color: inherit; }

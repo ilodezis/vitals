@@ -34,12 +34,26 @@
 }
 
 /* Labs: what the JSX carries instead of inline styles */
-.drop-first { margin-top: 28px; }
+.drop-first { margin-top: var(--s4); }
 .labs-grid { margin-top: 8px; }
 .mk-list { margin-top: 12px; border-top: 0; }
 .mk-value { text-align: right; }
 .mk-name { text-align: left; min-width: 0; }
 .mk-name > span { display: block; }
+.mk-name-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.mk-name-top .t { min-width: 0; overflow-wrap: anywhere; }
+.mk-chev { flex: none; width: 16px; height: 16px; color: var(--muted); transition: transform var(--d2) var(--ease-out), color var(--d2); }
+.mk.sel .mk-chev { transform: rotate(90deg); color: var(--fg); }
+.labs-upload-btn { color: var(--accent-2); }
+.labs-upload-btn.on { background: var(--accent-soft); }
+.labs-alerts .sec.alerts-sec { margin-top: var(--s3); }
+.labs-filters .filters { margin-top: var(--s3); }
+@container app (max-width: 767px) {
+  .labs-figs { margin-top: var(--s3); }
+  .labs-figs > * { padding-top: 10px !important; padding-bottom: 10px !important; }
+  .mk { padding: 11px 0; }
+  .mk.sel { padding-left: 12px; padding-right: 12px; }
+}
 .mk .st.fine { color: var(--faint); }
 .lab-side { margin-top: 12px; }
 .lab-hero { margin-top: 4px; }

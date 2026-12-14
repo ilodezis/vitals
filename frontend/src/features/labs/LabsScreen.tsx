@@ -69,11 +69,29 @@ export function filterLabMarkers(
   hrtEnabled: boolean,
 ): LabMarker[] {
   const activeFilter = !hrtEnabled && filter === 'hrt_panel' ? 'all' : filter
-  return markers.filter((m) => {
+  const matched = markers.filter((m) => {
     if (activeFilter === 'all') return true
     if (activeFilter === 'out') return statusOf(m) !== 'ok'
     return normalizeGroupKey(m.groupKey) === activeFilter
   })
+  const outOfRange: LabMarker[] = []
+  const inRange: LabMarker[] = []
+  for (const m of matched) {
+    if (statusOf(m) !== 'ok') outOfRange.push(m)
+    else inRange.push(m)
+  }
+  return [...outOfRange, ...inRange]
+}
+
+/** Keeps the selected marker synced with the filtered list on desktop, or leaves mobile collapsed when filtered out. */
+export function pickSelectedMarker(
+  visible: readonly LabMarker[],
+  selected: string | null,
+  desktop: boolean,
+): string | null {
+  if (visible.length === 0) return null
+  if (selected !== null && visible.some((m) => m.id === selected)) return selected
+  return desktop ? (visible[0]?.id ?? null) : null
 }
 
 /** A stretch of the scale that reads better than the whole range for markers whose reference range
@@ -107,7 +125,8 @@ export default function LabsScreen() {
 
   const [filter, setFilter] = useState('all')
   const [filtered, setFiltered] = useState(false)
-  const [selected, setSelected] = useState<string | null>(() => view.markers.find((m) => statusOf(m) !== 'ok')?.id ?? view.markers[0]?.id ?? null)
+  const [selected, setSelected] = useState<string | null>(null)
+  const [dropOpen, setDropOpen] = useState(false)
 
   // Upload & Extraction Preview state. Several files go one at a time: each is read, checked and
   // saved (or skipped) before the next one is sent.
@@ -151,6 +170,7 @@ export default function LabsScreen() {
     queueRef.current = []
     releaseImage()
     setProgress(null)
+    setDropOpen(false)
   }
 
   // Send the next file; a failed one is noted and the queue moves past it.
@@ -306,8 +326,9 @@ export default function LabsScreen() {
   const out = view.markers.filter((m) => statusOf(m) !== 'ok')
   const groups = useMemo(() => deriveLabGroups(view.markers, hrtEnabled, tOr), [view.markers, hrtEnabled, tOr])
   const visible = useMemo(() => filterLabMarkers(view.markers, filter, hrtEnabled), [view.markers, filter, hrtEnabled])
+  const activeSelected = useMemo(() => pickSelectedMarker(visible, selected, desktop), [visible, selected, desktop])
 
-  const shown = view.markers.find((m) => m.id === selected) ?? view.markers[0]
+  const shown = visible.find((m) => m.id === activeSelected) ?? null
   const num = (m: LabMarker, v: number) => formatNumber(v, lang, m.decimals)
   const collected = parseIsoDate(view.collectedIso)
 
@@ -331,7 +352,15 @@ export default function LabsScreen() {
 
   // With no result there is no collection date either: the server's stand-in (today) is not shown.
   const hasResults = view.markers.length > 0
+  const showDropzone = !hasResults || dropOpen || progress !== null
   const sourceLabel = tOr(`app.source.${view.source}`, view.source)
+  const handleHeaderUpload = () => {
+    if (!hasResults) {
+      fileInputRef.current?.click()
+      return
+    }
+    setDropOpen((open) => !open)
+  }
 
   return (
     <>
@@ -344,12 +373,42 @@ export default function LabsScreen() {
         onChange={handleFileSelected}
       />
 
-      <TopBar title={t('nav.labs')} />
+      <TopBar
+        title={t('nav.labs')}
+        right={
+          <>
+            <button
+              type="button"
+              className={cx('ibtn', 'labs-upload-btn', dropOpen && 'on')}
+              onClick={handleHeaderUpload}
+              disabled={progress !== null}
+              aria-expanded={hasResults ? dropOpen : undefined}
+              aria-label={t('app.labs.upload_action')}
+              title={t('app.labs.upload_action')}
+            >
+              <Icon name="upload" />
+            </button>
+            <button
+              type="button"
+              className="ibtn"
+              onClick={() => setManualOpen(true)}
+              aria-label={t('common.add')}
+              title={t('common.add')}
+            >
+              <Icon name="plus" />
+            </button>
+          </>
+        }
+      />
       <Mast
         screen="labs"
         actions={
           <div className="labs-acts">
-            <TextButton icon="upload" onClick={() => fileInputRef.current?.click()} disabled={progress !== null}>
+            <TextButton
+              icon="upload"
+              onClick={handleHeaderUpload}
+              disabled={progress !== null}
+            >
               {isUploading ? t('app.labs.parsing') : t('app.labs.upload_action')}
             </TextButton>
             <TextButton icon="plus" onClick={() => setManualOpen(true)}>
@@ -359,7 +418,7 @@ export default function LabsScreen() {
         }
       />
       <Headline title={t('nav.labs')}>
-        <div className="figs inline n3">
+        <div className="figs inline n3 labs-figs">
           <div className="f">
             <FigureBody value={view.markers.length} label={t('app.labs.fig_markers')} sub={t('app.labs.fig_markers_sub')} />
           </div>
@@ -381,105 +440,122 @@ export default function LabsScreen() {
           </div>
         </div>
       </Headline>
-      <DomainAlerts domain="labs" />
+      <div className="labs-alerts">
+        <DomainAlerts domain="labs" foldInfo />
+      </div>
 
       {/* Upload Drop Zone */}
-      <button
-        type="button"
-        className="drop sec drop-first"
-        onClick={() => fileInputRef.current?.click()}
-        disabled={progress !== null}
-      >
-        <span className="ico">
-          <Icon name="upload" />
-        </span>
-        <span>
-          <b>{isUploading ? t('app.labs.extracting') : t('app.labs.drop_title')}</b>
-          <small>
-            {progress !== null && progress.total > 1 ? t('app.labs.queue_progress', { index: progress.index, total: progress.total }) : t('app.labs.drop_sub_many')}
-          </small>
-        </span>
-      </button>
+      {showDropzone && (
+        <button
+          type="button"
+          className="drop sec drop-first"
+          onClick={() => fileInputRef.current?.click()}
+          disabled={progress !== null}
+        >
+          <span className="ico">
+            <Icon name="upload" />
+          </span>
+          <span>
+            <b>{isUploading ? t('app.labs.extracting') : t('app.labs.drop_title')}</b>
+            <small>
+              {progress !== null && progress.total > 1 ? t('app.labs.queue_progress', { index: progress.index, total: progress.total }) : t('app.labs.drop_sub_many')}
+            </small>
+          </span>
+        </button>
+      )}
 
-      <FilterRow
-        value={filter}
-        onChange={(id) => {
-          setFilter(id)
-          setFiltered(true)
-        }}
-        options={[
-          { id: 'all', label: `${t('app.labs.filter_all')} ${view.markers.length}` },
-          { id: 'out', label: t('app.labs.filter_out'), count: out.length },
-          ...groups.map(([id, label]) => ({ id, label })),
-        ]}
-      />
+      <div className="labs-filters">
+        <FilterRow
+          value={filter}
+          onChange={(id) => {
+            setFilter(id)
+            setFiltered(true)
+          }}
+          options={[
+            { id: 'all', label: `${t('app.labs.filter_all')} ${view.markers.length}` },
+            { id: 'out', label: t('app.labs.filter_out'), count: out.length },
+            ...groups.map(([id, label]) => ({ id, label })),
+          ]}
+        />
+      </div>
 
       <div className="grid labs-grid">
         <div className="c7">
-          <div className="rows mk-list">
-            {visible.map((m, i) => {
-              const status = statusOf(m)
-              const bad = status !== 'ok'
-              const open = selected === m.id
-              const normKey = normalizeGroupKey(m.groupKey)
-              const groupDisplay = tOr(`app.lab_cat.${normKey}`, m.group)
-              return (
-                <div
-                  key={m.id}
-                  className={cx('row', 'mk', open && 'sel', filtered && 'enter')}
-                  style={filtered ? { animationDelay: `${i * 25}ms` } : undefined}
-                  role="group"
-                  aria-label={m.name}
-                  onClick={() => pick(m.id)}
-                >
-                  {/* The row opens on a click anywhere; the name is its one real button, so the
-                      delete button further down is a sibling and not a control inside a control. */}
-                  <button type="button" className="mk-name" aria-expanded={desktop ? undefined : open}>
-                    <span className="t">{m.name}</span>
-                    <span className="m">{groupDisplay}</span>
-                  </button>
-                  <div className="mk-value">
-                    <div className={cx('v', bad && 'bad')}>
-                      {num(m, m.value)}
-                      <span className="u">{m.unit}</span>
+          {hasResults && visible.length === 0 ? (
+            <div className="empty">
+              <Icon name="flask" />
+              <p>{t('app.labs.filter_empty')}</p>
+              <TextButton onClick={() => setFilter('all')}>{t('app.labs.show_all')}</TextButton>
+            </div>
+          ) : (
+            <div className="rows mk-list">
+              {visible.map((m, i) => {
+                const status = statusOf(m)
+                const bad = status !== 'ok'
+                const open = activeSelected === m.id
+                const normKey = normalizeGroupKey(m.groupKey)
+                const groupDisplay = tOr(`app.lab_cat.${normKey}`, m.group)
+                return (
+                  <div
+                    key={m.id}
+                    className={cx('row', 'mk', open && 'sel', filtered && 'enter')}
+                    style={filtered ? { animationDelay: `${i * 25}ms` } : undefined}
+                    role="group"
+                    aria-label={m.name}
+                    onClick={() => pick(m.id)}
+                  >
+                    {/* The row opens on a click anywhere; the name is its one real button, so the
+                        delete button further down is a sibling and not a control inside a control. */}
+                    <button type="button" className="mk-name" aria-expanded={desktop ? undefined : open}>
+                      <span className="mk-name-top">
+                        <span className="t">{m.name}</span>
+                        {!desktop && <Icon name="chevR" className="mk-chev" />}
+                      </span>
+                      <span className="m">{groupDisplay}</span>
+                    </button>
+                    <div className="mk-value">
+                      <div className={cx('v', bad && 'bad')}>
+                        {num(m, m.value)}
+                        <span className="u">{m.unit}</span>
+                      </div>
+                      <div className={cx('st', bad ? 'bad' : 'fine')}>{statusText(m)}</div>
                     </div>
-                    <div className={cx('st', bad ? 'bad' : 'fine')}>{statusText(m)}</div>
-                  </div>
-                  <RangeBar value={m.value} lo={m.lo} hi={m.hi} min={m.min} max={m.max} tone={bad ? 'bad' : ''} />
-                  <div className="scale">
-                    <span>{num(m, m.min)}</span>
-                    <span>{t('app.labs.norm', { range: rangeText(m, (v, d) => formatNumber(v, lang, d)) })}</span>
-                    <span>{num(m, m.max)}</span>
-                  </div>
-                  <div className={cx('mk-detail', 'collapse', open && 'open')}>
-                    <div>
-                      <div className="mk-detail-in">
-                        {open && !desktop && (
-                          <MarkerChart lo={m.lo} hi={m.hi} min={m.min} max={m.max} decimals={m.decimals} history={historyOf(m)} focus={FOCUS[m.id]} />
-                        )}
-                        <p className="mk-note">{noteFor(m)}</p>
-                        <div className="mk-detail-acts">
-                          <ConfirmButton
-                            key={m.id}
-                            text
-                            stopPropagation
-                            label={t('common.delete')}
-                            confirmLabel={deleteConfirmText(m)}
-                            onConfirm={() => handleDeleteResult(m.id)}
-                          />
+                    <RangeBar value={m.value} lo={m.lo} hi={m.hi} min={m.min} max={m.max} tone={bad ? 'bad' : ''} />
+                    <div className="scale">
+                      <span>{num(m, m.min)}</span>
+                      <span>{t('app.labs.norm', { range: rangeText(m, (v, d) => formatNumber(v, lang, d)) })}</span>
+                      <span>{num(m, m.max)}</span>
+                    </div>
+                    <div className={cx('mk-detail', 'collapse', open && 'open')}>
+                      <div>
+                        <div className="mk-detail-in">
+                          {open && !desktop && (
+                            <MarkerChart lo={m.lo} hi={m.hi} min={m.min} max={m.max} decimals={m.decimals} history={historyOf(m)} focus={FOCUS[m.id]} />
+                          )}
+                          <p className="mk-note">{noteFor(m)}</p>
+                          <div className="mk-detail-acts">
+                            <ConfirmButton
+                              key={`${m.id}-${open}`}
+                              text
+                              stopPropagation
+                              label={t('common.delete')}
+                              confirmLabel={deleteConfirmText(m)}
+                              onConfirm={() => handleDeleteResult(m.id)}
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+          )}
         </div>
 
         <div className="c5">
           <div className="lab-side sticky">
-            {shown !== undefined && (
+            {shown !== null && (
               <div className="panel" key={shown.id}>
                 <div className="panel-h">
                   <h3>{shown.name}</h3>
