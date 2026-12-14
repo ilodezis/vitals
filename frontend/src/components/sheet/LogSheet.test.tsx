@@ -5,6 +5,7 @@ import {
   buildMealBody,
   buildMeasureBody,
   parseLocaleNumber,
+  restoreSheetFocus,
   selectDoseAlert,
 } from './LogSheet'
 import {
@@ -232,5 +233,24 @@ describe('context-aware quick log tab & nutrition date propagation', () => {
     openLogSheet('meal')
     expect(useLogSheetSnapshot()).toMatchObject({ open: true, tab: 'meal', mealDate: null })
     closeLogSheet()
+  })
+
+  it('restores focus only to a still-connected trigger element when closing the sheet', () => {
+    const focused: Array<{ preventScroll?: boolean } | undefined> = []
+    const connected = {
+      isConnected: true,
+      focus: (opts?: { preventScroll?: boolean }) => focused.push(opts),
+    }
+    const disconnected = {
+      isConnected: false,
+      focus: () => {
+        throw new Error('should not focus disconnected node')
+      },
+    }
+
+    expect(restoreSheetFocus(null)).toBe(false)
+    expect(restoreSheetFocus(disconnected)).toBe(false)
+    expect(restoreSheetFocus(connected)).toBe(true)
+    expect(focused).toEqual([{ preventScroll: true }])
   })
 })

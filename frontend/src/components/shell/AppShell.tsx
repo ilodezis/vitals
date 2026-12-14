@@ -84,8 +84,8 @@ export function AppShell({ lang, dictionary }: { lang: Lang; dictionary: Diction
   // N opens the context-matching log tab (from anywhere but a field), Esc closes it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as Element | null
-      if (target?.closest('input, textarea, select, [contenteditable]')) return
+      const target = e.target
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]')) return
       if ((e.key === 'n' || e.code === 'KeyN' || e.key === '\u0442') && !e.metaKey && !e.ctrlKey && !e.altKey) {
         toggleLogSheet(contextTab, {
           mealDate: stack.top === 'nutrition' && contextTab === 'meal' ? getNutritionContextDate() : null,

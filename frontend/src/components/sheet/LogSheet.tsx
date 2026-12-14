@@ -142,6 +142,15 @@ export function selectDoseAlert(cycle: { daysToNext: number | null; overdue?: bo
   return null
 }
 
+/** Restores keyboard focus to the trigger control when the sheet closes, avoiding scroll jumps. */
+export function restoreSheetFocus(
+  target: { isConnected: boolean; focus: (opts?: { preventScroll?: boolean }) => void } | null,
+): boolean {
+  if (!target || !target.isConnected) return false
+  target.focus({ preventScroll: true })
+  return true
+}
+
 /** The closed position: below the screen on a phone, off to the right on a desktop. */
 const closedTransform = (desktop: boolean): string => (desktop ? 'translateX(calc(100% + 24px))' : 'translateY(105%)')
 
@@ -154,6 +163,8 @@ export function LogSheet() {
   const effectiveTab = availableTabs.includes(tab) ? tab : 'weight'
   const sheet = useRef<HTMLDivElement>(null)
   const scrim = useRef<HTMLDivElement>(null)
+  const closeBtnRef = useRef<HTMLButtonElement>(null)
+  const returnFocusRef = useRef<HTMLElement | null>(null)
   const drag = useRef<{ pointer: number; y0: number; t0: number; dy: number } | null>(null)
   // The sheet stays drawn while it slides shut.
   const [visible, setVisible] = useState(false)
@@ -163,14 +174,21 @@ export function LogSheet() {
     const el = sheet.current
     if (el === null) return
     if (open) {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && !el.contains(active)) {
+        returnFocusRef.current = active
+      }
       setVisible(true)
       setEntered(true)
       // Held open by the inline style once the slide has finished; the class holds it shut.
       el.style.transform = 'none'
+      closeBtnRef.current?.focus({ preventScroll: true })
       animate(el, [{ transform: closedTransform(desktop) }, { transform: 'none' }], { duration: 520 })
         .finished.then(() => settle(el))
         .catch(() => undefined)
     } else if (entered) {
+      restoreSheetFocus(returnFocusRef.current)
+      returnFocusRef.current = null
       animate(el, [{ transform: 'none' }, { transform: closedTransform(desktop) }], { duration: 380 })
         .finished.then(() => {
           el.style.transform = ''
@@ -249,7 +267,7 @@ export function LogSheet() {
         </div>
         <div className="sheet-head" data-grab>
           <h3>{t('app.log')}</h3>
-          <button type="button" className="ibtn" aria-label={t('app.close')} onClick={closeLogSheet}>
+          <button ref={closeBtnRef} type="button" className="ibtn" aria-label={t('app.close')} onClick={closeLogSheet}>
             <Icon name="x" />
           </button>
         </div>
