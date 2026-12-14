@@ -621,6 +621,7 @@ export default function WeightMeasuresScreen() {
                               <button
                                 type="button"
                                 className="ibtn"
+                                aria-label={t('common.delete')}
                                 onClick={() => setPreviewMetrics((prev) => prev.filter((_, i) => i !== idx))}
                               >
                                 <Icon name="x" />

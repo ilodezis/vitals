@@ -136,7 +136,7 @@ export default function ChartsScreen() {
         <div className="panel fpanel">
           <div className="panel-h">
             <h3>{t('app.charts.new_chart')}</h3>
-            <button type="button" className="ibtn" onClick={() => setFormOpen(false)}>
+            <button type="button" className="ibtn" onClick={() => setFormOpen(false)} aria-label={t('common.close')}>
               <Icon name="x" />
             </button>
           </div>

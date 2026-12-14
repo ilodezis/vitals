@@ -31,11 +31,12 @@ interface StepperProps {
   min?: number
   max?: number
   placeholder?: string
+  label?: string
   onInvalid?: (reason: 'range' | 'invalid' | null) => void
 }
 
 /** A number between two round keys. Hold a key to run; tap the readout to type it. */
-export function Stepper({ value, onChange, unit, min = WEIGHT_MIN, max = WEIGHT_MAX, placeholder, onInvalid }: StepperProps) {
+export function Stepper({ value, onChange, unit, min = WEIGHT_MIN, max = WEIGHT_MAX, placeholder, label, onInvalid }: StepperProps) {
   const { t, lang } = useT()
   const latest = useRef(value)
   const timer = useRef<number | undefined>(undefined)
@@ -132,6 +133,7 @@ export function Stepper({ value, onChange, unit, min = WEIGHT_MIN, max = WEIGHT_
         className="val"
         role="spinbutton"
         tabIndex={0}
+        aria-label={label ?? t('app.stepper.label')}
         aria-valuenow={value ?? undefined}
         aria-valuemin={min}
         aria-valuemax={max}
@@ -155,11 +157,11 @@ export function Stepper({ value, onChange, unit, min = WEIGHT_MIN, max = WEIGHT_
         }}
       >
         {value === null ? (
-          <span className="stepper-empty">{placeholder ?? '—'}</span>
+          <span className="stepper-empty" aria-hidden="true">{placeholder ?? '—'}</span>
         ) : (
-          <Odometer value={formatNumber(value, lang)} />
+          <Odometer value={formatNumber(value, lang)} decorative />
         )}
-        <span className="u">{unit}</span>
+        <span className="u" aria-hidden="true">{unit}</span>
         {typing !== null && (
           <input
             autoFocus

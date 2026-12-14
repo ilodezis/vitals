@@ -278,7 +278,7 @@ export default function GeneticsScreen() {
           <div className="hrt-form-box">
             <div className="hrt-form-head">
               <h3 className="lab-modal-title">{t('genetics.add_variant')}</h3>
-              <button type="button" className="ibtn" onClick={() => setAddModalOpen(false)}>
+              <button type="button" className="ibtn" onClick={() => setAddModalOpen(false)} aria-label={t('common.close')}>
                 <Icon name="x" />
               </button>
             </div>

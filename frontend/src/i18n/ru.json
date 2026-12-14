@@ -857,6 +857,7 @@
   "app.stage.light": "Лёгкий",
   "app.stage.rem": "REM",
   "app.stepper.empty": "Не задано",
+  "app.stepper.label": "Вес",
   "app.stepper.minus": "минус {value} {unit}",
   "app.stepper.plus": "плюс {value} {unit}",
   "app.supplements.active": "Активные",

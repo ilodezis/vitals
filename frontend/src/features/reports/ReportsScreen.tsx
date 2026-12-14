@@ -216,7 +216,7 @@ export default function ReportsScreen() {
               <div className="panel fpanel rep-fpanel">
                 <div className="panel-h">
                   <h3>{t('app.reports.new_goal')}</h3>
-                  <button type="button" className="ibtn" onClick={() => setGoalFormOpen(false)}>
+                  <button type="button" className="ibtn" onClick={() => setGoalFormOpen(false)} aria-label={t('common.close')}>
                     <Icon name="x" />
                   </button>
                 </div>

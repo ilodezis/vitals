@@ -171,6 +171,7 @@ export default function SignalsScreen() {
                             <button
                               type="button"
                               className="ibtn"
+                              aria-label={t('app.signals.mark_misparse')}
                               title={t('app.signals.mark_misparse')}
                               onClick={() => handleMarkMisparse(s.batchId!)}
                             >

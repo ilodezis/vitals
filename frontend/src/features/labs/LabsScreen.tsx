@@ -759,6 +759,7 @@ export default function LabsScreen() {
                           <button
                             type="button"
                             className="ibtn danger"
+                            aria-label={t('common.delete')}
                             onClick={() => {
                               setPreview({
                                 ...preview,
@@ -814,7 +815,7 @@ export default function LabsScreen() {
           <div className="hrt-form-box">
             <div className="hrt-form-head">
               <h3 className="lab-modal-title">{t('app.labs.manual_title')}</h3>
-              <button type="button" className="ibtn" onClick={() => setManualOpen(false)}>
+              <button type="button" className="ibtn" onClick={() => setManualOpen(false)} aria-label={t('common.close')}>
                 <Icon name="x" />
               </button>
             </div>

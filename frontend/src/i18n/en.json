@@ -857,6 +857,7 @@
   "app.stage.light": "Light",
   "app.stage.rem": "REM",
   "app.stepper.empty": "Empty",
+  "app.stepper.label": "Weight",
   "app.stepper.minus": "minus {value} {unit}",
   "app.stepper.plus": "plus {value} {unit}",
   "app.supplements.active": "Active",

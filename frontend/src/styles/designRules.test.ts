@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import tokensCss from './tokens.css?raw'
 
 /* The rules of the design system that used to be checked against the server-rendered
    stylesheet, kept here against the stylesheets the app ships: a type ladder nothing
@@ -76,5 +77,86 @@ describe('touch targets', () => {
     const height = /height:\s*(\d+)px/.exec(rule)?.[1]
     expect(Number(width)).toBeGreaterThanOrEqual(44)
     expect(Number(height)).toBeGreaterThanOrEqual(44)
+  })
+})
+
+function hexLuminance(hex: string): number {
+  const clean = hex.replace('#', '')
+  const rgb = [0, 2, 4].map((i) => Number.parseInt(clean.slice(i, i + 2), 16) / 255)
+  const [r = 0, g = 0, b = 0] = rgb.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function contrastRatio(a: string, b: string): number {
+  const la = hexLuminance(a)
+  const lb = hexLuminance(b)
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+function readToken(name: string): string {
+  const match = new RegExp(`--${name}:\\s*(#[0-9A-Fa-f]{6})\\b`).exec(tokensCss)
+  if (!match?.[1]) throw new Error(`Missing hex token --${name}`)
+  return match[1]
+}
+
+describe('contrast and icon accessibility', () => {
+  it('keeps secondary text (--muted and --faint) at >= 4.5:1 WCAG AA contrast on dark surfaces', () => {
+    const bg = readToken('bg')
+    const surface = readToken('surface')
+    const surface2 = readToken('surface-2')
+    const muted = readToken('muted')
+    const faint = readToken('faint')
+
+    for (const fg of [muted, faint]) {
+      for (const panel of [bg, surface, surface2]) {
+        expect(contrastRatio(fg, panel)).toBeGreaterThanOrEqual(4.5)
+      }
+    }
+  })
+
+  it('gives every icon button (<button class="...ibtn...">) an explicit aria-label', () => {
+    const tsxFiles = import.meta.glob('../**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+    const missing: string[] = []
+    for (const [path, src] of Object.entries(tsxFiles)) {
+      if (path.endsWith('.test.tsx')) continue
+      let i = 0
+      while (true) {
+        const idx = src.indexOf('<button', i)
+        if (idx === -1) break
+        const next = src.slice(idx + 7, idx + 8)
+        if (!/[\s\r\n]/.test(next)) {
+          i = idx + 7
+          continue
+        }
+        let depth = 0
+        let inStr: string | null = null
+        let j = idx + 7
+        while (j < src.length) {
+          const ch = src[j]!
+          if (inStr !== null) {
+            if (ch === '\\' && j + 1 < src.length) {
+              j += 2
+              continue
+            }
+            if (ch === inStr) inStr = null
+          } else {
+            if (ch === '"' || ch === "'" || ch === '`') inStr = ch
+            else if (ch === '{') depth++
+            else if (ch === '}') depth = Math.max(0, depth - 1)
+            else if (ch === '>' && depth === 0) {
+              const tag = src.slice(idx, j + 1)
+              if (/\bibtn\b/.test(tag) && !tag.includes('aria-label')) {
+                const line = src.slice(0, idx).split('\n').length
+                missing.push(`${path}:${line}`)
+              }
+              break
+            }
+          }
+          j++
+        }
+        i = j + 1
+      }
+    }
+    expect(missing).toEqual([])
   })
 })

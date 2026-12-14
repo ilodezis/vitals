@@ -381,6 +381,7 @@ export default function NutritionScreen() {
               <button
                 type="button"
                 className="ibtn nutr-today-btn"
+                aria-label={t('app.nutrition.today')}
                 onClick={() => setSelectedDate(todayStr)}
               >
                 {t('app.nutrition.today')}

@@ -876,7 +876,7 @@ export default function HrtScreen() {
           <div className="hrt-form-box">
             <div className="hrt-form-head">
               <h3 className="lab-modal-title">{activeC ? t('app.hrt.new_cycle') : t('hrt.start_cycle')}</h3>
-              <button type="button" className="ibtn" onClick={() => setCycleModalOpen(false)}>
+              <button type="button" className="ibtn" onClick={() => setCycleModalOpen(false)} aria-label={t('common.close')}>
                 <Icon name="x" />
               </button>
             </div>
@@ -972,7 +972,7 @@ export default function HrtScreen() {
           <div className="hrt-form-box">
             <div className="hrt-form-head">
               <h3 className="lab-modal-title">{t('hrt.log_side_effect')}</h3>
-              <button type="button" className="ibtn" onClick={() => setSideEffectModalOpen(false)}>
+              <button type="button" className="ibtn" onClick={() => setSideEffectModalOpen(false)} aria-label={t('common.close')}>
                 <Icon name="x" />
               </button>
             </div>

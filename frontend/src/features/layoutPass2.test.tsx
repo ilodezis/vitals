@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Odometer } from '@/components/controls/Odometer'
+import { Stepper } from '@/components/controls/Stepper'
+import { I18nProvider } from '@/i18n/I18nProvider'
 import appCss from '@/styles/app.css?raw'
 import todayCss from '@/features/today/today.css?raw'
 import glp1Css from '@/features/glp1/glp1.css?raw'
@@ -64,5 +66,70 @@ describe('Pass 2 layout guards', () => {
     expect(shareScreenSrc).toMatch(/<div className="share-grid-2">/)
     expect(shareScreenSrc).toMatch(/t\('share\.section\.labs'\)/)
     expect(shareCss).toMatch(/@container app \(min-width:\s*768px\)\s*\{[^}]*\.share-grid-2\s*\{[^}]*grid-template-columns:\s*repeat\(2/)
+  })
+
+  it('U10: Odometer keeps reels aria-hidden, exposes single sr-only text, and supports decorative & reduced motion', () => {
+    for (const val of ['85,9', '9,9', '10,0', '—']) {
+      const html = renderToStaticMarkup(<Odometer value={val} />)
+      expect(html).toContain(`<span class="sr-only">${val}</span>`)
+      expect(html).toContain('<span class="odo-reels" aria-hidden="true">')
+    }
+
+    const deco = renderToStaticMarkup(<Odometer value="85,9" decorative />)
+    expect(deco).toContain('aria-hidden="true"')
+    expect(deco).not.toContain('sr-only')
+
+    const prevMatchMedia = globalThis.matchMedia
+    try {
+      globalThis.matchMedia = (() => ({
+        matches: true,
+        media: '(prefers-reduced-motion: reduce)',
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      })) as typeof matchMedia
+      const reducedHtml = renderToStaticMarkup(<Odometer value="85,9" stagger={40} />)
+      expect(reducedHtml).not.toContain('transition-delay')
+    } finally {
+      globalThis.matchMedia = prevMatchMedia
+    }
+
+    expect(appCss).toMatch(/\.sr-only\s*\{/)
+    expect(appCss).toMatch(/\.odo-reels\s*\{/)
+    expect(appCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*animation-delay:\s*0ms\s*!important[\s\S]*transition-delay:\s*0ms\s*!important/)
+  })
+
+  it('U11: Stepper spinbutton has accessible label, localized valuetext, and hides decorative readout', () => {
+    const dict = {
+      'app.stepper.label': 'Вес',
+      'app.stepper.empty': 'не задано',
+      'app.stepper.minus': 'Минус {value} {unit}',
+      'app.stepper.plus': 'Плюс {value} {unit}',
+    }
+    const filled = renderToStaticMarkup(
+      <I18nProvider lang="ru" dictionary={dict}>
+        <Stepper value={85.9} onChange={() => {}} unit="кг" />
+      </I18nProvider>,
+    )
+    expect(filled).toContain('role="spinbutton"')
+    expect(filled).toContain('aria-label="Вес"')
+    expect(filled).toContain('aria-valuetext="85,9 кг"')
+    expect(filled).not.toContain('sr-only')
+    expect(filled).toContain('class="u" aria-hidden="true">кг</span>')
+
+    const empty = renderToStaticMarkup(
+      <I18nProvider lang="ru" dictionary={dict}>
+        <Stepper value={null} onChange={() => {}} unit="кг" placeholder="—" />
+      </I18nProvider>,
+    )
+    expect(empty).toContain('aria-valuetext="не задано"')
+    expect(empty).toContain('class="stepper-empty" aria-hidden="true"')
+  })
+
+  it('U12: TodayScreen shows figures immediately on first paint without hidden stagger delay', () => {
+    expect(todayScreenSrc).not.toMatch(/hidden=\{!arrival\(/)
   })
 })

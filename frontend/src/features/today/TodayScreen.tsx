@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type CSSProperties } from 'react'
+import { Fragment, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/app/session'
 import { Alert } from '@/components/controls/Alert'
@@ -21,7 +21,7 @@ import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { daysBetween, fullDate, longDate, parseIsoDate, relativeDay } from '@/lib/dates'
 import { formatCompact, formatInt, formatNumber, formatPercent, formatSigned } from '@/lib/format'
-import { prefersReducedMotion } from '@/lib/motion'
+import { prefersReducedMotion, useReducedMotion } from '@/lib/motion'
 import { durationText } from '@/lib/units'
 import { useClock } from '@/lib/useClock'
 import { corridorStatus, forecastPhrase, goalProgress, isEmptyToday, partitionAttention, pickTodayHeadline } from './derive'
@@ -33,40 +33,21 @@ import './today.css'
 /** The words of a sentence, one by one, for the entrance: each fades up out of a blur a little
  *  after the one before. */
 function Words({ text, from, step }: { text: string; from: number; step: number }) {
+  const reduced = useReducedMotion()
   return (
     <>
       {text.split(' ').map((word, i) => (
         <Fragment key={i}>
-          <span className="w" style={{ animationDelay: `${60 + (from + i) * step}ms` }}>
+          <span
+            className="w"
+            style={reduced ? undefined : { animationDelay: `${60 + (from + i) * step}ms` }}
+          >
             {word}
           </span>{' '}
         </Fragment>
       ))}
     </>
   )
-}
-
-/** The order the figures arrive in on the first visit. A figure the day does not have (a module
- *  that is off) leaves its slot empty. */
-const FIGURE_ORDER = ['weight', 'sleep_score', 'hrv_avg', 'body_battery_high', 'calories'] as const
-const ROLL_START_MS = 420
-const ROLL_GAP_MS = 70
-
-/** Which of the figures have arrived. On the first visit they wait for the sentence, then come one
- *  after another; later they are simply there. */
-function useArrival(enabled: boolean): { arrived: boolean[]; staggering: boolean } {
-  const [arrived, setArrived] = useState<boolean[]>(() => Array<boolean>(FIGURE_ORDER.length).fill(!enabled))
-  const [staggering, setStaggering] = useState(enabled)
-  useEffect(() => {
-    if (!enabled) return
-    const reduced = prefersReducedMotion()
-    const timers = Array.from({ length: FIGURE_ORDER.length }, (_, i) =>
-      window.setTimeout(() => setArrived((prev) => prev.map((v, k) => (k === i ? true : v))), reduced ? 0 : ROLL_START_MS + i * ROLL_GAP_MS),
-    )
-    timers.push(window.setTimeout(() => setStaggering(false), reduced ? 0 : ROLL_START_MS + FIGURE_ORDER.length * ROLL_GAP_MS + 1600))
-    return () => timers.forEach((id) => window.clearTimeout(id))
-  }, [enabled])
-  return { arrived, staggering }
 }
 
 /** The clock in the kicker; it alone re-renders on the minute. */
@@ -85,8 +66,8 @@ const CHANGE_DIGITS: Partial<Record<WeekChange['key'], number>> = { calories: 0 
 const figureOf = (view: TodayView, key: TodayFigure['key']): TodayFigure | undefined => view.figures.find((f) => f.key === key)
 
 /** A figure that has no reading yet stays where it is, as a dash. */
-function Reading({ value, format, hidden, stagger }: { value: number | null; format: (n: number) => string; hidden: boolean; stagger: number }) {
-  return value === null ? <span>—</span> : <Odometer value={format(value)} hidden={hidden} stagger={stagger} />
+function Reading({ value, format }: { value: number | null; format: (n: number) => string }) {
+  return value === null ? <span>—</span> : <Odometer value={format(value)} />
 }
 
 export default function TodayScreen() {
@@ -95,9 +76,7 @@ export default function TodayScreen() {
   const go = useGo()
   const { enabled_modules: modules } = useSession()
   const { firstVisit } = useScreen()
-  const [intro] = useState(firstVisit)
-  const { arrived, staggering } = useArrival(intro)
-  const stagger = staggering ? 40 : 0
+  const [intro] = useState(() => firstVisit && !prefersReducedMotion())
   // Only a weigh-in that was not there when the screen opened plays the entrance.
   const [hadWeighIn] = useState(() => view.feed.some((row) => row.kind === 'weight'))
   const [digestExpanded, setDigestExpanded] = useState(false)
@@ -125,7 +104,6 @@ export default function TodayScreen() {
   const trend = weight?.trend ?? null
   const flat = trend === null || Math.abs(trend) < 0.05
   const hrvStatus = corridorStatus(hrv?.value ?? null, hrv?.corridor ?? null)
-  const arrival = (key: TodayFigure['key']) => arrived[FIGURE_ORDER.indexOf(key)] ?? true
   const shown = view.figures.length
 
   const chevron = <Icon name="chevR" className="go" />
@@ -256,7 +234,7 @@ export default function TodayScreen() {
               <ScreenLink screen="weight" sharedFigure className="f f-weight">
                 <div className="fig-weight">
                   <div className="fw-v" data-fig="weight">
-                    <Reading value={weight.value} format={(n) => formatNumber(n, lang)} hidden={!arrival('weight')} stagger={stagger} />
+                    <Reading value={weight.value} format={(n) => formatNumber(n, lang)} />
                     <span className="u">{t('app.unit.kg')}</span>
                   </div>
                 </div>
@@ -288,7 +266,7 @@ export default function TodayScreen() {
             {sleep !== undefined && (
               <ScreenLink screen="recovery" className="f">
                 <FigureBody
-                  value={<Reading value={sleep.value} format={(n) => formatInt(n, lang)} hidden={!arrival('sleep_score')} stagger={stagger} />}
+                  value={<Reading value={sleep.value} format={(n) => formatInt(n, lang)} />}
                   label={t('today.metric_sleep_score')}
                   sub={sleep.sleep_seconds === null ? undefined : durationText(sleep.sleep_seconds / 60, t)}
                 />
@@ -298,7 +276,7 @@ export default function TodayScreen() {
             {hrv !== undefined && (
               <ScreenLink screen="recovery" className="f">
                 <FigureBody
-                  value={<Reading value={hrv.value} format={(n) => formatNumber(n, lang, 1)} hidden={!arrival('hrv_avg')} stagger={stagger} />}
+                  value={<Reading value={hrv.value} format={(n) => formatNumber(n, lang, 1)} />}
                   unit={t('app.unit.ms')}
                   label={t('today.metric_hrv_avg')}
                   sub={
@@ -319,7 +297,7 @@ export default function TodayScreen() {
             {battery !== undefined && (
               <ScreenLink screen="recovery" className="f">
                 <FigureBody
-                  value={<Reading value={battery.value} format={(n) => formatInt(n, lang)} hidden={!arrival('body_battery_high')} stagger={stagger} />}
+                  value={<Reading value={battery.value} format={(n) => formatInt(n, lang)} />}
                   label={t('today.metric_body_battery_high')}
                   sub={battery.gained === null ? undefined : t('app.today.bb_gained', { value: formatSigned(battery.gained, lang, 0) })}
                 />
@@ -329,7 +307,7 @@ export default function TodayScreen() {
             {calories !== undefined && (
               <ScreenLink screen="nutrition" className="f">
                 <FigureBody
-                  value={<Reading value={calories.value} format={(n) => formatInt(n, lang)} hidden={!arrival('calories')} stagger={stagger} />}
+                  value={<Reading value={calories.value} format={(n) => formatInt(n, lang)} />}
                   unit={t('app.unit.kcal')}
                   label={t('today.metric_calories')}
                   sub={

@@ -257,7 +257,7 @@ export default function SupplementsScreen() {
         <div className="panel fpanel">
           <div className="panel-h">
             <h3>{editingItem ? t('app.supplements.edit') : t('app.supplements.new')}</h3>
-            <button type="button" className="ibtn" onClick={() => setFormOpen(false)}>
+            <button type="button" className="ibtn" onClick={() => setFormOpen(false)} aria-label={t('common.close')}>
               <Icon name="x" />
             </button>
           </div>
