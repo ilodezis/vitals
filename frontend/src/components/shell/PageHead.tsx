@@ -10,17 +10,29 @@ import { useScreen } from './ScreenFrame'
 
 /** The bar at the top of a phone screen: back with the previous screen's name, the compact
  *  title that fades in as the large one scrolls away, and room for an action. */
-export function TopBar({ title, right }: { title: string; right?: ReactNode }) {
+export function TopBar({
+  title,
+  right,
+  onBack,
+  backLabel,
+}: {
+  title: string
+  right?: ReactNode
+  onBack?: () => void
+  backLabel?: string
+}) {
   const { t } = useT()
   const { back } = useScreen()
   const goBack = useBack()
+  const showBack = onBack !== undefined || back !== null
+  const label = backLabel ?? (back !== null ? t(SCREEN_TITLE_KEY[back]) : '')
   return (
-    <div className={back === null && right === undefined ? 'topbar bare' : 'topbar'}>
+    <div className={!showBack && right === undefined ? 'topbar bare' : 'topbar'}>
       <div className="topbar-l">
-        {back !== null && (
-          <button type="button" className="back" onClick={() => goBack()}>
+        {showBack && (
+          <button type="button" className="back" onClick={() => (onBack ? onBack() : goBack())}>
             <Icon name="chevL" />
-            <span>{t(SCREEN_TITLE_KEY[back])}</span>
+            <span>{label}</span>
           </button>
         )}
       </div>

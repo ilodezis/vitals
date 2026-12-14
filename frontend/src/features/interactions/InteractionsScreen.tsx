@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ok } from '@/api/client'
 import { Disclosure } from '@/components/controls/Disclosure'
+import { compactFilterOptions } from '@/components/controls/filterCompact'
 import { Badge } from '@/components/controls/Marks'
 import { Section } from '@/components/controls/Section'
 import { toast } from '@/components/controls/toast'
@@ -20,6 +21,7 @@ export default function InteractionsScreen() {
 
   const [domFilter, setDomFilter] = useState('all')
   const [sevFilter, setSevFilter] = useState('all')
+  const [showAllDomains, setShowAllDomains] = useState(false)
   const [openCats, setOpenCats] = useState<Record<string, boolean>>({})
 
   const toggleCat = (cat: string) => {
@@ -70,7 +72,7 @@ export default function InteractionsScreen() {
   }, [filteredRules])
 
   const availableDomains = useMemo(() => {
-    return [
+    const base = [
       'weight',
       'glp1',
       'workouts',
@@ -81,7 +83,19 @@ export default function InteractionsScreen() {
       'genetics',
       'nutrition',
     ]
-  }, [])
+    const counts = new Map<string, number>()
+    for (const r of view.rules) {
+      counts.set(r.domainA, (counts.get(r.domainA) ?? 0) + 1)
+      if (r.domainB !== r.domainA) counts.set(r.domainB, (counts.get(r.domainB) ?? 0) + 1)
+    }
+    return [...base].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
+  }, [view.rules])
+
+  const domainCompacted = useMemo(
+    () => compactFilterOptions(availableDomains, domFilter, 5),
+    [availableDomains, domFilter],
+  )
+  const visibleDomains = showAllDomains ? availableDomains : domainCompacted.pinned
 
   const domainLabel = (d: string) => tOr(`app.domain.${d}`, d)
 
@@ -173,7 +187,7 @@ export default function InteractionsScreen() {
           >
             {t('app.all')}
           </button>
-          {availableDomains.map((d) => (
+          {visibleDomains.map((d) => (
             <button
               key={d}
               type="button"
@@ -183,6 +197,15 @@ export default function InteractionsScreen() {
               {domainLabel(d)}
             </button>
           ))}
+          {domainCompacted.overflow.length > 0 && (
+            <button
+              type="button"
+              className="filter filter-more"
+              onClick={() => setShowAllDomains((v) => !v)}
+            >
+              {showAllDomains ? t('app.filters.fewer') : t('app.filters.all_filters')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -240,6 +263,18 @@ export default function InteractionsScreen() {
         <div className="empty">
           <Icon name="info" />
           <p>{t('app.interactions.no_rules_filtered')}</p>
+          {(domFilter !== 'all' || sevFilter !== 'all') && (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => {
+                setDomFilter('all')
+                setSevFilter('all')
+              }}
+            >
+              {t('app.filters.reset')}
+            </button>
+          )}
         </div>
       )}
     </>

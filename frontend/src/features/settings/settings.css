@@ -300,3 +300,12 @@
 .opts-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
 .data-drop-name { display: block; font-size: var(--t-body); }
 .data-drop-meta { font-size: var(--t-micro); color: var(--muted); }
+
+/* Mobile subsection list (<768px) */
+.settings-index { margin-top: var(--s5); }
+.settings-index-row { grid-template-columns: 28px minmax(0, 1fr) 16px; min-height: 60px; padding: 12px 0; cursor: pointer; }
+.set-idx-ico { display: grid; place-items: center; color: var(--muted); }
+.set-idx-ico svg { width: 18px; height: 18px; }
+.settings-index-row.last .set-idx-ico { color: var(--accent-2); }
+.set-idx-txt { display: grid; gap: 2px; min-width: 0; }
+.set-idx-chev { width: 16px; height: 16px; color: var(--faint); }

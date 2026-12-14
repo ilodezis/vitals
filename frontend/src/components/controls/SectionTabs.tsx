@@ -1,5 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
-import { useLayout } from '@/components/shell/layout'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { cx } from '@/lib/cx'
 
 export interface TabItem {
@@ -24,6 +23,34 @@ interface InkStyle {
   transition: string
 }
 
+const TAB_EDGE_PAD = 16
+
+/** Computes horizontal scroll position so the active tab is inside the viewport, plus edge-fade flags. */
+export function computeTabScroll(
+  scrollLeft: number,
+  clientWidth: number,
+  scrollWidth: number,
+  itemLeft: number,
+  itemWidth: number,
+): { nextScrollLeft: number; fadeLeft: boolean; fadeRight: boolean } {
+  const maxScroll = Math.max(0, scrollWidth - clientWidth)
+  if (maxScroll <= 1) {
+    return { nextScrollLeft: 0, fadeLeft: false, fadeRight: false }
+  }
+  let next = scrollLeft
+  const itemRight = itemLeft + itemWidth
+  if (itemRight > scrollLeft + clientWidth - TAB_EDGE_PAD) {
+    next = Math.min(maxScroll, itemRight - clientWidth + TAB_EDGE_PAD)
+  } else if (itemLeft < scrollLeft + TAB_EDGE_PAD) {
+    next = Math.max(0, itemLeft - TAB_EDGE_PAD)
+  }
+  return {
+    nextScrollLeft: next,
+    fadeLeft: next > 2,
+    fadeRight: next < maxScroll - 2,
+  }
+}
+
 /** Puts the underline under the active tab. Each screen draws its own row, so on the row's first
  *  placement the underline jumps straight there: sliding from where it was born (the first tab)
  *  reads as the page flicking back to the first section. Later moves slide. Returns whether the
@@ -46,7 +73,14 @@ export function placeInk(ink: { style: InkStyle; readonly offsetWidth: number },
 export function SectionTabs({ items, active, onSelect, onPreload, sub = false }: SectionTabsProps) {
   const nav = useRef<HTMLElement>(null)
   const placed = useRef(false)
-  const { desktop } = useLayout()
+  const [fade, setFade] = useState({ left: false, right: false })
+
+  const syncFades = useCallback((el: HTMLElement) => {
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth)
+    const nextLeft = maxScroll > 1 && el.scrollLeft > 2
+    const nextRight = maxScroll > 1 && el.scrollLeft < maxScroll - 2
+    setFade((prev) => (prev.left === nextLeft && prev.right === nextRight ? prev : { left: nextLeft, right: nextRight }))
+  }, [])
 
   useLayoutEffect(() => {
     const el = nav.current
@@ -54,20 +88,27 @@ export function SectionTabs({ items, active, onSelect, onPreload, sub = false }:
     const place = () => {
       const on = el.querySelector<HTMLElement>('.chip.on')
       const ink = el.querySelector<HTMLElement>('.ink')
-      if (on === null || ink === null) return
-      if (!placeInk(ink, on, !placed.current)) return
-      placed.current = true
-      // On a phone the row scrolls: keep the active tab in view.
-      if (!desktop) el.scrollLeft = on.offsetLeft + on.offsetWidth > el.clientWidth - 20 ? on.offsetLeft - 20 : 0
+      if (on !== null && ink !== null && placeInk(ink, on, !placed.current)) {
+        placed.current = true
+        const scrolled = computeTabScroll(el.scrollLeft, el.clientWidth, el.scrollWidth, on.offsetLeft, on.offsetWidth)
+        if (Math.abs(scrolled.nextScrollLeft - el.scrollLeft) > 1) {
+          el.scrollLeft = scrolled.nextScrollLeft
+        }
+      }
+      syncFades(el)
     }
     place()
     const observer = new ResizeObserver(place)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [active, desktop, items])
+  }, [active, items, syncFades])
 
   return (
-    <nav ref={nav} className={cx('chips', sub && 'sub')}>
+    <nav
+      ref={nav}
+      className={cx('chips', sub && 'sub', fade.left && 'fade-l', fade.right && 'fade-r')}
+      onScroll={(e) => syncFades(e.currentTarget)}
+    >
       {items.map((item) => (
         <a
           key={item.id}

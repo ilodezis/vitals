@@ -27,3 +27,10 @@
 .tl-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 .tl-acts { display: flex; gap: var(--s2); padding-top: var(--s2); }
 
+.tl-cluster-btn { width: 100%; text-align: left; cursor: pointer; }
+.tl-cluster-btn .acts { min-height: 24px; color: var(--muted); }
+.tl-chev { width: 16px; height: 16px; transition: transform var(--d2) var(--ease-out); }
+.tl-cluster.open .tl-chev { transform: rotate(90deg); }
+.tl-cluster-list { padding-left: 16px; }
+.filter-more { color: var(--fg-2); border: 1px dashed var(--line-2); }
+

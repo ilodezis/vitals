@@ -18,3 +18,4 @@
 .rule-tg i { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
 .rule-tg.on { color: var(--fg); }
 .rule-tg.on i { background: var(--good); }
+.filter-more { color: var(--fg-2); border: 1px dashed var(--line-2); }

@@ -1,6 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ok, failText } from '@/api/client'
+import { ConfirmButton } from '@/components/controls/ConfirmButton'
+import { compactFilterOptions } from '@/components/controls/filterCompact'
 import { Badge } from '@/components/controls/Marks'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { toast } from '@/components/controls/toast'
@@ -8,6 +10,7 @@ import { Icon, type IconName } from '@/components/icons/Icon'
 import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
+import { groupDayEvents } from './groupEvents'
 import type { TimelineEventItem } from './types'
 import { useTimelineView } from './useTimelineView'
 import './timeline.css'
@@ -43,6 +46,8 @@ const TL_KIND_TONE: Record<string, string> = {
 export default function TimelineScreen() {
   const { t, tOr, lang } = useT()
   const [selectedDomain, setSelectedDomain] = useState('all')
+  const [showAllDomains, setShowAllDomains] = useState(false)
+  const [openClusters, setOpenClusters] = useState<Record<string, boolean>>({})
   // The list follows the chosen filter a beat later: the previous one stays on screen until the
   // next is read, instead of the screen blinking on every tap.
   const shownDomain = useDeferredValue(selectedDomain)
@@ -124,9 +129,57 @@ export default function TimelineScreen() {
     return map
   }, [view.events])
 
-  const domainList = view.domains
+  const orderedDomains = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const e of view.events) {
+      const dom = e.domain || e.dom
+      counts.set(dom, (counts.get(dom) ?? 0) + 1)
+    }
+    return [...view.domains].sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
+  }, [view.domains, view.events])
+
+  const domainCompacted = useMemo(
+    () => compactFilterOptions(orderedDomains, selectedDomain, 5),
+    [orderedDomains, selectedDomain],
+  )
+  const visibleDomains = showAllDomains ? orderedDomains : domainCompacted.pinned
 
   const getDomainLabel = (d: string): string => tOr(`nav.${d}`, tOr(`app.domain.${d}`, d))
+
+  const renderEventRow = (e: TimelineEventItem, idx: number, extraClass = '') => {
+    const dom = e.domain || e.dom
+    const kindLabel = tOr(`app.timeline.kind.${e.kind}`, e.kind)
+    const tone = e.tone || TL_KIND_TONE[e.kind] || 'plain'
+    const domIcon = DOM_ICON[dom] || 'timeline'
+    return (
+      <div key={e.id ?? idx} className={`tl-ev ${extraClass}`} data-item>
+        <i className={`tk ${tone}`} />
+        <div>
+          <div className="ev-h">
+            <Badge tone="plain">{kindLabel}</Badge>
+            <span className="ev-dom">
+              <Icon name={domIcon} />
+              {getDomainLabel(dom)}
+            </span>
+            {e.endDate && (
+              <span className="m num">→ {shortDate(parseIsoDate(e.endDate), lang)}</span>
+            )}
+          </div>
+          <div className="t">{e.title}</div>
+          {e.detail && <div className="m">{e.detail}</div>}
+        </div>
+        <span className="acts">
+          {e.manual && (
+            <ConfirmButton
+              key={e.id ?? idx}
+              label={t('app.timeline.delete_event')}
+              onConfirm={() => handleDelete(e)}
+            />
+          )}
+        </span>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -226,7 +279,7 @@ export default function TimelineScreen() {
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
                 >
-                  {domainList.map((d) => (
+                  {orderedDomains.map((d) => (
                     <option key={d} value={d}>
                       {getDomainLabel(d)}
                     </option>
@@ -273,7 +326,7 @@ export default function TimelineScreen() {
         >
           {t('app.timeline.filter_all')}
         </button>
-        {domainList.map((d) => (
+        {visibleDomains.map((d) => (
           <button
             key={d}
             type="button"
@@ -283,6 +336,15 @@ export default function TimelineScreen() {
             {getDomainLabel(d)}
           </button>
         ))}
+        {domainCompacted.overflow.length > 0 && (
+          <button
+            type="button"
+            className="filter filter-more"
+            onClick={() => setShowAllDomains((v) => !v)}
+          >
+            {showAllDomains ? t('app.filters.fewer') : t('app.filters.all_filters')}
+          </button>
+        )}
       </div>
 
       {/* Timeline Feed */}
@@ -293,40 +355,49 @@ export default function TimelineScreen() {
               <div key={dStr} className="tl-day">
                 <div className="d num">{shortDate(parseIsoDate(dStr), lang)}</div>
                 <div className="tl-list">
-                  {events.map((e, idx) => {
-                    const dom = e.domain || e.dom
-                    const kindLabel = tOr(`app.timeline.kind.${e.kind}`, e.kind)
-                    const tone = e.tone || TL_KIND_TONE[e.kind] || 'plain'
+                  {groupDayEvents(events).map((group) => {
+                    if (group.kind === 'single') {
+                      const single = group.items[0]
+                      return renderEventRow(single, single.id ?? 0)
+                    }
+                    const clusterKey = `${dStr}:${group.key}`
+                    const isOpen = Boolean(openClusters[clusterKey])
+                    const first = group.items[0]!
+                    const dom = group.domain
+                    const kindLabel = tOr(`app.timeline.kind.${group.eventKind}`, group.eventKind)
+                    const tone = first.tone || TL_KIND_TONE[group.eventKind] || 'plain'
                     const domIcon = DOM_ICON[dom] || 'timeline'
                     return (
-                      <div key={e.id ?? idx} className="tl-ev" data-item>
-                        <i className={`tk ${tone}`} />
-                        <div>
-                          <div className="ev-h">
-                            <Badge tone="plain">{kindLabel}</Badge>
-                            <span className="ev-dom">
-                              <Icon name={domIcon} />
-                              {getDomainLabel(dom)}
-                            </span>
-                            {e.endDate && (
-                              <span className="m num">→ {shortDate(parseIsoDate(e.endDate), lang)}</span>
-                            )}
+                      <div key={clusterKey} className={`tl-cluster ${isOpen ? 'open' : ''}`}>
+                        <button
+                          type="button"
+                          className="tl-ev tl-cluster-btn"
+                          aria-expanded={isOpen}
+                          onClick={() =>
+                            setOpenClusters((prev) => ({ ...prev, [clusterKey]: !prev[clusterKey] }))
+                          }
+                        >
+                          <i className={`tk ${tone}`} />
+                          <div>
+                            <div className="ev-h">
+                              <Badge tone="plain">{kindLabel}</Badge>
+                              <span className="ev-dom">
+                                <Icon name={domIcon} />
+                                {getDomainLabel(dom)}
+                              </span>
+                              <span className="m">{t('app.timeline.grouped_count', { count: group.items.length })}</span>
+                            </div>
+                            <div className="t">{group.items.map((x) => x.title).slice(0, 2).join(', ')}</div>
                           </div>
-                          <div className="t">{e.title}</div>
-                          {e.detail && <div className="m">{e.detail}</div>}
-                        </div>
-                        <span className="acts">
-                          {e.manual && (
-                            <button
-                              type="button"
-                              className="ibtn"
-                              onClick={() => handleDelete(e)}
-                              aria-label={t('app.timeline.delete_event')}
-                            >
-                              <Icon name="trash" />
-                            </button>
-                          )}
-                        </span>
+                          <span className="acts">
+                            <Icon name="chevR" className="tl-chev" />
+                          </span>
+                        </button>
+                        {isOpen && (
+                          <div className="tl-cluster-list">
+                            {group.items.map((e, idx) => renderEventRow(e, idx, 'tl-sub'))}
+                          </div>
+                        )}
                       </div>
                     )
                   })}
@@ -338,6 +409,11 @@ export default function TimelineScreen() {
           <div className="empty">
             <Icon name="timeline" />
             <p>{t('app.timeline.empty')}</p>
+            {selectedDomain !== 'all' && (
+              <button type="button" className="ghost" onClick={() => setSelectedDomain('all')}>
+                {t('app.filters.reset')}
+              </button>
+            )}
           </div>
         )}
       </section>

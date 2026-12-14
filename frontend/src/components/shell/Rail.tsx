@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { logOut } from '@/app/logout'
 import { useSession } from '@/app/session'
 import { Icon } from '@/components/icons/Icon'
@@ -56,6 +56,14 @@ export function Rail({ active, onToggleLog }: { active: ScreenId; onToggleLog?: 
   const rubrics = rubricsOf(session.nav.items)
   const nav = useRef<HTMLElement>(null)
   const current = navScreen(active)
+  const [navFade, setNavFade] = useState({ top: false, bottom: false })
+
+  const syncNavFade = useCallback((el: HTMLElement) => {
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight)
+    const top = maxScroll > 2 && el.scrollTop > 2
+    const bottom = maxScroll > 2 && el.scrollTop < maxScroll - 2
+    setNavFade((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }))
+  }, [])
 
   useLayoutEffect(() => {
     const el = nav.current
@@ -63,20 +71,22 @@ export function Rail({ active, onToggleLog }: { active: ScreenId; onToggleLog?: 
     const place = () => {
       const on = el.querySelector<HTMLElement>('.rail-a.on')
       const ink = el.querySelector<HTMLElement>('.rail-ink')
-      if (ink === null) return
-      if (on === null) {
-        ink.style.opacity = '0'
-        return
+      if (ink !== null) {
+        if (on === null) {
+          ink.style.opacity = '0'
+        } else {
+          ink.style.opacity = '1'
+          ink.style.height = `${on.offsetHeight}px`
+          ink.style.transform = `translateY(${on.offsetTop}px)`
+        }
       }
-      ink.style.opacity = '1'
-      ink.style.height = `${on.offsetHeight}px`
-      ink.style.transform = `translateY(${on.offsetTop}px)`
+      syncNavFade(el)
     }
     place()
     const observer = new ResizeObserver(place)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [current, rubrics.length])
+  }, [current, rubrics.length, syncNavFade])
 
   const rows = session.rail.map((s) => statRow(s, t, lang)).filter((r) => r !== null)
 
@@ -93,7 +103,11 @@ export function Rail({ active, onToggleLog }: { active: ScreenId; onToggleLog?: 
         {t('app.log')}
         <kbd>N</kbd>
       </button>
-      <nav ref={nav} className="rail-nav">
+      <nav
+        ref={nav}
+        className={cx('rail-nav', navFade.top && 'fade-t', navFade.bottom && 'fade-b')}
+        onScroll={(e) => syncNavFade(e.currentTarget)}
+      >
         <span className="rail-ink" />
         <ScreenLink screen="today" mode="tab" className={cx('rail-a', 'pinned', current === 'today' && 'on')}>
           <span className="ic">
