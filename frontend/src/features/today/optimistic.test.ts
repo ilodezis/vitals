@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sampleTodayView } from '@/fixtures/todayView'
+import { isEmptyToday } from './derive'
 import { applyLoggedWeight } from './optimistic'
 
 describe('applyLoggedWeight', () => {
@@ -44,5 +45,23 @@ describe('applyLoggedWeight', () => {
     applyLoggedWeight(view, 85.5)
 
     expect(view).toEqual(before)
+  })
+
+  it('transitions an empty database view to populated on weigh-in and undo restores prior state', () => {
+    const empty = sampleTodayView({
+      sync: [],
+      figures: [{ key: 'weight', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null }],
+      changes: [],
+      feed: [],
+      goal: null,
+      latest_weight: null,
+    })
+    const before = structuredClone(empty)
+    expect(isEmptyToday(empty)).toBe(true)
+
+    const after = applyLoggedWeight(empty, 85.0)
+    expect(isEmptyToday(after)).toBe(false)
+    expect(after.latest_weight).toEqual({ kg: 85.0, date: empty.date })
+    expect(isEmptyToday(before)).toBe(true)
   })
 })

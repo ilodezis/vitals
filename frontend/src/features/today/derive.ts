@@ -1,4 +1,4 @@
-import type { Corridor, Goal, GoalForecast } from './types'
+import type { AttentionItem, Corridor, Goal, GoalForecast, TodayView, WeekChange } from './types'
 
 // A sentence ends at ".", "!", "?" or "…" followed by whitespace. A decimal point is followed by
 // a digit and never by whitespace, so "86.1" stays in one piece.
@@ -9,6 +9,93 @@ const SENTENCE_END = /(?<=[.!?…])\s+/
 export function splitNarrative(text: string): { lead: string; note: string } {
   const [lead = '', ...rest] = text.trim().split(SENTENCE_END)
   return { lead, note: rest.join(' ') }
+}
+
+export type TodayHeadline =
+  | { kind: 'digest'; lead: string; note: string }
+  | {
+      kind: 'change'
+      key: WeekChange['key']
+      domainKey: string
+      before: number
+      after: number
+      delta: number
+      tone: string
+    }
+  | { kind: 'neutral' }
+
+/** Pick the headline for Today: preserve authored digest text when present, or highlight one
+ *  weekly-average observation (`after - before`) instead of enumerating all numbers. */
+export function pickTodayHeadline(
+  view: Pick<TodayView, 'narrative' | 'narrative_source' | 'changes'>,
+): TodayHeadline {
+  if (view.narrative_source === 'digest' && view.narrative.trim() !== '') {
+    const { lead, note } = splitNarrative(view.narrative)
+    return { kind: 'digest', lead, note }
+  }
+  const weightRow = view.changes.find((c) => c.key === 'weight')
+  const picked = weightRow ?? view.changes[0]
+  if (picked !== undefined) {
+    return {
+      kind: 'change',
+      key: picked.key,
+      domainKey: picked.domain_key,
+      before: picked.before,
+      after: picked.after,
+      delta: Math.round((picked.after - picked.before) * 1000) / 1000,
+      tone: picked.tone,
+    }
+  }
+  return { kind: 'neutral' }
+}
+
+export interface AttentionPartition {
+  blocks: AttentionItem[]
+  warns: AttentionItem[]
+  info: AttentionItem[]
+}
+
+const DOMAIN_ORDER = ['weight', 'glp1', 'hrt', 'labs', 'garmin', 'hevy', 'nutrition', 'supplements', 'skincare', 'environment']
+
+function sortByDomain(items: readonly AttentionItem[]): AttentionItem[] {
+  const rank = (d: string | null) => {
+    if (!d) return DOMAIN_ORDER.length
+    const idx = DOMAIN_ORDER.indexOf(d)
+    return idx === -1 ? DOMAIN_ORDER.length : idx
+  }
+  return [...items].sort((a, b) => rank(a.domain) - rank(b.domain))
+}
+
+/** Partition notifications into critical blocks (always visible), warnings (visible immediately,
+ *  never merged across distinct items), and collapsible info/observation notices. */
+export function partitionAttention(items: readonly AttentionItem[]): AttentionPartition {
+  const blocks: AttentionItem[] = []
+  const warns: AttentionItem[] = []
+  const info: AttentionItem[] = []
+
+  for (const item of items) {
+    if (item.severity === 'block') blocks.push(item)
+    else if (item.severity === 'warn') warns.push(item)
+    else info.push(item)
+  }
+
+  return {
+    blocks: sortByDomain(blocks),
+    warns: sortByDomain(warns),
+    info: sortByDomain(info),
+  }
+}
+
+/** True only when the account has no tracked data or history at all (fresh database). */
+export function isEmptyToday(
+  view: Pick<TodayView, 'latest_weight' | 'figures' | 'changes' | 'feed' | 'sync' | 'goal'>,
+): boolean {
+  if (view.latest_weight !== null) return false
+  if (view.figures.some((f) => f.value !== null)) return false
+  if (view.changes.length > 0 || view.feed.length > 0 || view.sync.length > 0 || view.goal !== null) {
+    return false
+  }
+  return true
 }
 
 /** The goal as distance covered from where he started. `pct` stays on the bar: 0 to 100. */

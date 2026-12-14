@@ -9,16 +9,24 @@
 .narr.intro .w { animation: word 700ms var(--ease-out) both; }
 @keyframes word { from { opacity: 0; transform: translateY(.35em); filter: blur(6px); } }
 .narr em { font-style: normal; color: var(--fg-2); }
-.sync { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; font-size: var(--t-micro); color: var(--muted); }
+.narr-digest { margin-top: 8px; }
+.narr-digest-body { margin: 0 0 6px; font-size: var(--t-body); line-height: 1.5; color: var(--fg-2); }
+.narr-digest .ghost { padding-left: 0; height: 32px; font-size: var(--t-label); }
+.sync { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: var(--t-micro); color: var(--muted); }
 .sync span { display: inline-flex; align-items: center; gap: 6px; }
 
+.today-empty { margin-top: var(--s5); }
+.today-empty-card { display: flex; flex-direction: column; gap: var(--s4); }
+.today-empty-card .sub { margin: 0; }
+.today-empty-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+
 .fig-weight { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.fw-v { font-family: var(--f-display); font-weight: 300; font-size: 58px; line-height: .9; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+.fw-v { font-family: var(--f-display); font-weight: 300; font-size: 52px; line-height: .9; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
 .fw-v .u { font-family: var(--f-text); font-size: var(--t-ui); font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 4px; }
-.today-figs { margin-top: var(--s6); }
+.today-figs { margin-top: var(--s4); }
 .today-figs > .f-weight {
   grid-column: 1 / -1;
-  padding: 16px 0 18px !important;
+  padding: 12px 0 14px !important;
   border-left: 0 !important;
   display: flex;
   flex-direction: column;
@@ -26,6 +34,7 @@
 }
 .today-figs > .f-weight .f-l {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 8px;
   margin-top: 6px;
@@ -33,9 +42,12 @@
 /* A reading that is not today's says how old it is. */
 .today-figs > .f-weight .f-age { color: var(--muted); }
 .today-figs > .f-weight .f-age.stale { color: var(--warn); }
-.today-figs > *:nth-child(even) { padding: 14px var(--s4) 14px 0; border-left: 0; }
-.today-figs > *:nth-child(odd):not(.f-weight) { padding: 14px 0 14px var(--s4); border-left: 1px solid var(--line); }
+.today-figs > *:nth-child(even) { padding: 10px var(--s4) 10px 0; border-left: 0; }
+.today-figs > *:nth-child(odd):not(.f-weight) { padding: 10px 0 10px var(--s4); border-left: 1px solid var(--line); }
 .today-figs > :not(.f-weight) .go { display: none; }
+
+.today-week-sec { margin-top: var(--s6); }
+.week-dots-legend { margin: calc(-1 * var(--s2)) 0 var(--s3); font-size: var(--t-micro); color: var(--muted); }
 
 /* Week-over-week: dumbbell rows */
 .dumb { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) 52px; }
@@ -96,7 +108,7 @@
   .today-figs > :not(.f-weight) .go { display: block; }
   .fw-v { font-size: 56px; }
   .today-log { display: block; }
-
+  .today-week-sec { margin-top: 48px; }
 }
 /* Today: what the JSX carries instead of inline styles */
 .today-delta { margin-left: 0; vertical-align: baseline; }
@@ -161,4 +173,3 @@
   background: var(--surface);
   color: var(--fg);
 }
-

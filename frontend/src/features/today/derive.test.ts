@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { corridorStatus, forecastPhrase, goalProgress, splitNarrative } from './derive'
+import { sampleTodayView } from '@/fixtures/todayView'
+import {
+  corridorStatus,
+  forecastPhrase,
+  goalProgress,
+  isEmptyToday,
+  partitionAttention,
+  pickTodayHeadline,
+  splitNarrative,
+} from './derive'
 
 describe('splitNarrative', () => {
   it('sets the first sentence apart from the rest', () => {
@@ -82,5 +91,96 @@ describe('forecastPhrase', () => {
 
   it('gives just the date when there is no deadline to measure against', () => {
     expect(forecastPhrase({ date, days_ahead: null })).toEqual({ key: 'app.today.forecast', days: 0 })
+  })
+})
+
+describe('pickTodayHeadline', () => {
+  it('picks weight change (after - before) when narrative_source is computed', () => {
+    const view = sampleTodayView({
+      narrative_source: 'computed',
+      changes: [
+        { key: 'hrv_avg', domain_key: 'garmin', before: 53.8, after: 47.5, lo: 50, hi: 58, tone: 'bad' },
+        { key: 'weight', domain_key: 'weight', before: 87.0, after: 86.2, lo: null, hi: null, tone: 'good' },
+      ],
+    })
+    const h = pickTodayHeadline(view)
+    expect(h).toEqual({
+      kind: 'change',
+      key: 'weight',
+      domainKey: 'weight',
+      before: 87.0,
+      after: 86.2,
+      delta: -0.8,
+      tone: 'good',
+    })
+  })
+
+  it('falls back to first available change when weight is missing, and neutral when changes is empty', () => {
+    const noWeight = sampleTodayView({
+      narrative_source: 'computed',
+      changes: [{ key: 'hrv_avg', domain_key: 'garmin', before: 50, after: 55.2, lo: 48, hi: 60, tone: 'good' }],
+    })
+    expect(pickTodayHeadline(noWeight)).toMatchObject({ kind: 'change', key: 'hrv_avg', delta: 5.2 })
+
+    const noChanges = sampleTodayView({ narrative_source: 'computed', changes: [] })
+    expect(pickTodayHeadline(noChanges)).toEqual({ kind: 'neutral' })
+  })
+
+  it('preserves author text for digest narratives', () => {
+    const digest = sampleTodayView({
+      narrative_source: 'digest',
+      narrative: 'Неделя прошла ровно. Сон стабилизировался и шаги выросли.',
+    })
+    expect(pickTodayHeadline(digest)).toEqual({
+      kind: 'digest',
+      lead: 'Неделя прошла ровно.',
+      note: 'Сон стабилизировался и шаги выросли.',
+    })
+  })
+})
+
+describe('partitionAttention', () => {
+  it('surfaces block even when 4th in an 8-item list, keeps distinct warns visible, and separates info items', () => {
+    const items = [
+      { severity: 'info' as const, message: 'Инфо 1', domain: 'garmin' },
+      { severity: 'warn' as const, message: 'Витамин D ниже референса', domain: 'labs' },
+      { severity: 'info' as const, message: 'Инфо 2', domain: 'weight' },
+      { severity: 'block' as const, message: 'Критический сбой дозы', domain: 'glp1' },
+      { severity: 'note' as const, message: 'Наблюдение по сну', domain: 'garmin' },
+      { severity: 'warn' as const, message: 'Витамин B12 ниже референса', domain: 'labs' },
+      { severity: 'info' as const, message: 'Инфо 3', domain: 'labs' },
+      { severity: 'info' as const, message: 'Инфо 4', domain: null },
+    ]
+    const p = partitionAttention(items)
+    expect(p.blocks.map((x) => x.message)).toEqual(['Критический сбой дозы'])
+    // Distinct warnings with overlapping words ("ниже референса") must NOT be merged.
+    expect(p.warns.map((x) => x.message)).toEqual([
+      'Витамин D ниже референса',
+      'Витамин B12 ниже референса',
+    ])
+    expect(p.info).toHaveLength(5)
+  })
+})
+
+describe('isEmptyToday', () => {
+  it('returns true for a fresh empty database and false when weight history exists', () => {
+    const empty = sampleTodayView({
+      sync: [],
+      figures: [
+        { key: 'weight', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null },
+        { key: 'sleep_score', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null },
+      ],
+      changes: [],
+      feed: [],
+      goal: null,
+      latest_weight: null,
+    })
+    expect(isEmptyToday(empty)).toBe(true)
+
+    const weightOnlyHistory = {
+      ...empty,
+      latest_weight: { kg: 86.1, date: '2026-09-20' },
+    }
+    expect(isEmptyToday(weightOnlyHistory)).toBe(false)
   })
 })

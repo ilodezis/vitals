@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useSession } from '@/app/session'
 import { Alert } from '@/components/controls/Alert'
 import { alertIdOf, alertsQuery, useHideAlerts } from '@/components/controls/alerts'
-import { Dot, Delta } from '@/components/controls/Marks'
+import { Dot, Delta, TextButton } from '@/components/controls/Marks'
 import { Meter, RangeBar } from '@/components/controls/Meters'
 import { Odometer } from '@/components/controls/Odometer'
 import { Section, FigureBody } from '@/components/controls/Section'
@@ -16,7 +16,6 @@ import { TopBar } from '@/components/shell/PageHead'
 import { useScreen } from '@/components/shell/ScreenFrame'
 import { requestNewEvent } from '@/features/timeline/newEventIntent'
 import { WeightForm } from '@/features/weight/WeightForm'
-import { useLastWeighed } from '@/features/weight/useLastWeighed'
 import { useLatestWeight } from '@/features/weight/weightLog'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
@@ -25,9 +24,9 @@ import { formatCompact, formatInt, formatNumber, formatPercent, formatSigned } f
 import { prefersReducedMotion } from '@/lib/motion'
 import { durationText } from '@/lib/units'
 import { useClock } from '@/lib/useClock'
-import { corridorStatus, forecastPhrase, goalProgress, splitNarrative } from './derive'
+import { corridorStatus, forecastPhrase, goalProgress, isEmptyToday, partitionAttention, pickTodayHeadline } from './derive'
 import { feedLine } from './feedLine'
-import type { TodayFigure, TodayView, WeekChange } from './types'
+import type { AttentionItem, TodayFigure, TodayView, WeekChange } from './types'
 import { useTodayView } from './useTodayView'
 import './today.css'
 
@@ -93,23 +92,26 @@ function Reading({ value, format, hidden, stagger }: { value: number | null; for
 export default function TodayScreen() {
   const { t, lang, plural } = useT()
   const view = useTodayView()
+  const go = useGo()
   const { enabled_modules: modules } = useSession()
   const { firstVisit } = useScreen()
-  const lastWeighed = useLastWeighed()
   const [intro] = useState(firstVisit)
   const { arrived, staggering } = useArrival(intro)
   const stagger = staggering ? 40 : 0
   // Only a weigh-in that was not there when the screen opened plays the entrance.
   const [hadWeighIn] = useState(() => view.feed.some((row) => row.kind === 'weight'))
-  const [expandedAttention, setExpandedAttention] = useState(false)
+  const [digestExpanded, setDigestExpanded] = useState(false)
+  const [infoExpanded, setInfoExpanded] = useState(false)
   // The alerts behind the attention list, by id: what the cross on a line hides.
   const alerts = useQuery(alertsQuery('today')).data ?? []
   const { hide: hideAlert } = useHideAlerts('today')
 
   const today = parseIsoDate(view.date)
   const labels = { today: t('app.today_word'), yesterday: t('app.yesterday_word') }
-  const { lead, note } = splitNarrative(view.narrative)
-  const leadWords = lead.split(' ').length
+  const headline = pickTodayHeadline(view)
+  const emptyFirstRun = isEmptyToday(view)
+  const attention = partitionAttention(view.attention)
+  const hasUrgentAlerts = attention.blocks.length > 0 || attention.warns.length > 0
 
   const weight = figureOf(view, 'weight')
   // The big number is the latest reading, which can be a week old: say so, or the screen
@@ -128,6 +130,57 @@ export default function TodayScreen() {
 
   const chevron = <Icon name="chevR" className="go" />
   const entries = view.feed.length
+  const hasAnyCorridor = view.changes.some((c) => c.lo !== null && c.hi !== null)
+
+  const renderAttentionItem = (item: AttentionItem, idx: number) => {
+    const screen = item.domain === null ? undefined : MODULE_SCREEN[item.domain]?.screen
+    const body = (
+      <>
+        {item.severity === 'note' && <span className="obs">{t('today.observation_prefix')}</span>}
+        {item.message}
+      </>
+    )
+    const alertId = alertIdOf(item, alerts)
+    const key = `${item.severity}:${item.domain ?? 'none'}:${item.message}:${idx}`
+    if (alertId !== undefined) {
+      return (
+        <Alert key={key} tone={item.severity} onDismiss={() => hideAlert(alertId)} dismissLabel={t('alert.hide')}>
+          {screen === undefined ? (
+            body
+          ) : (
+            <ScreenLink screen={screen} className="alert-link">
+              {body}
+            </ScreenLink>
+          )}
+        </Alert>
+      )
+    }
+    return screen === undefined ? (
+      <Alert key={key} tone={item.severity}>
+        {body}
+      </Alert>
+    ) : (
+      <Alert key={key} as={ScreenLink} screen={screen} tone={item.severity}>
+        {body}
+      </Alert>
+    )
+  }
+
+  let headlineText = t('app.today.headline_neutral')
+  let headlineSub = ''
+  if (headline.kind === 'digest') {
+    headlineText = headline.lead
+    headlineSub = headline.note
+  } else if (headline.kind === 'change') {
+    const digits = CHANGE_DIGITS[headline.key] ?? 1
+    const unitKey = CHANGE_UNIT[headline.key]
+    const metricLabel = headline.key === 'weight' ? t('app.today.avg7_weight_label') : t(`today.metric_${headline.key}`)
+    const deltaVal = formatSigned(headline.delta, lang, digits)
+    const deltaText = unitKey ? `${deltaVal} ${t(unitKey)}` : deltaVal
+    headlineText = t('app.today.headline_change', { metric: metricLabel, delta: deltaText })
+  } else if (emptyFirstRun) {
+    headlineText = t('app.today.empty_title')
+  }
 
   return (
     <>
@@ -154,240 +207,263 @@ export default function TodayScreen() {
         </div>
       </div>
 
-      <h1 className={cx('narr', intro && 'intro', view.narrative.length > 140 && 'is-long')}>
-        {intro ? <Words text={lead} from={0} step={26} /> : lead}
-        {note !== '' && (
-          <>
-            {' '}
-            <em>{intro ? <Words text={note} from={leadWords} step={26} /> : note}</em>
-          </>
-        )}
+      <h1 className={cx('narr', intro && 'intro', headlineText.length > 100 && 'is-long')}>
+        {intro ? <Words text={headlineText} from={0} step={26} /> : headlineText}
       </h1>
-
-      <div className="figs today-figs" style={{ '--figs': Math.max(shown - 1, 1) } as CSSProperties}>
-        {weight !== undefined && (
-          <ScreenLink screen="weight" sharedFigure className="f f-weight">
-            <div className="fig-weight">
-              <div className="fw-v" data-fig="weight">
-                <Reading value={weight.value} format={(n) => formatNumber(n, lang)} hidden={!arrival('weight')} stagger={stagger} />
-                <span className="u">{t('app.unit.kg')}</span>
-              </div>
-            </div>
-            <div className="f-l">
-              {t('today.metric_weight')}
-              {weightAgeDays > 0 && (
-                <span className={cx('f-age', weightAgeDays >= 3 && 'stale')}>{weightAgeDays === 1 ? t('app.yesterday_word').toLowerCase() : t('app.rail.days_ago', { n: weightAgeDays })}</span>
-              )}
-              {trend !== null && (
-                <>
-                  {' '}
-                  <Delta tone={trend < 0 && !flat ? 'good' : undefined} icon={flat ? undefined : trend < 0 ? 'down' : 'up'} className="today-delta">
-                    {t('today.trend_week', { value: formatNumber(Math.abs(trend), lang) })}
-                  </Delta>
-                </>
-              )}
-            </div>
-            {chevron}
-          </ScreenLink>
-        )}
-        {sleep !== undefined && (
-          <ScreenLink screen="recovery" className="f">
-            <FigureBody
-              value={<Reading value={sleep.value} format={(n) => formatInt(n, lang)} hidden={!arrival('sleep_score')} stagger={stagger} />}
-              label={t('today.metric_sleep_score')}
-              sub={sleep.sleep_seconds === null ? undefined : durationText(sleep.sleep_seconds / 60, t)}
-            />
-            {chevron}
-          </ScreenLink>
-        )}
-        {hrv !== undefined && (
-          <ScreenLink screen="recovery" className="f">
-            <FigureBody
-              value={<Reading value={hrv.value} format={(n) => formatInt(n, lang)} hidden={!arrival('hrv_avg')} stagger={stagger} />}
-              unit={t('app.unit.ms')}
-              label={t('today.metric_hrv_avg')}
-              sub={
-                hrvStatus === null || hrv.corridor === null
-                  ? undefined
-                  : hrvStatus === 'in'
-                    ? t('app.today.in_norm')
-                    : t(hrvStatus === 'below' ? 'app.today.below_norm' : 'app.today.above_norm', {
-                        lo: formatInt(hrv.corridor.lo, lang),
-                        hi: formatInt(hrv.corridor.hi, lang),
-                      })
-              }
-              tone={hrvStatus === 'below' ? 'bad' : undefined}
-            />
-            {chevron}
-          </ScreenLink>
-        )}
-        {battery !== undefined && (
-          <ScreenLink screen="recovery" className="f">
-            <FigureBody
-              value={<Reading value={battery.value} format={(n) => formatInt(n, lang)} hidden={!arrival('body_battery_high')} stagger={stagger} />}
-              label={t('today.metric_body_battery_high')}
-              sub={battery.gained === null ? undefined : t('app.today.bb_gained', { value: formatSigned(battery.gained, lang, 0) })}
-            />
-            {chevron}
-          </ScreenLink>
-        )}
-        {calories !== undefined && (
-          <ScreenLink screen="nutrition" className="f">
-            <FigureBody
-              value={<Reading value={calories.value} format={(n) => formatInt(n, lang)} hidden={!arrival('calories')} stagger={stagger} />}
-              unit={t('app.unit.kcal')}
-              label={t('today.metric_calories')}
-              sub={
-                calories.corridor === null
-                  ? undefined
-                  : t('today.corridor', { min: formatInt(calories.corridor.lo, lang), max: formatInt(calories.corridor.hi, lang) })
-              }
-            />
-            {chevron}
-          </ScreenLink>
-        )}
-      </div>
-
-      <div className="grid">
-        <div className="c7">
-          <Section className="o2" title={t('app.today.week_title')} meta={t('app.today.week_meta')}>
-            {view.changes.length === 0 ? (
-              <p className="sub empty-line">{t('today.changes_empty')}</p>
-            ) : (
-              <div className="rows">
-                {view.changes.map((c) => {
-                  const digits = CHANGE_DIGITS[c.key] ?? 1
-                  const unit = CHANGE_UNIT[c.key]
-                  const corridor = c.lo === null || c.hi === null ? null : { lo: c.lo, hi: c.hi }
-                  const axis = rangeAxis([c.before, c.after], corridor)
-                  const tone = c.tone === '' ? undefined : c.tone
-                  return (
-                    <ScreenLink key={c.key} screen={MODULE_SCREEN[c.domain_key]?.screen ?? 'today'} className="row dumb">
-                      <div>
-                        <div className="t">{t(`today.metric_${c.key}`)}</div>
-                        <div className="m num">
-                          {formatNumber(c.before, lang, digits)} → {formatNumber(c.after, lang, digits)}
-                          {unit !== undefined && ` ${t(unit)}`}
-                        </div>
-                      </div>
-                      <RangeBar value={c.after} prev={c.before} lo={c.lo} hi={c.hi} min={axis.min} max={axis.max} tone={tone} />
-                      <div className={cx('v', tone)}>{formatSigned(c.after - c.before, lang, digits)}</div>
-                    </ScreenLink>
-                  )
-                })}
-              </div>
-            )}
-          </Section>
-          <Section
-            className="o3"
-            title={t('app.today.day_title')}
-            meta={plural(entries, t('app.today.entries.one', { n: entries }), t('app.today.entries.few', { n: entries }), t('app.today.entries.many', { n: entries }))}
-          >
-            {entries === 0 ? (
-              <p className="sub empty-line">{t('today.feed_empty')}</p>
-            ) : (
-              <div className="feed">
-                {view.feed.map((row) => {
-                  const line = feedLine(row, t, lang)
-                  const hasTime = Boolean(row.time && row.time.trim())
-                  return (
-                    <div
-                      key={row.kind === 'weight' ? 'weight' : `${row.kind}:${row.time}:${row.text}`}
-                      className={cx('feed-row', !hasTime && 'no-time', row.kind === 'weight' && !hadWeighIn && 'enter')}
-                    >
-                      {hasTime && <span className="time">{row.time}</span>}
-                      <span className="rail-dot">
-                        <Dot tone={row.dot === 'amber' ? 'accent' : row.dot} />
-                      </span>
-                      <div>
-                        <div className="tx">{line.text}</div>
-                        {line.detail !== '' && <div className="dt">{line.detail}</div>}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </Section>
+      {headlineSub !== '' && (
+        <div className="narr-digest">
+          {digestExpanded && <p className="narr-digest-body">{headlineSub}</p>}
+          <TextButton onClick={() => setDigestExpanded((v) => !v)}>
+            {digestExpanded ? t('app.today.digest_less') : t('app.today.digest_more')}
+          </TextButton>
         </div>
+      )}
 
-        <div className="c5">
-          <div className="panel today-log sec o0">
-            <div className="panel-h">
-              <h3>{t('app.today.weight_today')}</h3>
-              {lastWeighed !== null && <span className="sub">{lastWeighed}</span>}
-            </div>
-            <WeightForm />
-            <div className="qchips">
-              {modules.nutrition === true && <Chip icon="bowl" tab="meal" label={t('app.log.tab.meal')} />}
-              {modules.glp1 === true && <Chip icon="syringe" tab="dose" label={t('app.log.tab.dose')} />}
-              <Chip icon="ruler" tab="measure" label={t('app.log.tab.measure')} />
-              {modules.timeline === true && <EventChip label={t('app.today.event_chip')} />}
+      {emptyFirstRun ? (
+        <div className="today-empty">
+          <div className="panel today-empty-card">
+            <p className="sub">{t('app.today.empty_sub')}</p>
+            <div className="today-empty-acts">
+              <button type="button" className="btn" onClick={() => openLogSheet('weight')}>
+                {t('app.today.empty_log_weight')}
+              </button>
+              <button type="button" className="ghost" onClick={() => go('settings')}>
+                {t('app.today.empty_connect')}
+              </button>
             </div>
           </div>
-
-          <Section className="o1" title={t('app.today.attention_title')} meta={String(view.attention.length)}>
-            {view.attention.length === 0 ? (
-              <p className="sub empty-line">{t('today.attention_empty')}</p>
-            ) : (
+          {view.attention.length > 0 && (
+            <Section title={t('app.today.attention_title')} meta={String(view.attention.length)}>
               <div className="alerts">
-                {(expandedAttention ? view.attention : view.attention.slice(0, 3)).map((item) => {
-                  const screen = item.domain === null ? undefined : MODULE_SCREEN[item.domain]?.screen
-                  const body = (
-                    <>
-                      {item.severity === 'note' && <span className="obs">{t('today.observation_prefix')}</span>}
-                      {item.message}
-                    </>
-                  )
-                  // A line that is an alert can be hidden from here; its text still opens the domain.
-                  const alertId = alertIdOf(item, alerts)
-                  if (alertId !== undefined) {
-                    return (
-                      <Alert key={`${item.severity}:${item.message}`} tone={item.severity} onDismiss={() => hideAlert(alertId)} dismissLabel={t('alert.hide')}>
-                        {screen === undefined ? (
-                          body
-                        ) : (
-                          <ScreenLink screen={screen} className="alert-link">
-                            {body}
-                          </ScreenLink>
-                        )}
-                      </Alert>
-                    )
-                  }
-                  return screen === undefined ? (
-                    <Alert key={`${item.severity}:${item.message}`} tone={item.severity}>
-                      {body}
-                    </Alert>
-                  ) : (
-                    <Alert key={`${item.severity}:${item.message}`} as={ScreenLink} screen={screen} tone={item.severity}>
-                      {body}
-                    </Alert>
-                  )
-                })}
-                {!expandedAttention && view.attention.length > 3 && (
-                  <button type="button" className="ghost more-btn" onClick={() => setExpandedAttention(true)}>
-                    {t('app.today.attention_more', { count: view.attention.length - 3 })}
+                {attention.blocks.map(renderAttentionItem)}
+                {attention.warns.map(renderAttentionItem)}
+                {infoExpanded && attention.info.map(renderAttentionItem)}
+                {attention.info.length > 0 && (
+                  <button type="button" className="ghost more-btn" onClick={() => setInfoExpanded((v) => !v)}>
+                    {infoExpanded
+                      ? t('app.today.attention_info_hide')
+                      : t('app.today.attention_info_more', { count: attention.info.length })}
                   </button>
                 )}
               </div>
-            )}
-          </Section>
-
-          <Section
-            className="o4"
-            title={t('app.today.goal_title')}
-            meta={
-              view.goal === null
-                ? undefined
-                : view.goal.deadline === null
-                  ? t('app.unit.kg_value', { value: formatCompact(view.goal.target_kg, lang) })
-                  : t('app.today.goal_meta', { kg: formatCompact(view.goal.target_kg, lang), date: longDate(parseIsoDate(view.goal.deadline), lang) })
-            }
-          >
-            {view.goal === null ? <p className="sub empty-line">{t('today.goal_empty')}</p> : <GoalCard goal={view.goal} />}
-          </Section>
+            </Section>
+          )}
         </div>
-      </div>
+      ) : (
+        <>
+          <div className="figs today-figs" style={{ '--figs': Math.max(shown - 1, 1) } as CSSProperties}>
+            {weight !== undefined && (
+              <ScreenLink screen="weight" sharedFigure className="f f-weight">
+                <div className="fig-weight">
+                  <div className="fw-v" data-fig="weight">
+                    <Reading value={weight.value} format={(n) => formatNumber(n, lang)} hidden={!arrival('weight')} stagger={stagger} />
+                    <span className="u">{t('app.unit.kg')}</span>
+                  </div>
+                </div>
+                <div className="f-l">
+                  {t('app.today.latest_weight_label')}
+                  {weightAgeDays > 0 && (
+                    <span className={cx('f-age', weightAgeDays >= 3 && 'stale')}>
+                      {weightAgeDays === 1 ? t('app.yesterday_word').toLowerCase() : t('app.rail.days_ago', { n: weightAgeDays })}
+                    </span>
+                  )}
+                  {trend !== null && (
+                    <>
+                      {' '}
+                      <Delta
+                        tone={trend < 0 && !flat ? 'good' : undefined}
+                        icon={flat ? undefined : trend < 0 ? 'down' : 'up'}
+                        className="today-delta"
+                      >
+                        <span title={t('app.today.trend_pace_label')}>
+                          {t('app.today.trend_pace_label')}: {t('today.trend_week', { value: formatNumber(Math.abs(trend), lang) })}
+                        </span>
+                      </Delta>
+                    </>
+                  )}
+                </div>
+                {chevron}
+              </ScreenLink>
+            )}
+            {sleep !== undefined && (
+              <ScreenLink screen="recovery" className="f">
+                <FigureBody
+                  value={<Reading value={sleep.value} format={(n) => formatInt(n, lang)} hidden={!arrival('sleep_score')} stagger={stagger} />}
+                  label={t('today.metric_sleep_score')}
+                  sub={sleep.sleep_seconds === null ? undefined : durationText(sleep.sleep_seconds / 60, t)}
+                />
+                {chevron}
+              </ScreenLink>
+            )}
+            {hrv !== undefined && (
+              <ScreenLink screen="recovery" className="f">
+                <FigureBody
+                  value={<Reading value={hrv.value} format={(n) => formatNumber(n, lang, 1)} hidden={!arrival('hrv_avg')} stagger={stagger} />}
+                  unit={t('app.unit.ms')}
+                  label={t('today.metric_hrv_avg')}
+                  sub={
+                    hrvStatus === null || hrv.corridor === null
+                      ? undefined
+                      : hrvStatus === 'in'
+                        ? t('app.today.in_norm')
+                        : t(hrvStatus === 'below' ? 'app.today.below_norm' : 'app.today.above_norm', {
+                            lo: formatInt(hrv.corridor.lo, lang),
+                            hi: formatInt(hrv.corridor.hi, lang),
+                          })
+                  }
+                  tone={hrvStatus === 'below' ? 'bad' : undefined}
+                />
+                {chevron}
+              </ScreenLink>
+            )}
+            {battery !== undefined && (
+              <ScreenLink screen="recovery" className="f">
+                <FigureBody
+                  value={<Reading value={battery.value} format={(n) => formatInt(n, lang)} hidden={!arrival('body_battery_high')} stagger={stagger} />}
+                  label={t('today.metric_body_battery_high')}
+                  sub={battery.gained === null ? undefined : t('app.today.bb_gained', { value: formatSigned(battery.gained, lang, 0) })}
+                />
+                {chevron}
+              </ScreenLink>
+            )}
+            {calories !== undefined && (
+              <ScreenLink screen="nutrition" className="f">
+                <FigureBody
+                  value={<Reading value={calories.value} format={(n) => formatInt(n, lang)} hidden={!arrival('calories')} stagger={stagger} />}
+                  unit={t('app.unit.kcal')}
+                  label={t('today.metric_calories')}
+                  sub={
+                    calories.corridor === null
+                      ? undefined
+                      : t('today.corridor', { min: formatInt(calories.corridor.lo, lang), max: formatInt(calories.corridor.hi, lang) })
+                  }
+                />
+                {chevron}
+              </ScreenLink>
+            )}
+          </div>
+
+          <div className="grid">
+            <div className="c7">
+              <Section
+                className={cx(hasUrgentAlerts ? 'o2' : 'o1', 'today-week-sec')}
+                title={t('app.today.week_title')}
+                meta={hasAnyCorridor ? t('app.today.week_meta') : t('app.today.week_meta_plain')}
+              >
+                {view.changes.length === 0 ? (
+                  <p className="sub empty-line">{t('today.changes_empty')}</p>
+                ) : (
+                  <>
+                    <p className="week-dots-legend">{t('app.today.week_dots_legend')}</p>
+                    <div className="rows">
+                      {view.changes.map((c) => {
+                        const digits = CHANGE_DIGITS[c.key] ?? 1
+                        const unit = CHANGE_UNIT[c.key]
+                        const corridor = c.lo === null || c.hi === null ? null : { lo: c.lo, hi: c.hi }
+                        const axis = rangeAxis([c.before, c.after], corridor)
+                        const tone = c.tone === '' ? undefined : c.tone
+                        const rowTitle = c.key === 'weight' ? t('app.today.avg7_weight_label') : t(`today.metric_${c.key}`)
+                        return (
+                          <ScreenLink key={c.key} screen={MODULE_SCREEN[c.domain_key]?.screen ?? 'today'} className="row dumb">
+                            <div>
+                              <div className="t">{rowTitle}</div>
+                              <div className="m num">
+                                {formatNumber(c.before, lang, digits)} → {formatNumber(c.after, lang, digits)}
+                                {unit !== undefined && ` ${t(unit)}`}
+                              </div>
+                            </div>
+                            <RangeBar value={c.after} prev={c.before} lo={c.lo} hi={c.hi} min={axis.min} max={axis.max} tone={tone} />
+                            <div className={cx('v', tone)}>{formatSigned(c.after - c.before, lang, digits)}</div>
+                          </ScreenLink>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
+              </Section>
+              <Section
+                className="o3"
+                title={t('app.today.day_title')}
+                meta={plural(entries, t('app.today.entries.one', { n: entries }), t('app.today.entries.few', { n: entries }), t('app.today.entries.many', { n: entries }))}
+              >
+                {entries === 0 ? (
+                  <p className="sub empty-line">{t('today.feed_empty')}</p>
+                ) : (
+                  <div className="feed">
+                    {view.feed.map((row) => {
+                      const line = feedLine(row, t, lang)
+                      const hasTime = Boolean(row.time && row.time.trim())
+                      return (
+                        <div
+                          key={row.kind === 'weight' ? 'weight' : `${row.kind}:${row.time}:${row.text}`}
+                          className={cx('feed-row', !hasTime && 'no-time', row.kind === 'weight' && !hadWeighIn && 'enter')}
+                        >
+                          {hasTime && <span className="time">{row.time}</span>}
+                          <span className="rail-dot">
+                            <Dot tone={row.dot === 'amber' ? 'accent' : row.dot} />
+                          </span>
+                          <div>
+                            <div className="tx">{line.text}</div>
+                            {line.detail !== '' && <div className="dt">{line.detail}</div>}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </Section>
+            </div>
+
+            <div className="c5">
+              <div className="panel today-log sec o0">
+                <div className="panel-h">
+                  <h3>{t('app.today.weight_today')}</h3>
+                </div>
+                <WeightForm />
+                <div className="qchips">
+                  {modules.nutrition === true && <Chip icon="bowl" tab="meal" label={t('app.log.tab.meal')} />}
+                  {modules.glp1 === true && <Chip icon="syringe" tab="dose" label={t('app.log.tab.dose')} />}
+                  <Chip icon="ruler" tab="measure" label={t('app.log.tab.measure')} />
+                  {modules.timeline === true && <EventChip label={t('app.today.event_chip')} />}
+                </div>
+              </div>
+
+              <Section className={hasUrgentAlerts ? 'o1' : 'o2'} title={t('app.today.attention_title')} meta={String(view.attention.length)}>
+                {view.attention.length === 0 ? (
+                  <p className="sub empty-line">{t('today.attention_empty')}</p>
+                ) : (
+                  <div className="alerts">
+                    {attention.blocks.map(renderAttentionItem)}
+                    {attention.warns.map(renderAttentionItem)}
+                    {infoExpanded && attention.info.map(renderAttentionItem)}
+                    {attention.info.length > 0 && (
+                      <button type="button" className="ghost more-btn" onClick={() => setInfoExpanded((v) => !v)}>
+                        {infoExpanded
+                          ? t('app.today.attention_info_hide')
+                          : t('app.today.attention_info_more', { count: attention.info.length })}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </Section>
+
+              <Section
+                className="o4"
+                title={t('app.today.goal_title')}
+                meta={
+                  view.goal === null
+                    ? undefined
+                    : view.goal.deadline === null
+                      ? t('app.unit.kg_value', { value: formatCompact(view.goal.target_kg, lang) })
+                      : t('app.today.goal_meta', { kg: formatCompact(view.goal.target_kg, lang), date: longDate(parseIsoDate(view.goal.deadline), lang) })
+                }
+              >
+                {view.goal === null ? <p className="sub empty-line">{t('today.goal_empty')}</p> : <GoalCard goal={view.goal} />}
+              </Section>
+            </div>
+          </div>
+        </>
+      )}
     </>
   )
 }
