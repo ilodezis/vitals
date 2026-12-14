@@ -185,8 +185,8 @@ export default function TodayScreen() {
         </div>
       </div>
 
-      <h1 className={cx('narr', intro && 'intro', headlineText.length > 100 && 'is-long')}>
-        {intro ? <Words text={headlineText} from={0} step={26} /> : headlineText}
+      <h1 className={cx('narr', intro && headlineText.length <= 100 && 'intro', headlineText.length > 100 && 'is-long')}>
+        {intro && headlineText.length <= 100 ? <Words text={headlineText} from={0} step={12} /> : headlineText}
       </h1>
       {headlineSub !== '' && (
         <div className="narr-digest">
@@ -220,7 +220,12 @@ export default function TodayScreen() {
                   <button type="button" className="ghost more-btn" onClick={() => setInfoExpanded((v) => !v)}>
                     {infoExpanded
                       ? t('app.today.attention_info_hide')
-                      : t('app.today.attention_info_more', { count: attention.info.length })}
+                      : plural(
+                          attention.info.length,
+                          t('app.today.attention_info_more.one', { count: attention.info.length }),
+                          t('app.today.attention_info_more.few', { count: attention.info.length }),
+                          t('app.today.attention_info_more.many', { count: attention.info.length }),
+                        )}
                   </button>
                 )}
               </div>
@@ -418,7 +423,12 @@ export default function TodayScreen() {
                       <button type="button" className="ghost more-btn" onClick={() => setInfoExpanded((v) => !v)}>
                         {infoExpanded
                           ? t('app.today.attention_info_hide')
-                          : t('app.today.attention_info_more', { count: attention.info.length })}
+                          : plural(
+                              attention.info.length,
+                              t('app.today.attention_info_more.one', { count: attention.info.length }),
+                              t('app.today.attention_info_more.few', { count: attention.info.length }),
+                              t('app.today.attention_info_more.many', { count: attention.info.length }),
+                            )}
                       </button>
                     )}
                   </div>

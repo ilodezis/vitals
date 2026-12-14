@@ -126,7 +126,13 @@ describe('Pass 2 layout guards', () => {
       </I18nProvider>,
     )
     expect(empty).toContain('aria-valuetext="не задано"')
+    expect(empty).toContain('class="val is-empty"')
     expect(empty).toContain('class="stepper-empty" aria-hidden="true"')
+    expect(empty).not.toContain('class="u"')
+  })
+
+  it('styles disabled primary buttons distinctly so empty forms read as inactive', () => {
+    expect(appCss).toMatch(/\.btn:disabled\s*\{[^}]*opacity:\s*0?\.\d+/)
   })
 
   it('U12: TodayScreen shows figures immediately on first paint without hidden stagger delay', () => {

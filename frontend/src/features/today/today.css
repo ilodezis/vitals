@@ -6,8 +6,8 @@
    ========================================================================== */
 .narr { font-family: var(--f-display); font-weight: 600; font-size: 29px; line-height: 1.12; letter-spacing: -.028em; margin: var(--s3) 0 0; text-wrap: balance; }
 .narr .w { display: inline-block; }
-.narr.intro .w { animation: word 700ms var(--ease-out) both; }
-@keyframes word { from { opacity: 0; transform: translateY(.35em); filter: blur(6px); } }
+.narr.intro .w { animation: word 260ms var(--ease-out) both; }
+@keyframes word { from { opacity: 0; transform: translateY(.2em); } }
 .narr em { font-style: normal; color: var(--fg-2); }
 .narr-digest { margin-top: 8px; }
 .narr-digest-body { margin: 0 0 6px; font-size: var(--t-body); line-height: 1.5; color: var(--fg-2); }
@@ -156,13 +156,15 @@
 .empty-line { margin: 0; }
 
 .more-btn {
+  justify-content: center;
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: var(--r-xs);
+  border-radius: var(--r-sm);
   color: var(--fg-2);
   font-family: var(--f-text);
   font-size: var(--t-label);
-  padding: 8px 12px;
+  height: 38px;
+  padding: 0 12px;
   cursor: pointer;
   text-align: center;
   width: 100%;

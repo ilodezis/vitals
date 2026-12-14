@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/icons/Icon'
 import { useT } from '@/i18n/useT'
+import { cx } from '@/lib/cx'
 import { formatNumber } from '@/lib/format'
 import { Odometer } from './Odometer'
 import { clampStep, HOLD_START, repeatDelay, STEP, WEIGHT_MAX, WEIGHT_MIN } from './stepperMath'
@@ -130,7 +131,7 @@ export function Stepper({ value, onChange, unit, min = WEIGHT_MIN, max = WEIGHT_
     <div className="stepper">
       {key(-1, t('app.stepper.minus', { value: formatNumber(STEP, lang), unit }))}
       <div
-        className="val"
+        className={cx('val', value === null && 'is-empty')}
         role="spinbutton"
         tabIndex={0}
         aria-label={label ?? t('app.stepper.label')}
@@ -159,9 +160,11 @@ export function Stepper({ value, onChange, unit, min = WEIGHT_MIN, max = WEIGHT_
         {value === null ? (
           <span className="stepper-empty" aria-hidden="true">{placeholder ?? '—'}</span>
         ) : (
-          <Odometer value={formatNumber(value, lang)} decorative />
+          <>
+            <Odometer value={formatNumber(value, lang)} decorative />
+            <span className="u" aria-hidden="true">{unit}</span>
+          </>
         )}
-        <span className="u" aria-hidden="true">{unit}</span>
         {typing !== null && (
           <input
             autoFocus
