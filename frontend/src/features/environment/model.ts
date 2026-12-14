@@ -2,7 +2,7 @@
 
 import type { ChartBand, ChartGeometry, ChartLine, ChartPoint, ChartRule } from './chart'
 import { parseTs } from './readings'
-import type { EnvPoint, EnvResolution, EnvThresholds, EnvWindow } from './types'
+import type { EnvLive, EnvPoint, EnvResolution, EnvThresholds, EnvWindow } from './types'
 
 export const COLOR = {
   co2: 'var(--fg-2)',
@@ -159,4 +159,11 @@ export function zoneStops(g: Pick<ChartGeometry, 'yOf' | 'top' | 'bottom'>, th: 
     { offset: ok, color: COLOR.good },
     { offset: 1, color: COLOR.good },
   ]
+}
+
+/** Shows live gauges when connected, prior charts when offline with saved readings, or empty setup hint. */
+export function environmentDisplayMode(live: EnvLive): 'live' | 'history_only' | 'empty' {
+  if (live.configured && live.station.status !== 'never') return 'live'
+  if (live.station.last_seen_at !== null) return 'history_only'
+  return 'empty'
 }

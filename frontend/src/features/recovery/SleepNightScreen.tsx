@@ -176,6 +176,7 @@ export default function SleepNightScreen() {
           <div className="fig-hero">
             <div className="big" data-fig="sleep">
               <span className="num">{night.score ?? '—'}</span>
+              {night.score != null && <span className="unit">{t('app.sleep.score_unit')}</span>}
             </div>
             <div className="side">
               {night.rhr ? (
@@ -264,7 +265,12 @@ export default function SleepNightScreen() {
       </Section>
 
       {/* The bedroom's air, on the hypnogram's clock (nothing when the module is off) */}
-      <NightEnvironment date={night.date} startMinutes={startMinutes} blocks={stagesArray.length} />
+      <NightEnvironment
+        date={night.date}
+        startMinutes={startMinutes}
+        blocks={stagesArray.length}
+        timeRange={night.start_time && night.end_time ? `${night.start_time} → ${night.end_time}` : undefined}
+      />
 
       {/* Overnight Curves Section */}
       <Section title={t('app.sleep.metrics_title')}>

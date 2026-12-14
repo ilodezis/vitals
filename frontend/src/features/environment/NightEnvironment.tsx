@@ -24,6 +24,8 @@ interface NightEnvironmentProps {
   startMinutes: number | null
   /** How many five-minute blocks the hypnogram spans. */
   blocks: number
+  /** Sleep clock bounds aligned with the sleep stages header. */
+  timeRange?: string
 }
 
 /** The bedroom's air through the night, on the hypnogram's clock. Not there when the module is off. */
@@ -42,7 +44,7 @@ export function hypnogramClock(date: string, startMinutes: number, blocks: numbe
   return { start: at(startMinutes), end: at(startMinutes + blocks * 5), ticks }
 }
 
-function Body({ date, startMinutes, blocks }: NightEnvironmentProps) {
+function Body({ date, startMinutes, blocks, timeRange }: NightEnvironmentProps) {
   const { t, lang } = useT()
   const [layer, setLayer] = useState<Layer>('co2')
   const night = useEnvironmentNight(date)
@@ -94,7 +96,7 @@ function Body({ date, startMinutes, blocks }: NightEnvironmentProps) {
   const stats = useMemo(() => statsOf(points), [points])
 
   return (
-    <Section title={t('app.env.sleep.title')}>
+    <Section title={t('app.env.sleep.title')} meta={timeRange}>
       {night.isError && data === undefined ? (
         <p className="m env-none">{t('app.env.sleep.failed')}</p>
       ) : summary === undefined || model === null ? (

@@ -65,6 +65,20 @@ export default function NightsListScreen() {
 
       {/* Nights table */}
       <Section title={t('app.sleep.nights_history', { count: nights.length })}>
+        <div className="legend sleep-phase-legend">
+          <span><i style={{ background: 'var(--deep)' }} />{t('app.stage.deep')}</span>
+          <span><i style={{ background: 'var(--cool)' }} />{t('app.stage.light')}</span>
+          <span><i style={{ background: 'var(--violet)' }} />{t('app.stage.rem')}</span>
+          <span><i style={{ background: 'var(--bad)' }} />{t('app.stage.awake')}</span>
+        </div>
+        {nights.length > 0 && (
+          <div className="r-night-head">
+            <span>{t('common.date')}</span>
+            <span>{t('app.sleep.duration_col')}</span>
+            <span>{t('app.sleep.score_col')}</span>
+            <span>{t('app.sleep.phases_col')}</span>
+          </div>
+        )}
         <div className="rows">
           {nights.length === 0 && <div className="row"><span className="m">{t('app.empty')}</span></div>}
           {nights.map((n) => (

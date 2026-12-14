@@ -53,12 +53,16 @@
 .hero-row .hr-t { font-family: var(--f-display); font-size: var(--t-title); font-weight: 600; margin: 2px 0 4px; }
 .hero-row .hr-f { display: flex; gap: 24px; }
 .hero-row .compo { position: absolute; bottom: 0; left: 0; right: 0; height: 4px; border-radius: 0 0 var(--r-lg) var(--r-lg); margin: 0; }
+.r-night-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto 16px; gap: 8px; padding: 12px 0 6px; font-size: var(--t-micro); color: var(--muted); }
 .r-night { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto 16px; align-items: center; gap: 8px; text-decoration: none; color: inherit; }
 .r-night .r-wide { display: none; }
+.sleep-phase-legend { margin: 0 0 8px; }
+.sleep-phase-legend i { width: 8px; height: 8px; border-radius: 2px; }
 @container app (min-width: 768px) {
   .hero-row { flex-wrap: nowrap; }
   .hero-row .hr-l { flex: 1; }
   .hero-row .hr-f { flex: none; }
+  .r-night-head { grid-template-columns: minmax(0, 1fr) 110px 64px minmax(120px, 1.1fr) 100px 64px 16px; }
   .r-night { grid-template-columns: minmax(0, 1fr) 110px 64px minmax(120px, 1.1fr) 100px 64px 16px; }
   .r-night .r-wide { display: block; }
 }
@@ -69,9 +73,13 @@
 .act-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
 .act-t { font-weight: 600; }
 .act-h .m { font-size: var(--t-micro); color: var(--muted); }
-.act-s { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.act-s { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.act-s > div { min-width: 0; }
 .act-s > div b { display: block; font-family: var(--f-display); font-size: var(--t-ui); }
-.act-s > div small { font-size: var(--t-micro); color: var(--muted); }
+.act-s > div small { display: block; font-size: var(--t-micro); color: var(--muted); overflow-wrap: anywhere; }
+@container app (min-width: 768px) {
+  .act-s { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+}
 .zone-row { display: grid; grid-template-columns: 28px 1fr 64px; align-items: center; gap: 8px; margin: 4px 0; }
 .zbar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
 .zbar i { display: block; height: 100%; border-radius: 4px; }
