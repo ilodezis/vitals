@@ -34,38 +34,57 @@ export async function runWarm(jobs: readonly (() => Promise<unknown>)[], paralle
   await Promise.all(Array.from({ length: Math.min(parallel, queue.length) }, lane))
 }
 
-/** The screens' reads, most visited first. */
-const screenReads = (client: QueryClient): (() => Promise<unknown>)[] => [
-  () => client.prefetchQuery(recoveryQuery),
-  () => client.prefetchQuery(workoutsQuery),
-  () => client.prefetchQuery(weightQuery),
-  () => client.prefetchQuery(glp1Query),
-  () => client.prefetchQuery(supplementsQuery),
-  () => client.prefetchQuery(labsQuery),
-  () => client.prefetchQuery(skincareQuery),
-  () => client.prefetchQuery(hrtQuery),
-  () => client.prefetchQuery(measuresQuery),
-  () => client.prefetchQuery(nightsQuery),
-  () => client.prefetchQuery(activitiesQuery),
-  () => client.prefetchQuery(timelineQuery()),
-  () => client.prefetchQuery(signalsQuery),
-  () => client.prefetchQuery(chartsQuery),
-  () => client.prefetchQuery(reportsQuery),
-  () => client.prefetchQuery(interactionsQuery),
-  () => client.prefetchQuery(geneticsQuery),
-  () => client.prefetchQuery(shareQuery),
-  () => client.prefetchQuery(moreQuery),
-  () => client.prefetchQuery(settingsQuery),
-]
+/** The screens' reads, gated by enabled session modules to avoid background 404s on disabled features. */
+export function screenReads(
+  client: QueryClient,
+  enabledModules: Readonly<Record<string, boolean>> = {},
+): (() => Promise<unknown>)[] {
+  const isOn = (key: string) => enabledModules[key] === true
+  const jobs: (() => Promise<unknown>)[] = []
+
+  if (isOn('garmin')) {
+    jobs.push(
+      () => client.prefetchQuery(recoveryQuery),
+      () => client.prefetchQuery(nightsQuery),
+      () => client.prefetchQuery(activitiesQuery),
+    )
+  }
+  if (isOn('hevy')) jobs.push(() => client.prefetchQuery(workoutsQuery))
+
+  jobs.push(() => client.prefetchQuery(weightQuery), () => client.prefetchQuery(measuresQuery))
+
+  if (isOn('glp1')) jobs.push(() => client.prefetchQuery(glp1Query))
+  if (isOn('supplements')) jobs.push(() => client.prefetchQuery(supplementsQuery))
+  if (isOn('labs')) jobs.push(() => client.prefetchQuery(labsQuery))
+  if (isOn('skincare')) jobs.push(() => client.prefetchQuery(skincareQuery))
+  if (isOn('hrt')) jobs.push(() => client.prefetchQuery(hrtQuery))
+  if (isOn('timeline')) jobs.push(() => client.prefetchQuery(timelineQuery()))
+  if (isOn('signals')) jobs.push(() => client.prefetchQuery(signalsQuery))
+  if (isOn('charts')) jobs.push(() => client.prefetchQuery(chartsQuery))
+  if (isOn('reports')) jobs.push(() => client.prefetchQuery(reportsQuery))
+  if (isOn('interactions')) jobs.push(() => client.prefetchQuery(interactionsQuery))
+  if (isOn('genetics')) jobs.push(() => client.prefetchQuery(geneticsQuery))
+
+  jobs.push(
+    () => client.prefetchQuery(shareQuery),
+    () => client.prefetchQuery(moreQuery),
+    () => client.prefetchQuery(settingsQuery),
+  )
+
+  return jobs
+}
 
 let warmed = false
 
-/** Once the app is open and idle, read every screen's data in the background so the first visit to a
- *  screen opens filled in, the way a return visit does. Once per page load. */
-export function warmScreens(client: QueryClient): void {
+/** Once the app is open and idle, read enabled screens' data in the background so the first visit to
+ *  a screen opens filled in, the way a return visit does. Once per page load. */
+export function warmScreens(
+  client: QueryClient,
+  enabledModules: Readonly<Record<string, boolean>> = {},
+): void {
   if (warmed) return
   warmed = true
-  const start = () => void runWarm(screenReads(client))
+  const start = () => void runWarm(screenReads(client, enabledModules))
   if (typeof requestIdleCallback === 'function') requestIdleCallback(start, { timeout: 4000 })
   else setTimeout(start, 2000)
 }

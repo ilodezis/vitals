@@ -140,12 +140,16 @@ export default function TodayScreen() {
           {view.sync.length === 0 ? (
             <span>{t('today.sync_none')}</span>
           ) : (
-            view.sync.map((s) => (
-              <span key={s.source}>
-                <Dot tone="good" />
-                {s.source} · {relativeDay(parseIsoDate(s.date), today, lang, labels)}
-              </span>
-            ))
+            view.sync.map((s) => {
+              const when = relativeDay(parseIsoDate(s.date), today, lang, labels)
+              const label =
+                s.source === 'Garmin'
+                  ? t('app.today.sync_garmin_data', { when })
+                  : s.source === 'Hevy'
+                    ? t('app.today.sync_hevy_workout', { when })
+                    : t('app.today.sync_source_data', { source: s.source, when })
+              return <span key={s.source}>{label}</span>
+            })
           )}
         </div>
       </div>

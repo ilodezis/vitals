@@ -20,7 +20,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     if (guess !== null) preloadDictionary(guess)
     const session = await context.queryClient.ensureQueryData(sessionQuery)
     rememberLanguage(session.lang)
-    warmScreens(context.queryClient)
+    warmScreens(context.queryClient, session.enabled_modules)
     return { lang: session.lang, dictionary: await loadDictionary(session.lang) }
   },
   component: Root,
