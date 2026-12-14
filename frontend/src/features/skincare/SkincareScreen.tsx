@@ -61,6 +61,7 @@ export default function SkincareScreen() {
           <div className="f">
             <div className="f-v num">{week === null ? '—' : formatPercent(week, lang)}</div>
             <div className="f-l">{t('app.skincare.adherence')}</div>
+            {week === null && <div className="f-s">{t('app.skincare.adherence_empty')}</div>}
           </div>
         </div>
       </Headline>

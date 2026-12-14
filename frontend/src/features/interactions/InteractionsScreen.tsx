@@ -166,15 +166,13 @@ export default function InteractionsScreen() {
       </Headline>
 
       {/* Firing Now Section */}
-      <Section title={t('app.interactions.firing_now')}>
-        <div className="rows">
-          {firingRules.length === 0 ? (
-            <div className="row"><span className="m">{t('app.interactions.none_firing')}</span></div>
-          ) : (
-            firingRules.map(renderRule)
-          )}
-        </div>
-      </Section>
+      {firingRules.length === 0 ? (
+        <p className="sub interactions-calm">{t('app.interactions.none_firing')}</p>
+      ) : (
+        <Section title={t('app.interactions.firing_now')}>
+          <div className="rows">{firingRules.map(renderRule)}</div>
+        </Section>
+      )}
 
       {/* Domain Filters */}
       <div className="fgroup">

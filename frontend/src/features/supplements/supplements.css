@@ -14,3 +14,5 @@
   .r-supp > .badge, .r-supp > span:empty, .r-supp .acts { grid-column: auto; }
 }
 .supp-custom { margin-top: var(--s2); }
+.supp-main { text-align: left; min-width: 0; cursor: pointer; }
+.supp-main > div { display: block; }

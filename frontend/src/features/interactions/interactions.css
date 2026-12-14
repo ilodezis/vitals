@@ -19,3 +19,4 @@
 .rule-tg.on { color: var(--fg); }
 .rule-tg.on i { background: var(--good); }
 .filter-more { color: var(--fg-2); border: 1px dashed var(--line-2); }
+.interactions-calm { margin: var(--s5) 0 0; }

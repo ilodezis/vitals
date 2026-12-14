@@ -156,7 +156,7 @@ export default function SupplementsScreen() {
 
     return (
       <div key={s.id} className="row r-supp" data-item>
-        <div>
+        <button type="button" className="supp-main" onClick={() => openEdit(s)}>
           <div className="t">{s.name}</div>
           {contraText && !archived && (
             <div className="flag">
@@ -172,7 +172,7 @@ export default function SupplementsScreen() {
           {archived && s.stoppedOn && (
             <div className="m">{t('app.supplements.stopped_on', { date: switchDate(s.stoppedOn, todayIso, lang) })}</div>
           )}
-        </div>
+        </button>
         <span className="v">{s.dose || '—'}</span>
         {s.evidence ? (
           <Badge tone={evTone}>{t('app.supplements.tier', { tier: s.evidence })}</Badge>
