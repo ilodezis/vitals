@@ -2999,7 +2999,10 @@ export interface components {
         };
         /** Body_import_backup */
         Body_import_backup: {
-            /** Backup File */
+            /**
+             * Backup File
+             * Format: binary
+             */
             backup_file: string;
         };
         /** Body_import_garmin_data */
@@ -3011,17 +3014,26 @@ export interface components {
         Body_upload_body_scan: {
             /** Date */
             date?: string | null;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_genetics_vcf */
         Body_upload_genetics_vcf: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_lab_document */
         Body_upload_lab_document: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_upload_progress_photos */
@@ -14939,4 +14951,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: 13a019db108b45fcbd0c181bcc4fb0415cc5cef0bb0eb877ab8006b71ad12a6a
+// openapi.json sha256: 10b30088b9fe8d20c67f3ff22755958b3336f1db3ba67539024bbde5c2d1f6fb
