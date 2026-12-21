@@ -1,6 +1,6 @@
 services:
   vitals_db:
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     container_name: vitals-db
     environment:
       POSTGRES_USER: ${VITALS_DB_USER:-vitals}
@@ -74,7 +74,7 @@ services:
       start_period: 120s
 
   vitals_backup:
-    image: postgres:18-alpine
+    image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
     container_name: vitals-backup
     depends_on:
       vitals_db:
