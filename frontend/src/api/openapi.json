@@ -236,7 +236,7 @@
             "type": "string"
           },
           "llm_model_parser": {
-            "default": "google/gemini-2.5-flash",
+            "default": "anthropic/claude-haiku-5.5",
             "title": "Llm Model Parser",
             "type": "string"
           },

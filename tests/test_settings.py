@@ -115,7 +115,7 @@ async def test_settings_save_ai_empty_key_not_overwritten(auth_client, tmp_path,
         json={
             "openrouter_api_key": "",  # empty = no change
             "llm_model_digest": "anthropic/claude-sonnet-4.6",
-            "llm_model_parser": "google/gemini-2.5-flash",
+            "llm_model_parser": "anthropic/claude-haiku-5.5",
             "openrouter_base_url": "https://openrouter.ai/api/v1",
         },
     )
@@ -123,6 +123,47 @@ async def test_settings_save_ai_empty_key_not_overwritten(auth_client, tmp_path,
     content = env_file.read_text(encoding="utf-8")
     assert "VITALS_OPENROUTER_API_KEY=sk-or-real-key" in content
     assert "VITALS_LLM_MODEL_DIGEST=anthropic/claude-sonnet-4.6" in content
+
+
+async def test_settings_save_ai_syncs_env_and_clears_empty_keys(
+    auth_client, tmp_path, monkeypatch
+):
+    """Saving AI settings updates os.environ immediately without restart, and
+    clearing an optional model removes the env var so config falls back to its
+    default instead of an empty string."""
+    env_file = tmp_path / "test.env"
+    env_file.write_text(
+        "VITALS_OPENROUTER_API_KEY=sk-or-old\n"
+        "VITALS_LLM_MODEL_PARSER=vendor/old-parser\n"
+        "VITALS_LLM_MODEL_BRIEF=vendor/old-brief\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("VITALS_ENV_FILE", str(env_file))
+    monkeypatch.setenv("VITALS_OPENROUTER_API_KEY", "sk-or-old")
+    monkeypatch.setenv("VITALS_LLM_MODEL_PARSER", "vendor/old-parser")
+    monkeypatch.setenv("VITALS_LLM_MODEL_BRIEF", "vendor/old-brief")
+    monkeypatch.delenv("VITALS_LLM_MODEL_DIGEST", raising=False)
+
+    r = await auth_client.post(
+        f"{URL}/ai",
+        json={
+            "openrouter_api_key": "sk-or-new",
+            "llm_model_parser": "anthropic/claude-haiku-5.5",
+            "llm_model_brief": "",
+        },
+    )
+    assert r.status_code == 200
+    assert os.environ["VITALS_OPENROUTER_API_KEY"] == "sk-or-new"
+    assert os.environ["VITALS_LLM_MODEL_PARSER"] == "anthropic/claude-haiku-5.5"
+    assert "VITALS_LLM_MODEL_BRIEF" not in os.environ
+
+    # Clearing parser model removes it so load_config() returns the default.
+    r2 = await auth_client.post(f"{URL}/ai", json={"llm_model_parser": ""})
+    assert r2.status_code == 200
+    assert "VITALS_LLM_MODEL_PARSER" not in os.environ
+    from vitals.config import load_config
+
+    assert load_config().llm_model_parser == "anthropic/claude-haiku-5.5"
 
 
 async def test_settings_save_garmin_is_live_and_leaves_export_off(

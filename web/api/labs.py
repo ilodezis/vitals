@@ -129,6 +129,20 @@ async def upload_lab_document(
         )
     except Exception as e:
         logger.warning("Lab extraction failed for %s: %s", file.filename, e)
+        from openai import APIError, APIStatusError
+
+        if isinstance(e, APIStatusError):
+            return LabUploadResponse(
+                ok=False,
+                reason="provider_error",
+                message=t("labs.upload_provider_error", status=e.status_code),
+            )
+        if isinstance(e, APIError):
+            return LabUploadResponse(
+                ok=False,
+                reason="provider_error",
+                message=t("labs.upload_provider_unreachable"),
+            )
         return LabUploadResponse(
             ok=False,
             reason="error",

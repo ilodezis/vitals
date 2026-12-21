@@ -175,7 +175,7 @@ async def read_settings(
         openrouter_api_key_set=bool(read_key("VITALS_OPENROUTER_API_KEY")),
         openrouter_base_url=read_key("VITALS_OPENROUTER_BASE_URL") or "https://openrouter.ai/api/v1",
         llm_model_digest=read_key("VITALS_LLM_MODEL_DIGEST") or "anthropic/claude-sonnet-4.6",
-        llm_model_parser=read_key("VITALS_LLM_MODEL_PARSER") or "google/gemini-2.5-flash",
+        llm_model_parser=read_key("VITALS_LLM_MODEL_PARSER") or "anthropic/claude-haiku-5.5",
         llm_model_brief=read_key("VITALS_LLM_MODEL_BRIEF") or "",
     )
 
@@ -349,6 +349,11 @@ async def update_ai(body: AiUpdate) -> SaveResponse:
 
     if updates:
         write_keys(updates)
+        for k, v in updates.items():
+            if v:
+                os.environ[k] = v
+            else:
+                os.environ.pop(k, None)
     return SaveResponse(saved=True)
 
 

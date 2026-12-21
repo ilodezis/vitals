@@ -2708,7 +2708,7 @@ export interface components {
             llm_model_digest: string;
             /**
              * Llm Model Parser
-             * @default google/gemini-2.5-flash
+             * @default anthropic/claude-haiku-5.5
              */
             llm_model_parser: string;
             /**
@@ -14951,4 +14951,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: 10b30088b9fe8d20c67f3ff22755958b3336f1db3ba67539024bbde5c2d1f6fb
+// openapi.json sha256: a7bfb176ff0054b3e8c03a14288dc0743ffe049f6fbb46effbadeeda2a5b2ebf

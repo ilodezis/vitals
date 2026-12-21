@@ -419,6 +419,62 @@ async def test_labs_upload_extraction_failure_is_an_error_flag(auth_client, monk
     assert data["reason"] == "error"
 
 
+async def test_labs_upload_provider_status_error_reports_http_status(auth_client, monkeypatch):
+    """An upstream OpenRouter/provider HTTP error must not be masked as an
+    unreadable image — it should report reason=provider_error and the status."""
+    import httpx
+    from openai import NotFoundError
+
+    from vitals.services import labs_service
+
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+    resp = httpx.Response(404, request=req, json={"error": {"message": "Model not found"}})
+
+    async def fake_extract(contents, *, llm, content_type, filename=None):
+        raise NotFoundError("Model not found", response=resp, body=None)
+
+    monkeypatch.setattr("web.api.labs.LLMClient", _FakeLLM)
+    monkeypatch.setattr(labs_service, "extract_from_file", fake_extract)
+
+    r = await auth_client.post(
+        f"{API}/labs/upload",
+        files={"file": ("panel.png", _PNG, "image/png")},
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ok"] is False
+    assert data["reason"] == "provider_error"
+    assert "404" in data["message"]
+    assert "Model not found" not in data["message"]
+
+
+async def test_labs_upload_provider_connection_error_is_distinct(auth_client, monkeypatch):
+    """Connection/timeout errors from the LLM SDK report provider_error instead
+    of blaming the uploaded file."""
+    import httpx
+    from openai import APITimeoutError
+
+    from vitals.services import labs_service
+
+    req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+
+    async def fake_extract(contents, *, llm, content_type, filename=None):
+        raise APITimeoutError(request=req)
+
+    monkeypatch.setattr("web.api.labs.LLMClient", _FakeLLM)
+    monkeypatch.setattr(labs_service, "extract_from_file", fake_extract)
+
+    r = await auth_client.post(
+        f"{API}/labs/upload",
+        files={"file": ("panel.png", _PNG, "image/png")},
+    )
+    assert r.status_code == 200
+    data = r.json()
+    assert data["ok"] is False
+    assert data["reason"] == "provider_error"
+    assert data["message"]
+
+
 async def test_failed_extraction_leaves_no_orphan_file(auth_client, monkeypatch):
     """Nothing is written to disk unless the parse succeeds — a failed parse must not
     leave a file nothing in the DB references."""

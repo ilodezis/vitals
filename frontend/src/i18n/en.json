@@ -1893,6 +1893,8 @@
   "labs.upload_not_configured": "Recognition unavailable — VITALS_OPENROUTER_API_KEY not set. Enter manually.",
   "labs.upload_ok": "Recognized and added {count} marker(s).",
   "labs.upload_partial": "Added {count} marker(s), {failed} file(s) not recognised — re-upload those.",
+  "labs.upload_provider_error": "Recognition service error (HTTP {status}). Check the AI model and API key in Settings, then try again.",
+  "labs.upload_provider_unreachable": "Recognition service is unavailable or timed out. Try again later.",
   "labs.upload_unreadable": "Couldn't read this document to the end — it may be too long or unclear. Nothing was added; try fewer pages or a sharper photo.",
   "labs.value": "Value",
   "login.error.bad_code": "Wrong code.",
