@@ -1,0 +1,157 @@
+/* Genetics Screen Styles */
+.genetics-hero { display: flex; align-items: baseline; gap: 16px; margin-top: 4px; }
+.genetics-hero .big { font-size: 56px; font-weight: 700; line-height: 1; letter-spacing: -0.03em; }
+.genetics-hero .side { display: flex; flex-direction: column; gap: 4px; }
+.genetics-hero .side .sub { font-size: var(--t-caption); color: var(--muted); }
+
+.gen-acts { display: flex; gap: 8px; }
+
+.gen-filter-wrap { margin-top: var(--s6); }
+.gen-filter-wrap .filters { margin: 0; padding: 0; }
+.gen-list { margin-top: var(--s4); }
+
+.gen-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s2);
+  padding: var(--s4) 0;
+  text-align: left;
+}
+
+.gen-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+}
+
+.gen-gene {
+  font-family: var(--f-display);
+  font-size: var(--t-ui);
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.gen-rsid {
+  font-size: var(--t-micro);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gen-gt {
+  font-family: var(--f-display);
+  font-weight: 500;
+  font-size: var(--t-body);
+  color: var(--fg-2);
+  letter-spacing: .04em;
+}
+
+.gen-sig {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
+.gen-head .ibtn, .gen-head .gen-menu { margin-left: auto; }
+
+.gen-body {
+  display: grid;
+  gap: 6px;
+}
+
+.gen-impact {
+  font-size: var(--t-body);
+  color: var(--fg);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.gen-interp {
+  font-size: var(--t-caption);
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+
+.gen-rec {
+  font-size: var(--t-caption);
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+
+.gen-rec b {
+  color: var(--fg);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.gen-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
+.gen-empty-box {
+  margin-top: var(--s8);
+  padding: 40px 24px;
+  border: 1.5px dashed var(--line-2);
+  border-radius: var(--r-lg);
+  text-align: center;
+  display: grid;
+  gap: 16px;
+  place-items: center;
+}
+
+.gen-empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface);
+  display: grid;
+  place-items: center;
+  color: var(--violet);
+}
+
+.gen-empty-title {
+  font-size: var(--t-h3);
+  font-weight: 600;
+}
+
+.gen-empty-sub {
+  font-size: var(--t-caption);
+  color: var(--muted);
+  max-width: 420px;
+  margin: 4px auto 0;
+}
+
+.gen-empty-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.gen-modal-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.gen-modal-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+/* "Significant only" beside the import */
+.gen-hint { font-size: var(--t-micro); color: var(--muted); }
+.gen-acts-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: var(--s4); }
+@container app (min-width: 768px) {
+  .gen-acts-m { display: none; }
+}

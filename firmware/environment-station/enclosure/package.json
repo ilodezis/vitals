@@ -1,0 +1,12 @@
+{
+  "name": "vitals-station-enclosure",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node enclosure.mjs",
+    "test": "node --test enclosure.test.mjs"
+  },
+  "dependencies": {
+    "manifold-3d": "4.0.0"
+  }
+}

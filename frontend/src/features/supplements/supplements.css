@@ -1,0 +1,18 @@
+/* Supplements styles ported from mockup */
+.tgrp .sec-h h2 { display: inline-flex; align-items: center; gap: 8px; }
+.sec.tgrp { margin-top: var(--s8); }
+.r-supp { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+.r-supp > .badge, .r-supp > span:empty { grid-column: 1; }
+.r-supp .acts { grid-column: 2; }
+.flag { display: flex; gap: 6px; align-items: flex-start; font-size: var(--t-micro); color: var(--warn); margin-top: 3px; }
+.flag svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.arch { border-top: 1px solid var(--line); }
+
+
+@container app (min-width: 768px) {
+  .r-supp { grid-template-columns: minmax(0, 1fr) 120px 72px 48px; align-items: center; }
+  .r-supp > .badge, .r-supp > span:empty, .r-supp .acts { grid-column: auto; }
+}
+.supp-custom { margin-top: var(--s2); }
+.supp-main { text-align: left; min-width: 0; cursor: pointer; }
+.supp-main > div { display: block; }

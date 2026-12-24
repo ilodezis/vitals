@@ -1,0 +1,35 @@
+/* Charts styles ported from mockup */
+.cgal { display: flex; flex-direction: column; gap: 24px; margin-top: var(--s6); }
+.cg .sec-h .acts .meta { margin-right: 4px; }
+.cg-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: calc(-1 * var(--s2)) 0 var(--s3); }
+.cg-bar .ghost { height: 32px; padding: 0 10px; font-size: var(--t-label); }
+.cg-note { margin: 0; font-size: var(--t-label); color: var(--muted); }
+.cg-plot-wrap { position: relative; touch-action: pan-y; outline: none; border-radius: var(--r-sm); }
+.cg-plot-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.cg-cursor-bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 8px; padding: 8px 10px; border-radius: var(--r); background: var(--surface-2); font-size: var(--t-label); color: var(--fg-2); }
+.cg-cursor-date { font-weight: 600; color: var(--fg); }
+.cg-cursor-items { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.cg-cursor-item { display: inline-flex; align-items: center; gap: 6px; }
+.cg-cursor-item i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.cg-cursor-item b { color: var(--fg); font-weight: 600; }
+.cg-cursor-ovs { display: flex; flex-wrap: wrap; gap: 4px 8px; width: 100%; font-size: var(--t-label); color: var(--accent-2); }
+.cg-cursor-ov { display: inline-flex; align-items: center; }
+.cg-stack { display: flex; flex-direction: column; gap: 12px; }
+.cg-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; font-size: var(--t-label); color: var(--fg-2); }
+.cg-panel-title { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.cg-panel-title i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.srows { display: grid; gap: 14px; }
+.srow { display: grid; grid-template-columns: minmax(0, 1fr) 40px; gap: 6px 4px; align-items: end; }
+.srow .flabel { grid-column: 1 / -1; }
+.srow-f { display: grid; gap: 8px; }
+.srow .ibtn { width: 40px; height: 48px; color: var(--muted); }
+.srow .ibtn svg { width: 18px; height: 18px; }
+
+.chart-empty { padding: 48px 0; text-align: center; font-size: var(--t-caption); color: var(--muted); }
+.chart-svg { width: 100%; height: auto; overflow: visible; display: block; }
+.charts-empty { margin-top: var(--s6); }
+
+@container app (min-width: 768px) {
+  .cgal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+  .srow-f { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

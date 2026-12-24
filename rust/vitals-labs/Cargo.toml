@@ -1,0 +1,20 @@
+[package]
+name = "vitals-labs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+vitals-core = { workspace = true }
+vitals-integrations = { workspace = true }
+jiff = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+serde-saphyr = { workspace = true }
+sha2 = { workspace = true }
+async-trait = { workspace = true }
+uuid = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }

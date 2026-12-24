@@ -1,0 +1,38 @@
+[package]
+name = "vitals-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "vitals"
+path = "src/main.rs"
+
+[dependencies]
+rusqlite.workspace = true
+sqlx.workspace = true
+sha2.workspace = true
+futures.workspace = true
+zstd.workspace = true
+vitals-core = { workspace = true }
+vitals-runtime = { workspace = true }
+vitals-settings = { workspace = true }
+vitals-media = { workspace = true }
+vitals-integrations = { workspace = true }
+vitals-security = { workspace = true }
+vitals-scheduler = { workspace = true }
+vitals-mcp = { workspace = true }
+vitals-web = { workspace = true }
+vitals-platform = { workspace = true }
+vitals-garmin = { workspace = true }
+vitals-therapy = { workspace = true }
+vitals-labs = { workspace = true }
+vitals-environment = { workspace = true }
+vitals-weight = { workspace = true }
+reqwest = { workspace = true }
+clap = { workspace = true }
+jiff = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

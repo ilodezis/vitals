@@ -1,0 +1,311 @@
+/* Settings Screen Styles */
+.set-sec .sec-h {
+  margin-bottom: 8px;
+}
+
+.set-d {
+  margin: 0 0 16px;
+  max-width: 60ch;
+  text-wrap: pretty;
+  line-height: 1.5;
+  color: var(--muted);
+  font-size: var(--t-body, 14px);
+}
+
+.set-save {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mod-g {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* A core section is on like any other, with a lock instead of a switch. */
+.opt.lock { cursor: default; gap: 6px; }
+.opt.lock.on:hover { background: var(--fg); color: var(--bg); }
+.opt.lock svg { width: 14px; height: 14px; opacity: .6; }
+
+
+.wk {
+  display: grid;
+  gap: 8px;
+}
+
+.wk-r {
+  display: grid;
+  grid-template-columns: 44px repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: center;
+}
+
+.wk-h span {
+  font-size: var(--t-micro, 11px);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.wk-day {
+  font-weight: 600;
+  font-size: var(--t-label);
+  color: var(--fg);
+}
+
+.wk select.input {
+  height: 38px;
+  font-size: var(--t-label);
+  padding: 0 24px 0 10px;
+  border-radius: var(--r-sm, 8px);
+  background-position: right 8px center;
+  background-size: 12px;
+  text-overflow: ellipsis;
+}
+
+.tfa-l .badge {
+  font-size: var(--t-body, 14px);
+}
+
+
+/* Field Grids */
+.set-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.set-fields-grid .field {
+  width: 100%;
+}
+.set-fields-grid .input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Field grids fit the column they sit in, not the window: a settings card is often half the
+   page, and a fixed count of columns there pushes the fields past its edge. */
+.set-grid-2,
+.set-times-grid,
+.set-garmin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 12px;
+  align-items: start;
+}
+
+.set-sec .field { align-content: start; min-width: 0; }
+.set-sec .field .input { width: 100%; min-width: 0; box-sizing: border-box; }
+
+.set-sub-sec {
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+}
+
+
+.set-row-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px var(--s2);
+}
+
+/* One column at every width: a settings tab is read top to bottom, and two columns of uneven
+   blocks were what made it hard to scan. */
+.settings-content {
+  margin-top: 20px;
+  max-width: 760px;
+}
+.settings-content > .set-sec:first-child { margin-top: var(--s8); }
+
+/* A save that has nothing to save stays quiet; it turns amber once its block is edited. */
+.set-save .btn:disabled:not([data-state]) {
+  background: var(--surface-2);
+  color: var(--faint);
+  box-shadow: none;
+  cursor: default;
+}
+
+/* The folded part of a block (thresholds, polling, models). */
+.set-disc {
+  margin-top: var(--s5);
+  border-top: 1px solid var(--line);
+}
+.set-disc .disc-body { padding-top: var(--s2); }
+
+/* Switches that apply on the tap, one per line, each with its note under it. */
+.set-switches { display: grid; gap: var(--s1); justify-items: start; }
+.set-switch { display: grid; gap: 0; }
+.set-switch .fhint { margin: -6px 0 var(--s2) 16px; }
+
+/* 2FA styles */
+.tfa-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tfa-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.tfa-qr {
+  background: #fff;
+  padding: 12px;
+  border-radius: var(--r, 14px);
+  width: max-content;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.tfa-key-display {
+  font-family: var(--f-text);
+  font-size: var(--t-label);
+  letter-spacing: 0.08em;
+  padding: 8px 12px;
+  background: var(--bg-deep);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  user-select: all;
+  margin: 8px 0;
+}
+
+.tfa-acts {
+  display: flex;
+  gap: 8px;
+}
+
+.tfa-code-input {
+  text-align: center;
+  letter-spacing: 0.25em;
+  font-size: var(--t-heading);
+  width: 160px;
+}
+
+/* Passkeys */
+.pk-list {
+  display: grid;
+  gap: var(--s2);
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.pk-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pk-l {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pk-name {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pk-meta {
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
+.pk-empty {
+  margin: 0 0 var(--s3);
+  color: var(--muted);
+}
+
+/* Data import drop */
+.data-drop-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 16px;
+  border-radius: var(--r);
+  border: 1.5px dashed var(--line-2);
+  background: var(--bg-deep);
+  transition: border-color var(--d2);
+  cursor: pointer;
+  color: inherit;
+}
+.data-drop-btn:hover {
+  border-color: var(--violet);
+}
+.data-drop-icon {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+@media (min-width: 768px) {
+  .wk {
+    max-width: 560px;
+  }
+  .tfa-setup {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+@media (max-width: 767px) {
+  .wk-r {
+    grid-template-columns: 36px repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .wk-day {
+    font-size: var(--t-micro, 12px);
+  }
+  .wk select.input {
+    height: 36px;
+    font-size: var(--t-micro, 12px);
+    padding: 0 18px 0 6px;
+    background-size: 10px;
+  }
+}
+
+/* Labels, hints and stacks */
+.flabel.block { display: block; margin-bottom: var(--s2); }
+.flabel.strong { font-weight: 600; }
+.flabel.split { display: flex; justify-content: space-between; align-items: center; }
+.flabel.micro { font-size: var(--t-micro); color: var(--muted); }
+.set-mt1 { margin-top: var(--s1); }
+.set-mt2 { margin-top: var(--s2); }
+.set-mt3 { margin-top: var(--s3); }
+.set-mb3 { margin-bottom: var(--s3); }
+.set-stack3 { display: grid; gap: var(--s3); }
+.set-stack4 { display: grid; gap: var(--s4); }
+.set-narrow-field { max-width: 160px; }
+.set-narrow-select { max-width: 320px; }
+.set-mt4 { margin-top: var(--s4); }
+.set-note { display: block; margin-top: var(--s1); font-size: var(--t-micro); color: var(--muted); }
+.tfa-key { flex: 1; }
+.opts-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.data-drop-name { display: block; font-size: var(--t-body); }
+.data-drop-meta { font-size: var(--t-micro); color: var(--muted); }
+
+/* Mobile subsection list (<768px) */
+.settings-index { margin-top: var(--s5); }
+.settings-index-row { grid-template-columns: 28px minmax(0, 1fr) 16px; min-height: 60px; padding: 12px 0; cursor: pointer; }
+.set-idx-ico { display: grid; place-items: center; color: var(--muted); }
+.set-idx-ico svg { width: 18px; height: 18px; }
+.settings-index-row.last .set-idx-ico { color: var(--accent-2); }
+.set-idx-txt { display: grid; gap: 2px; min-width: 0; }
+.set-idx-chev { width: 16px; height: 16px; color: var(--faint); }

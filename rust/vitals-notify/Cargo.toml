@@ -1,0 +1,18 @@
+[package]
+name = "vitals-notify"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+vitals-core = { workspace = true }
+vitals-settings = { workspace = true }
+vitals-integrations = { workspace = true }
+vitals-runtime = { workspace = true }
+async-trait = { workspace = true }
+jiff = { workspace = true }
+regex = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }

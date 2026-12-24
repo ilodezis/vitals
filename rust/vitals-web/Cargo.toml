@@ -1,0 +1,58 @@
+[package]
+name = "vitals-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+default = []
+test-support = []
+
+[dependencies]
+vitals-core = { workspace = true }
+vitals-media = { workspace = true }
+vitals-settings = { workspace = true }
+vitals-runtime = { workspace = true }
+vitals-security = { workspace = true }
+vitals-integrations = { workspace = true }
+vitals-mcp = { workspace = true }
+vitals-weight = { workspace = true }
+vitals-therapy = { workspace = true }
+vitals-labs = { workspace = true }
+vitals-care = { workspace = true }
+vitals-garmin = { workspace = true }
+vitals-fitness = { workspace = true }
+vitals-environment = { workspace = true }
+vitals-signals = { workspace = true }
+vitals-notify = { workspace = true }
+vitals-proactive = { workspace = true }
+vitals-platform = { workspace = true }
+vitals-scheduler = { workspace = true }
+axum = { workspace = true }
+base64 = { workspace = true }
+bcrypt = { workspace = true }
+flate2 = { workspace = true }
+futures = { workspace = true }
+hmac = { workspace = true }
+image = { workspace = true }
+jiff = { workspace = true }
+mime_guess = { workspace = true }
+minijinja = { workspace = true }
+rand = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+sha2 = { workspace = true }
+subtle = { workspace = true }
+tokio = { workspace = true }
+tower = { workspace = true }
+tower-http = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = { workspace = true }
+
+[dev-dependencies]
+rqrr = { workspace = true }
+vitals-web = { path = ".", features = ["test-support"] }

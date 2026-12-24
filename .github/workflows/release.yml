@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stable-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'ilodezis/vitals' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/ilodezis/vitals
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate the stable version and prepare installation files
+        run: |
+          bash scripts/package-release.sh "$GITHUB_REF_NAME" dist
+          current=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' | sort -V | tail -1)
+          if [[ -n $current && $(printf '%s\n' "$current" "$GITHUB_REF_NAME" | sort -V | tail -1) != "$GITHUB_REF_NAME" ]]; then
+            echo 'Refusing to move latest backwards' >&2
+            exit 1
+          fi
+      - name: Get the exact image tested on master
+        run: |
+          set -euo pipefail
+          for attempt in {1..90}; do
+            run=$(gh run list -w ci.yml --event push --branch master --commit "$GITHUB_SHA" --limit 1 --json databaseId,status,conclusion)
+            if [[ $(jq -r '.[0].status' <<< "$run") == completed ]]; then
+              test "$(jq -r '.[0].conclusion' <<< "$run")" = success
+              gh run download "$(jq -r '.[0].databaseId' <<< "$run")" -n verified-image -D dist
+              break
+            fi
+            sleep 20
+          done
+          grep -Ex 'sha256:[0-9a-f]{64}' dist/digest.txt
+          for arch in amd64 arm64; do jq -e '.packages | length > 0' "dist/vitals-$arch.spdx.json"; done
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+      - name: Verify the signature and promote the same digest
+        run: |
+          set -euo pipefail
+          digest=$(cat dist/digest.txt)
+          cosign verify --certificate-identity "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/.github/workflows/ci.yml@refs/heads/master" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$IMAGE@$digest"
+          docker buildx imagetools create -t "$IMAGE:${GITHUB_REF_NAME#v}" -t "$IMAGE:$GITHUB_REF_NAME" \
+            -t "$IMAGE:latest" --metadata-file promoted.json "$IMAGE@$digest"
+          test "$(jq -r '."containerimage.descriptor".digest' promoted.json)" = "$digest"
+      - name: Publish GitHub Release
+        run: |
+          cd dist
+          sha256sum compose.yaml env.example digest.txt *.spdx.json > SHA256SUMS
+          printf '\nImage: `%s@%s`\n' "$IMAGE" "$(cat digest.txt)" >> notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Vitals ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md compose.yaml env.example digest.txt *.spdx.json SHA256SUMS

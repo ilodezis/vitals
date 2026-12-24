@@ -1,0 +1,41 @@
+/* Nutrition styling */
+.dnav { display: flex; align-items: center; gap: 8px; }
+.dnav .dl { font-family: var(--f-display); font-size: var(--t-ui); font-weight: 500; }
+.intake { display: grid; gap: 16px; padding: 16px; border-radius: var(--r); background: var(--surface); }
+.mrows { display: grid; gap: 12px; }
+.mrow-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.mrow-h .t { font-weight: 600; font-size: var(--t-label); }
+.compo { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin-top: 14px; }
+.compo i { display: block; height: 100%; border-radius: 2px; }
+.hyp-legend { display: grid; gap: 8px; margin-top: 12px; font-size: var(--t-caption); color: var(--muted); }
+.hyp-legend div { display: flex; flex-direction: column; }
+.hyp-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-bottom: 4px; }
+.hyp-legend b { display: block; font-family: var(--f-display); margin-top: 2px; color: var(--fg); font-weight: 600; font-style: normal; }
+.hyp-legend em { font-style: normal; font-weight: 400; color: var(--muted); margin-left: 4px; }
+.nutr-bars-wrap { margin-bottom: 12px; padding: 12px; border-radius: var(--r); background: var(--surface); }
+.nutr-bars-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: var(--t-micro); color: var(--muted); }
+.nutr-bars { width: 100%; height: 52px; display: block; }
+.nutr-corridor-hint { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: var(--t-micro); color: var(--muted); }
+.nutr-corridor-hint i { width: 12px; height: 8px; border-radius: 2px; background: rgba(111, 197, 142, .25); border-top: 1px dashed var(--good); border-bottom: 1px dashed var(--good); flex: none; }
+.r-meal { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+@container app (min-width: 768px) {
+  .r-meal { grid-template-columns: 52px minmax(0, 1fr) 88px 44px 44px 44px 72px; }
+}
+.r-meal .tm { color: var(--muted); }
+.r-day { display: flex; justify-content: space-between; align-items: center; width: 100%; text-align: left; background: none; border: none; border-bottom: 1px solid var(--line); padding: 8px 0; cursor: pointer; color: inherit; }
+.r-day:hover, .r-day.sel { color: var(--violet); }
+.nutr-hero { display: flex; gap: var(--s6); flex-wrap: wrap; }
+.nutr-hero-v { font-size: var(--t-title); font-weight: 600; }
+.nutr-form-panel { padding: var(--s4); }
+.nutr-macro-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s2); }
+.nutr-today-btn { font-size: var(--t-micro); color: var(--violet); }
+.nutr-bar { cursor: pointer; }
+.hyp-legend.three { grid-template-columns: repeat(3, 1fr); }
+.hyp-legend i.good, .compo i.good { background: var(--good); }
+.hyp-legend i.violet, .compo i.violet { background: var(--violet); }
+.hyp-legend i.cool, .compo i.cool { background: var(--cool); }
+
+/* The day's date opens a calendar: the input sits under the label, out of sight */
+.dpick { position: relative; }
+.dpick-b { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
+.dpick-i { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }

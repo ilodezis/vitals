@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t("login.twofa_page_title") }}{% endblock %}
+
+{% block content %}
+{% include "partials/login_styles.html" %}
+
+<div class="bare-pg">
+    <div class="bare-in">
+        <a href="/today" class="bare-brand">Vitals</a>
+        <h1 class="bare-h">{{ t("login.twofa_heading") }}</h1>
+
+        <form class="lg" action="/login/2fa" method="POST" data-sending="{{ t("login.submitting") }}">
+            <input type="hidden" name="next" value="{{ next }}">
+
+            <div class="lg-f code{% if error %} is-error{% endif %}">
+                <label for="lg-code">{{ t("login.twofa_code") }}</label>
+                <input type="text" id="lg-code" name="code" required
+                       inputmode="numeric" pattern="[0-9]*" maxlength="6"
+                       autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
+                       placeholder="000 000" autofocus>
+            </div>
+
+            {% if error %}
+            <p class="lg-err" role="alert">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span>{{ error }}</span>
+            </p>
+            {% endif %}
+
+            <button class="btn w" type="submit" data-lg-submit>
+                <span data-lg-submit-label>{{ t("login.twofa_submit") }}</span>
+            </button>
+
+            <a class="bare-back" href="/login">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>{{ t("login.twofa_back") }}</span>
+            </a>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

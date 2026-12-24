@@ -1,0 +1,32 @@
+[package]
+name = "vitals-scheduler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+vitals-core = { workspace = true }
+vitals-settings = { workspace = true }
+vitals-runtime = { workspace = true }
+vitals-integrations = { workspace = true }
+vitals-environment = { workspace = true }
+vitals-signals = { workspace = true }
+vitals-weight = { workspace = true }
+vitals-therapy = { workspace = true }
+vitals-labs = { workspace = true }
+vitals-care = { workspace = true }
+vitals-garmin = { workspace = true }
+vitals-fitness = { workspace = true }
+vitals-proactive = { workspace = true }
+vitals-platform = { workspace = true }
+async-trait = { workspace = true }
+croner = { workspace = true }
+jiff = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+vitals-notify = { workspace = true }

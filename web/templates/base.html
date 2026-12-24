@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="{{ request.state.lang|default('en') }}">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{% block title %}Vitals{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="/static/icons/favicon.svg">
+    <link rel="alternate icon" type="image/png" href="/static/icons/icon-192.png">
+    <meta name="theme-color" content="#1B1820">
+    <link rel="stylesheet" href="{{ static_version('/static/server.css') }}">
+    <script defer src="{{ static_version('/static/server-pages.js') }}"></script>
+</head>
+
+<body>
+    {% block content %}{% endblock %}
+</body>
+
+</html>

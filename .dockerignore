@@ -1,0 +1,31 @@
+# Local development environments, caches and the standalone station tools
+.venv/
+.*cache/
+firmware/
+rust-anything/
+
+# Node (node_modules is build-only)
+node_modules/
+web/node_modules/
+frontend/node_modules/
+# Rust build cache (rebuilt inside the image)
+rust/target/
+# The React app is built inside the image; a local build must not leak in
+web/static/app/
+
+# Secrets + local artifacts (env is bind-mounted at runtime via compose)
+.env
+.env.local
+*.db
+backups/
+data/
+# User uploads (photos, lab documents) are bind-mounted at runtime; baking a
+# copy into every image layer is both dead weight and a privacy leak
+web/static/uploads/
+# README media, not needed at runtime
+gifs/
+
+# Repo / scratch
+.git/
+.gitignore
+test_*.txt

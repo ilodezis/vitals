@@ -1,0 +1,86 @@
+/* Today: two checklists side by side from a tablet up, one under the other on a phone */
+.sk-today { display: grid; gap: var(--s3); }
+.sk-slot .panel-h h3 { display: flex; align-items: center; gap: var(--s2); }
+.sk-slot .panel-h h3 svg { width: 18px; height: 18px; color: var(--muted); }
+.sk-all { color: var(--good); }
+.sk-checks { display: grid; gap: 2px; margin: 0 calc(-1 * var(--s2)); }
+.sk-check { display: flex; align-items: center; gap: var(--s3); min-height: 48px; padding: 0 var(--s2); border: none; border-radius: var(--r-sm); background: none; color: var(--fg); font: inherit; font-size: var(--t-ui); text-align: left; cursor: pointer; touch-action: manipulation; transition: background var(--d1) var(--ease-out); }
+@media (hover: hover) {
+  .sk-check:hover { background: var(--surface-2); }
+}
+.sk-check:active { background: var(--surface-3); }
+.sk-check:disabled { cursor: default; }
+.sk-check .mk { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-2); color: var(--bg); transition: background var(--d2) var(--ease-out), border-color var(--d2) var(--ease-out); }
+.sk-check .mk svg { width: 14px; height: 14px; stroke-width: 2.4; }
+.sk-check.on .mk { background: var(--good); border-color: var(--good); }
+.sk-check.on .nm { color: var(--fg-2); }
+.sk-check .nm { flex: 1; min-width: 0; padding: 6px 0; }
+/* How to apply it: a second line under the name, until it is ticked */
+.sk-check .how { display: block; margin-top: 2px; font-size: var(--t-label); color: var(--muted); }
+.sk-check .hint { flex: none; font-size: var(--t-micro); color: var(--faint); }
+.sk-none { margin: 0; padding: var(--s2) 0; }
+/* The day's note on the slot, above its checklist */
+.sk-slot-note { display: flex; gap: var(--s2); margin: 0 0 var(--s2); padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--t-label); color: var(--fg-2); }
+.sk-slot-note svg { flex: none; width: 15px; height: 15px; margin-top: 2px; color: var(--accent-2); }
+.sk-note-edit { display: grid; gap: var(--s2); margin-bottom: var(--s2); }
+.sk-slot-acts { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin-top: var(--s2); }
+
+.sk-panes { margin-bottom: 0; }
+
+/* The diary: a day, its progress, and each slot's products — missed ones struck through */
+.sk-day { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.sk-day-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
+.sk-day-h .t { font-weight: 500; }
+.sk-day-h .m { font-size: var(--t-micro); color: var(--muted); }
+.sk-day-h .m.sk-all { color: var(--good); }
+.sk-day-slot { display: flex; align-items: flex-start; gap: var(--s2); }
+.sk-day-slot > svg { width: 16px; height: 16px; margin-top: 3px; color: var(--faint); }
+.sk-pills { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--t-label); }
+.sk-pill.on { color: var(--fg-2); }
+.sk-pill.miss { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--bad-line); }
+.sk-row { grid-template-columns: minmax(0, 1fr) auto; }
+.fpanel.mb-s4 { margin-bottom: var(--s4); }
+.sk-form { display: grid; gap: var(--s3); }
+.sk-step { max-width: 160px; }
+
+/* The week: products down, days across; a sun for the morning, a moon for the evening */
+.sk-week { display: grid; gap: 2px; }
+.sk-week-r { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 32px); align-items: center; min-height: 40px; border-bottom: 1px solid var(--line); }
+.sk-week-h { min-height: 28px; border-bottom: none; font-size: var(--t-micro); color: var(--muted); }
+.sk-week-h span { text-align: center; }
+.sk-week-h .now { color: var(--accent-2); }
+.sk-week-n { font-size: var(--t-label); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: var(--s2); }
+/* Morning over evening on a phone, where two marks side by side would not fit a day's column */
+.sk-week-c { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1px; align-self: stretch; }
+.sk-week-c.now { background: var(--surface); }
+.sk-week-c svg { width: 14px; height: 14px; }
+.sk-week-c .am { color: var(--cool); }
+.sk-week-c .pm { color: var(--violet); }
+
+/* The catalog: each product folded to its name and one line */
+.sk-prods { border-top: 1px solid var(--line); }
+.sk-off { opacity: .55; }
+.sk-prod-b { display: grid; gap: 6px; padding: 0 0 14px; }
+.sk-prod-b p { margin: 0; }
+.sk-prod-d { color: var(--fg-2); max-width: 62ch; }
+.sk-use { display: flex; gap: 6px; }
+.sk-use svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+
+.sk-cats { margin-top: var(--s3); }
+.sk-note { margin-top: var(--s4); }
+
+/* The file picker as a quiet button: the browser's own "Choose files" box is not one of ours */
+.sk-file { position: relative; display: inline-flex; align-items: center; gap: var(--s2); }
+.sk-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sk-file-n { font-size: var(--t-label); color: var(--muted); }
+.sk-file-n.sk-file-over { color: var(--warn); }
+.sk-file:has(input:disabled) { opacity: .5; pointer-events: none; }
+.sk-rule .t { font-size: var(--t-body); }
+
+@container app (min-width: 768px) {
+  .sk-today { grid-template-columns: 1fr 1fr; }
+  .sk-week-r { grid-template-columns: minmax(0, 1fr) repeat(7, 56px); }
+  .sk-week-c { flex-direction: row; gap: 2px; }
+  .sk-week-c svg { width: 15px; height: 15px; }
+  .sk-pills { font-size: var(--t-body); }
+}

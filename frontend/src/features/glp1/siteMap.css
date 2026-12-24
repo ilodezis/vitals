@@ -1,0 +1,344 @@
+/* Interactive subcutaneous injection site map (used in LogSheet, Glp1Screen, and InjectionEdit) */
+
+.smap {
+  display: grid;
+  gap: 8px;
+}
+
+.smap-zones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+}
+
+.smap-zbtn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 500 var(--t-label)/1 var(--f-text);
+  min-block-size: 30px;
+  padding: 6px 10px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition: background var(--d1) var(--ease-out), color var(--d1) var(--ease-out);
+}
+
+.smap-zbtn:hover:not(.on) {
+  color: var(--fg-2);
+  background: rgba(255, 255, 255, .04);
+}
+
+.smap-zbtn.on {
+  background: var(--fg);
+  color: var(--bg-deep);
+  font-weight: 600;
+}
+
+.smap-zbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.smap-stage {
+  position: relative;
+  border-radius: var(--r);
+  background: var(--bg-deep);
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.smap-stage.is-picker {
+  cursor: crosshair;
+  touch-action: pan-y;
+  transition: border-color var(--d1) var(--ease-out);
+}
+
+.smap-stage.is-picker:hover {
+  border-color: var(--line-2);
+}
+
+.smap-stage.is-picker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent-line);
+}
+
+.smap-frame {
+  position: relative;
+  width: 100%;
+  max-width: 268px;
+  margin: 0 auto;
+}
+
+.smap-compact .smap-frame {
+  max-width: 224px;
+}
+
+.smap-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 240 / 200;
+  overflow: visible;
+}
+
+.smap-body {
+  stroke: var(--line-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.smap-cue {
+  stroke: var(--line-2);
+  stroke-opacity: 0.42;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.smap-axis {
+  stroke: var(--line-2);
+  stroke-opacity: 0.32;
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.smap-safe {
+  fill: rgba(188, 164, 220, 0.065);
+}
+
+.smap-safe-edge {
+  stroke: rgba(188, 164, 220, 0.24);
+  stroke-width: 1.1;
+}
+
+.smap-nozone {
+  fill: rgba(20, 18, 23, 0.6);
+  stroke: var(--line-2);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 3;
+}
+
+.smap-navel {
+  stroke: var(--muted);
+  stroke-opacity: 0.72;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+}
+
+.smap-side {
+  fill: var(--faint);
+  font-family: var(--f-display);
+  font-size: var(--t-eyebrow);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.smap-age {
+  fill: var(--fg-2);
+  font-family: var(--f-text);
+  font-size: var(--t-eyebrow);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--bg-deep);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.smap-pin {
+  transition: transform var(--d1) var(--ease-out);
+  pointer-events: none;
+}
+
+.smap-stage.is-dragging .smap-pin {
+  transition: none;
+}
+
+/* Accessible hit buttons over plotted history points in view mode */
+.smap-hits {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.smap-hit {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.smap-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.smap-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 28px;
+}
+
+.smap-picked,
+.smap-sug-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--t-label);
+  color: var(--fg);
+  font-weight: 500;
+}
+
+.smap-sug-line {
+  color: var(--fg-2);
+}
+
+.smap-hint {
+  font-size: var(--t-label);
+  color: var(--muted);
+}
+
+.smap-dot-accent,
+.smap-dot-hist,
+.smap-dot-sug {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.smap-dot-accent {
+  background: var(--accent);
+}
+
+.smap-dot-hist {
+  background: var(--violet);
+}
+
+.smap-dot-sug {
+  width: 9px;
+  height: 9px;
+  border: 1.5px dashed var(--violet);
+  background: transparent;
+}
+
+.smap-chip {
+  appearance: none;
+  border: 1px solid var(--violet-line);
+  background: var(--violet-soft);
+  color: var(--violet);
+  font: 500 var(--t-micro)/1 var(--f-text);
+  min-block-size: 26px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--d1) var(--ease-out), border-color var(--d1) var(--ease-out);
+}
+
+.smap-chip:hover {
+  background: rgba(188, 164, 220, 0.22);
+  border-color: var(--violet);
+}
+
+.smap-chip:focus-visible,
+.smap-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.smap-link {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 500 var(--t-micro)/1 var(--f-text);
+  min-block-size: 26px;
+  padding: 4px 6px;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+}
+
+.smap-link:hover {
+  color: var(--fg);
+}
+
+.smap-meta {
+  display: grid;
+  gap: 4px;
+}
+
+.smap-readout {
+  min-block-size: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.smap-subline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.smap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
+.smap-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.smap-sides-note {
+  font-size: var(--t-micro);
+  color: var(--muted);
+}
+
+@media (pointer: coarse) {
+  .smap-zbtn {
+    min-block-size: 36px;
+  }
+
+  .smap-chip,
+  .smap-link {
+    min-block-size: 32px;
+  }
+
+  .smap-hit {
+    min-inline-size: 32px;
+    min-block-size: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smap-pin,
+  .smap-zbtn,
+  .smap-chip,
+  .smap-stage {
+    transition: none;
+  }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "vitals-fitness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+vitals-core = { workspace = true }
+vitals-runtime = { workspace = true }
+vitals-integrations = { workspace = true }
+async-trait = { workspace = true }
+jiff = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }

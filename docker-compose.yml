@@ -1,0 +1,58 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  vitals_app:
+    build:
+      context: .
+      args:
+        APP_UID: ${VITALS_APP_UID:-1000}
+        APP_GID: ${VITALS_APP_GID:-1000}
+    image: vitals:local
+    container_name: vitals
+    environment:
+      TZ: ${VITALS_TIMEZONE:-UTC}
+      RUST_LOG: info
+      VITALS_BACKUP_STATUS_DIR: /backups/status
+      VITALS_ARCHIVE_SAMPLES: ${VITALS_ARCHIVE_SAMPLES:-1}
+      VITALS_EMBEDDED_BACKUP: "1"
+      VITALS_BACKUP_MAX_AGE_SECONDS: ${VITALS_BACKUP_MAX_AGE_SECONDS:-129600}
+    # No `env_file:` here on purpose: it would inject a snapshot of .env as
+    # container-level env vars at creation time, which then permanently shadows
+    # the live bind-mounted file below. The Rust binary loads .env at startup;
+    # Settings-page edits are stored in the DB and applied without a recreate.
+    volumes:
+      - .env:/app/.env
+      # Persist the Garmin Connect OAuth token session
+      # across rebuilds/restarts so we don't re-login every deploy - frequent
+      # logins risk a captcha/MFA prompt and a temporary block. Matches
+      # VITALS_GARMIN_TOKEN_DIR (default /data/garmin_session).
+      - vitals_garmin_session:/data/garmin_session
+      # Persist progress photos and lab document uploads across rebuilds/restarts
+      - ./web/static/uploads:/app/web/static/uploads
+      - ./data/db:/data/db
+      - ./backups/sqlite:/backups
+
+    ports:
+      # Loopback-only: health/genetic data must not sit open on the public
+      # internet. Reach it via SSH tunnel (ssh -L 8000:localhost:8000 your-server)
+      # or put a TLS reverse proxy / VPN (Tailscale) in front.
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+    mem_limit: 1g
+    logging: *default-logging
+    # /health answers 503 when the database, runtime store, the scheduler or the last
+    # backup is in trouble. The Rust binary's `healthcheck` subcommand performs
+    # the same request and exits non-zero on any non-2xx.
+    healthcheck:
+      test: ["CMD", "vitals", "healthcheck", "--url", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+
+volumes:
+  vitals_garmin_session:

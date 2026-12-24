@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}404 · Vitals{% endblock %}
+
+{% block content %}
+{% set is_ru = request.state.lang == 'ru' %}
+
+<div class="bare-pg">
+    <div class="bare-in">
+        <a href="/today" class="bare-brand">Vitals</a>
+
+        <p class="bare-k">
+            {{ '404 · Маршрут не найден' if is_ru else '404 · Route not found' }}
+        </p>
+
+        <h1 class="bare-h">
+            {{ 'Эта страница ушла на внеплановый чекап.' if is_ru else 'This page went in for an unscheduled checkup.' }}
+        </h1>
+
+        <p class="bare-p">
+            {{ 'Ссылка может быть устаревшей, модуль выключен или адрес набран с ошибкой.' if is_ru else 'The link may be outdated, a module may be disabled, or the address may be mistyped.' }}
+        </p>
+
+        <div class="bare-acts">
+            <a href="/today" class="btn">
+                {{ 'На главную' if is_ru else 'Go to dashboard' }}
+            </a>
+            <button type="button" data-history-back="/today" class="ghost">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>{{ 'Назад' if is_ru else 'Go back' }}</span>
+            </button>
+        </div>
+
+        {% if requested_path %}
+        <p class="bare-note" style="word-break: break-all;">
+            {{ requested_path }}
+        </p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

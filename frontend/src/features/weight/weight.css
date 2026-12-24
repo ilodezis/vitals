@@ -1,0 +1,46 @@
+/* Weight — the few rules the screen adds to the shared grammar. */
+
+.r-hist { grid-template-columns: minmax(0, 1fr) auto 72px 80px; }
+.r-hist .time-gap { margin-left: 4px; }
+.scan-sub { margin: -4px 0 10px; }
+
+/* Measures styling */
+.t-meas { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+/* On a phone the tape's columns are the line under the date; the table has them from a desktop up. */
+.t-meas .hs { display: none; }
+@container app (min-width: 768px) {
+  .t-meas { grid-template-columns: minmax(0, 1fr) 64px 64px 72px 96px 88px; }
+  .t-meas .hs { display: block; }
+}
+.cat { font-size: var(--t-micro); color: var(--muted); font-weight: 600; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.pv { display: grid; gap: 6px; }
+.pv-h, .pv-r { display: grid; grid-template-columns: minmax(0, 1.6fr) 72px 52px 36px; gap: 6px; align-items: center; }
+.pv-h span { font-size: var(--t-micro); color: var(--muted); }
+.pv-r .ibtn { width: 32px; height: 32px; color: var(--muted); display: grid; place-items: center; border: none; background: none; cursor: pointer; }
+.pv-r .ibtn:hover { color: var(--bad); }
+.figs.six { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@container app (min-width: 768px) {
+  .figs.six { grid-template-columns: repeat(3, 1fr); }
+}
+.navyfig { color: var(--violet); font-weight: 600; }
+.fld { display: grid; gap: 6px; margin-bottom: 12px; }
+.fld label { font-size: var(--t-label); color: var(--fg-2); }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.navy-line { margin: var(--s2) 0 var(--s4); }
+.scan-lead { margin: 0 0 var(--s3); }
+.pv-title { margin: 0 0 var(--s2); font-family: var(--f-display); font-size: var(--t-ui); font-weight: 600; }
+
+/* Hips beside neck and waist for a woman's tape; a saved scan's metric with its range */
+@container app (min-width: 768px) {
+  .t-meas.fem { grid-template-columns: minmax(0, 1fr) 64px 64px 64px 72px 96px 88px; }
+}
+.scan-met { display: grid; grid-template-columns: minmax(0, 1fr) auto 72px; gap: 8px; align-items: center; min-height: 40px; }
+.scan-met small { color: var(--muted); font-size: var(--t-micro); }
+.scan-met .m { text-align: right; }
+
+.measures-ctx { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-top: var(--s2); }
+.measures-wt { font-family: var(--f-display); font-weight: 500; font-size: var(--t-lead); color: var(--fg); }
+.last-measure { margin: 0 0 var(--s3); padding: 8px 10px; border-radius: var(--r-sm); background: var(--bg-deep); border: 1px solid var(--line); font-size: var(--t-label); color: var(--fg-2); line-height: 1.4; }
+@container app (min-width: 768px) {
+  .measures-ctx { justify-content: flex-end; margin-top: 0; }
+}

@@ -1,0 +1,20 @@
+[package]
+name = "vitals-therapy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+vitals-core = { workspace = true }
+vitals-settings = { workspace = true }
+vitals-weight = { workspace = true }
+async-trait = { workspace = true }
+jiff = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+serde-saphyr = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true }
+vitals-labs = { workspace = true }

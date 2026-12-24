@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Runs the Rust checks (fmt, clippy, workspace tests) and the frontend check
+# (types, vitest, build, bundle budget) before every push. Red check = no push.
+# Enable on a new machine: git config core.hooksPath .githooks
+# Skip once (emergency only): git push --no-verify
+
+set -uo pipefail
+root="$(git rev-parse --show-toplevel)"
+status=0
+
+run_step() {
+  label="$1"
+  shift
+  echo "pre-push: $label"
+  if ! "$@"; then
+    echo "pre-push: FAILED — $label" >&2
+    status=1
+  fi
+}
+
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "pre-push: cargo not found — install the Rust toolchain (1.99.1) to push." >&2
+  exit 1
+fi
+
+cd "$root/rust"
+run_step "cargo fmt --all -- --check" cargo fmt --all -- --check
+run_step "cargo clippy --workspace --all-targets -- -D warnings" \
+  cargo clippy --workspace --all-targets -- -D warnings
+run_step "cargo test --workspace" cargo test --workspace
+
+if [ -d "$root/frontend/node_modules" ]; then
+  cd "$root/frontend"
+  if command -v npm >/dev/null 2>&1; then
+    run_step "frontend npm run check" npm run check
+  else
+    echo "pre-push: npm not found — skipping frontend check (node_modules present)." >&2
+  fi
+else
+  echo "pre-push: frontend/node_modules missing — skipping frontend check (run 'npm ci' in frontend)." >&2
+fi
+
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: checks failed — push blocked." >&2
+  exit "$status"
+fi
+echo "pre-push: all checks passed."
+exit 0

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="{{ request.state.lang if request.state is defined else 'en' }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" href="/static/icons/favicon.svg">
+<link rel="stylesheet" href="/static/server.css">
+</head>
+<body>
+<div class="bare-pg">
+  <div class="bare-in">
+    {% block body %}{% endblock %}
+  </div>
+</div>
+</body>
+</html>

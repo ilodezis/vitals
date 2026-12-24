@@ -1,0 +1,16 @@
+[package]
+name = "vitals-care"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait = { workspace = true }
+vitals-core = { workspace = true }
+vitals-settings = { workspace = true }
+vitals-media = { workspace = true }
+jiff = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }

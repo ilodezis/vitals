@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest'
+import { sampleTodayView } from '@/fixtures/todayView'
+import {
+  corridorStatus,
+  forecastPhrase,
+  goalProgress,
+  isEmptyToday,
+  partitionAttention,
+  pickTodayHeadline,
+  splitNarrative,
+} from './derive'
+
+describe('splitNarrative', () => {
+  it('sets the first sentence apart from the rest', () => {
+    expect(splitNarrative('Вес 86,1 и уходит на 0,6 в неделю. Сон 82, но HRV ниже нормы.')).toEqual({
+      lead: 'Вес 86,1 и уходит на 0,6 в неделю.',
+      note: 'Сон 82, но HRV ниже нормы.',
+    })
+  })
+
+  it('keeps a one-sentence line whole', () => {
+    expect(splitNarrative('Вес 86.1 кг, тренд −0.6 кг/нед, сон 82, HRV 46.')).toEqual({
+      lead: 'Вес 86.1 кг, тренд −0.6 кг/нед, сон 82, HRV 46.',
+      note: '',
+    })
+  })
+
+  it('does not break a sentence at a decimal point', () => {
+    expect(splitNarrative('Weight is 86.1 and trending down. Sleep was 82.')).toEqual({
+      lead: 'Weight is 86.1 and trending down.',
+      note: 'Sleep was 82.',
+    })
+  })
+
+  it('carries everything after the first sentence, across paragraphs', () => {
+    expect(splitNarrative('Первое.\n\nВторое! Третье?')).toEqual({ lead: 'Первое.', note: 'Второе! Третье?' })
+  })
+
+  it('has nothing to say about nothing', () => {
+    expect(splitNarrative('')).toEqual({ lead: '', note: '' })
+    expect(splitNarrative('   ')).toEqual({ lead: '', note: '' })
+  })
+})
+
+describe('goalProgress', () => {
+  it('is the distance covered from where he started', () => {
+    expect(goalProgress({ start_kg: 100, current_kg: 94, target_kg: 85 })).toEqual({ done: 6, total: 15, pct: 40 })
+  })
+
+  it('never leaves the bar', () => {
+    expect(goalProgress({ start_kg: 100, current_kg: 101, target_kg: 85 }).pct).toBe(0)
+    expect(goalProgress({ start_kg: 100, current_kg: 80, target_kg: 85 }).pct).toBe(100)
+  })
+
+  it('has no progress toward a goal that is not below the start', () => {
+    expect(goalProgress({ start_kg: 80, current_kg: 80, target_kg: 85 })).toEqual({ done: 0, total: -5, pct: 0 })
+  })
+})
+
+describe('corridorStatus', () => {
+  const corridor = { lo: 50, hi: 58 }
+
+  it('says where a value sits against its range', () => {
+    expect(corridorStatus(46, corridor)).toBe('below')
+    expect(corridorStatus(54, corridor)).toBe('in')
+    expect(corridorStatus(50, corridor)).toBe('in')
+    expect(corridorStatus(58, corridor)).toBe('in')
+    expect(corridorStatus(61, corridor)).toBe('above')
+  })
+
+  it('says nothing without a value or a range', () => {
+    expect(corridorStatus(null, corridor)).toBeNull()
+    expect(corridorStatus(54, null)).toBeNull()
+  })
+})
+
+describe('forecastPhrase', () => {
+  const date = '2026-12-10'
+
+  it('names how far ahead of the deadline it lands', () => {
+    expect(forecastPhrase({ date, days_ahead: 17 })).toEqual({ key: 'app.today.forecast_early', days: 17 })
+  })
+
+  it('names how far behind it lands', () => {
+    expect(forecastPhrase({ date, days_ahead: -4 })).toEqual({ key: 'app.today.forecast_late', days: 4 })
+  })
+
+  it('says so when it lands on the day', () => {
+    expect(forecastPhrase({ date, days_ahead: 0 })).toEqual({ key: 'app.today.forecast_on_time', days: 0 })
+  })
+
+  it('gives just the date when there is no deadline to measure against', () => {
+    expect(forecastPhrase({ date, days_ahead: null })).toEqual({ key: 'app.today.forecast', days: 0 })
+  })
+})
+
+describe('pickTodayHeadline', () => {
+  it('picks weight change (after - before) when narrative_source is computed', () => {
+    const view = sampleTodayView({
+      narrative_source: 'computed',
+      changes: [
+        { key: 'hrv_avg', domain_key: 'garmin', before: 53.8, after: 47.5, lo: 50, hi: 58, tone: 'bad' },
+        { key: 'weight', domain_key: 'weight', before: 87.0, after: 86.2, lo: null, hi: null, tone: 'good' },
+      ],
+    })
+    const h = pickTodayHeadline(view)
+    expect(h).toEqual({
+      kind: 'change',
+      key: 'weight',
+      domainKey: 'weight',
+      before: 87.0,
+      after: 86.2,
+      delta: -0.8,
+      tone: 'good',
+    })
+  })
+
+  it('falls back to first available change when weight is missing, and neutral when changes is empty', () => {
+    const noWeight = sampleTodayView({
+      narrative_source: 'computed',
+      changes: [{ key: 'hrv_avg', domain_key: 'garmin', before: 50, after: 55.2, lo: 48, hi: 60, tone: 'good' }],
+    })
+    expect(pickTodayHeadline(noWeight)).toMatchObject({ kind: 'change', key: 'hrv_avg', delta: 5.2 })
+
+    const noChanges = sampleTodayView({ narrative_source: 'computed', changes: [] })
+    expect(pickTodayHeadline(noChanges)).toEqual({ kind: 'neutral' })
+  })
+
+  it('preserves author text for digest narratives', () => {
+    const digest = sampleTodayView({
+      narrative_source: 'digest',
+      narrative: 'Неделя прошла ровно. Сон стабилизировался и шаги выросли.',
+    })
+    expect(pickTodayHeadline(digest)).toEqual({
+      kind: 'digest',
+      lead: 'Неделя прошла ровно.',
+      note: 'Сон стабилизировался и шаги выросли.',
+    })
+  })
+})
+
+describe('partitionAttention', () => {
+  it('surfaces block even when 4th in an 8-item list, keeps distinct warns visible, and separates info items', () => {
+    const items = [
+      { severity: 'info' as const, message: 'Инфо 1', domain: 'garmin' },
+      { severity: 'warn' as const, message: 'Витамин D ниже референса', domain: 'labs' },
+      { severity: 'info' as const, message: 'Инфо 2', domain: 'weight' },
+      { severity: 'block' as const, message: 'Критический сбой дозы', domain: 'glp1' },
+      { severity: 'note' as const, message: 'Наблюдение по сну', domain: 'garmin' },
+      { severity: 'warn' as const, message: 'Витамин B12 ниже референса', domain: 'labs' },
+      { severity: 'info' as const, message: 'Инфо 3', domain: 'labs' },
+      { severity: 'info' as const, message: 'Инфо 4', domain: null },
+    ]
+    const p = partitionAttention(items)
+    expect(p.blocks.map((x) => x.message)).toEqual(['Критический сбой дозы'])
+    // Distinct warnings with overlapping words ("ниже референса") must NOT be merged.
+    expect(p.warns.map((x) => x.message)).toEqual([
+      'Витамин D ниже референса',
+      'Витамин B12 ниже референса',
+    ])
+    expect(p.info).toHaveLength(5)
+  })
+})
+
+describe('isEmptyToday', () => {
+  it('returns true for a fresh empty database and false when weight history exists', () => {
+    const empty = sampleTodayView({
+      sync: [],
+      figures: [
+        { key: 'weight', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null },
+        { key: 'sleep_score', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null },
+      ],
+      changes: [],
+      feed: [],
+      goal: null,
+      latest_weight: null,
+    })
+    expect(isEmptyToday(empty)).toBe(true)
+
+    const weightOnlyHistory = {
+      ...empty,
+      latest_weight: { kg: 86.1, date: '2026-09-20' },
+    }
+    expect(isEmptyToday(weightOnlyHistory)).toBe(false)
+  })
+})

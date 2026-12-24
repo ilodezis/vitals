@@ -1,0 +1,97 @@
+[workspace]
+resolver = "2"
+members = [
+    "vitals-core",
+    "vitals-runtime",
+    "vitals-settings",
+    "vitals-media",
+    "vitals-integrations",
+    "vitals-security",
+    "vitals-weight",
+    "vitals-therapy",
+    "vitals-labs",
+    "vitals-care",
+    "vitals-garmin",
+    "vitals-fitness",
+    "vitals-notify",
+    "vitals-environment",
+    "vitals-signals",
+    "vitals-proactive",
+    "vitals-platform",
+    "vitals-scheduler",
+    "vitals-mcp",
+    "vitals-web",
+    "vitals-app",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "Elastic-2.0"
+
+[workspace.dependencies]
+vitals-core = { path = "vitals-core" }
+vitals-runtime = { path = "vitals-runtime" }
+vitals-settings = { path = "vitals-settings" }
+vitals-media = { path = "vitals-media" }
+vitals-integrations = { path = "vitals-integrations" }
+vitals-security = { path = "vitals-security" }
+vitals-weight = { path = "vitals-weight" }
+vitals-therapy = { path = "vitals-therapy" }
+vitals-labs = { path = "vitals-labs" }
+vitals-care = { path = "vitals-care" }
+vitals-garmin = { path = "vitals-garmin" }
+vitals-fitness = { path = "vitals-fitness" }
+vitals-notify = { path = "vitals-notify" }
+vitals-environment = { path = "vitals-environment" }
+vitals-signals = { path = "vitals-signals" }
+vitals-proactive = { path = "vitals-proactive" }
+vitals-platform = { path = "vitals-platform" }
+vitals-scheduler = { path = "vitals-scheduler" }
+vitals-mcp = { path = "vitals-mcp" }
+vitals-web = { path = "vitals-web" }
+async-trait = "0.1"
+axum = { version = "0.8", features = ["macros", "multipart"] }
+base64 = "0.23"
+bcrypt = "0.19"
+clap = { version = "4", features = ["derive", "env"] }
+croner = { version = "5.1", default-features = false, features = ["jiff"] }
+data-encoding = "2"
+flate2 = "1"
+futures = "0.3"
+hmac = "0.13"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+jiff = { version = "1.1", features = ["serde", "tzdb-bundle-always"] }
+libc = "0.2"
+mime_guess = "2"
+minijinja = { version = "3", features = ["serde"] }
+# TOTP provisioning QR codes (matrix only; SVG is rendered inline by twofa_service).
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
+rand = "0.10"
+redis = { version = "1.8", features = ["tokio-comp", "connection-manager"] }
+regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["json", "multipart", "rustls", "stream", "form", "query", "gzip", "deflate", "brotli", "cookies"] }
+# Dev/test-only QR decoder used to verify generated TOTP QR codes scan back.
+rqrr = { version = "0.11", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+rusqlite = { version = "0.43", features = ["backup", "bundled"] }
+zstd = "0.14.6"
+serde-saphyr = "3.1"
+sha1 = "0.11"
+sha2 = "0.11"
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "sqlite", "postgres", "json", "uuid"] }
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs", "process", "sync", "io-util"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["compression-gzip", "fs", "set-header", "cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

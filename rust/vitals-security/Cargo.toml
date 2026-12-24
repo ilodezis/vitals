@@ -1,0 +1,37 @@
+[package]
+name = "vitals-security"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+vitals-core = { workspace = true }
+vitals-runtime = { workspace = true }
+base64 = { workspace = true }
+bcrypt = { workspace = true }
+jiff = { workspace = true }
+data-encoding = { workspace = true }
+flate2 = { workspace = true }
+hmac = { workspace = true }
+qrcode = { workspace = true }
+rand = { workspace = true }
+serde = { workspace = true }
+# Parses/slices the raw COSE CBOR key py_webauthn stores in `passkeys.public_key`.
+serde_cbor_2 = "0.13"
+serde_json = { workspace = true }
+sha1 = { workspace = true }
+subtle = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+# webauthn-rs's engine. Used directly because Vitals stores/serves legacy flat
+# options JSON and raw COSE keys, and injects the challenge into the
+# verification state; the state types live in this crate.
+webauthn-rs-core = "0.6"
+
+[dev-dependencies]
+# Software P-256 authenticator for real ES256 registration/assertion tests.
+p256 = "0.14"
+rqrr = { workspace = true }
+sha2 = { workspace = true }
