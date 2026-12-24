@@ -13,6 +13,7 @@ use axum::routing::{delete, get, post};
 use axum::Router;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
+use std::io::Seek;
 use std::path::{Path as FsPath, PathBuf};
 
 use std::sync::{Arc, OnceLock};
@@ -1824,12 +1825,44 @@ async fn export_backup(
         Ok(c) => c,
         Err(e) => return core_error(e),
     };
-    let snapshot = match vitals_platform::data_portability_service::export_full(&mut conn).await {
+    // The history does not fit in memory, so the backup goes through an unnamed
+    // temporary file. A failure is still an error response, never a cut-off file.
+    let mut out = match tempfile::tempfile() {
+        Ok(file) => std::io::BufWriter::new(file),
+        Err(e) => return internal_settings_error("create backup file", e),
+    };
+    if let Err(e) = vitals_platform::data_portability_service::write_full(&mut conn, &mut out).await
+    {
+        return core_error(e);
+    }
+    drop(conn);
+    let rewound = out
+        .into_inner()
+        .map_err(std::io::IntoInnerError::into_error)
+        .and_then(|mut file| {
+            let length = file.stream_position()?;
+            file.rewind()?;
+            Ok((file, length))
+        });
+    let (file, length) = match rewound {
         Ok(v) => v,
-        Err(e) => return core_error(e),
+        Err(e) => return internal_settings_error("finish backup file", e),
     };
     let filename = format!("vitals_backup_{}.json", today_local().strftime("%Y%m%d"));
-    attachment_response(&snapshot, &filename)
+    match axum::response::Response::builder()
+        .status(StatusCode::OK)
+        .header(axum::http::header::CONTENT_TYPE, "application/json")
+        .header(axum::http::header::CONTENT_LENGTH, length)
+        .header(
+            axum::http::header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"{filename}\""),
+        )
+        .body(crate::static_files::file_body(tokio::fs::File::from_std(
+            file,
+        ))) {
+        Ok(resp) => resp,
+        Err(e) => internal_settings_error("build backup response", e),
+    }
 }
 
 fn attachment_response(body: &Value, filename: &str) -> Response {

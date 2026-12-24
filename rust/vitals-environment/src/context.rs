@@ -516,19 +516,12 @@ async fn nights_from_windows(
             },
         })
         .collect();
-    let min_start = specs.iter().map(|spec| spec.window.0).min();
-    let max_end = specs.iter().map(|spec| spec.window.1).max();
-    let all_rows = match (min_start, max_end) {
-        (Some(lo), Some(hi)) if lo < hi => load_rows(conn, station_id, lo, hi).await?,
-        _ => Vec::new(),
-    };
-
     let mut found = Vec::new();
+    // One night per read: a single read spanning every night would hold the
+    // station's whole sample history in memory.
     for spec in specs {
-        let start_idx = all_rows.partition_point(|r| r.ts < spec.window.0);
-        let end_idx = all_rows.partition_point(|r| r.ts < spec.window.1);
-        let slice = &all_rows[start_idx..end_idx];
-        let mut summary = queries::summarize(slice, spec.day, spec.window, &cfg, now);
+        let rows = load_rows(conn, station_id, spec.window.0, spec.window.1).await?;
+        let mut summary = queries::summarize(&rows, spec.day, spec.window, &cfg, now);
         summary.window.basis = Some(spec.basis.to_string());
         // A date with samples only in the afternoon has no night to report.
         if summary.samples > 0 {

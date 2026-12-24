@@ -577,6 +577,40 @@ async fn nights_keeps_the_newest_when_there_are_more_than_the_limit() {
     assert!(truncated);
 }
 
+#[tokio::test]
+async fn nights_over_a_range_read_archived_and_live_days_alike() {
+    let db = migrated_db().await;
+    let mut conn = db.acquire().await.expect("conn");
+    let archived = date(2026, 9, 20);
+    let live = date(2026, 9, 30);
+    for (day, count, co2) in [(archived, 3, 600), (live, 5, 900)] {
+        add_samples(
+            &mut conn,
+            spec(local(day, 2, 0), count)
+                .co2(co2)
+                .boot(&format!("b{}", day.strftime("%d"))),
+        )
+        .await
+        .expect("samples");
+    }
+    conn.commit().await.expect("commit");
+    assert!(vitals_environment::archive::archive_one(&mut conn, live)
+        .await
+        .expect("archive"));
+
+    let (found, _) = ctx::nights(&mut conn, None, None, None, Some("bedroom"))
+        .await
+        .expect("nights");
+
+    assert_eq!(
+        found
+            .iter()
+            .map(|n| (n.date, n.samples, n.co2.max))
+            .collect::<Vec<_>>(),
+        vec![(archived, 3, Some(600.0)), (live, 5, Some(900.0))]
+    );
+}
+
 // ── hours, as they go into an export ─────────────────────────────────────────
 
 #[tokio::test]

@@ -82,6 +82,7 @@ sha1 = "0.11"
 sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "sqlite", "postgres", "json", "uuid"] }
 subtle = "2"
+tempfile = "3.27"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "fs", "process", "sync", "io-util"] }
 tower = { version = "0.5", features = ["util"] }

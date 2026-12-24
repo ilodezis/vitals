@@ -297,6 +297,35 @@ async fn full_roundtrip_replace_is_stable() {
 }
 
 #[tokio::test]
+async fn backup_reads_large_tables_in_chunks_without_losing_rows() {
+    let mut env = common::setup().await;
+    // Several chunks of rows, the last one partial, with a gap in the ids.
+    env.conn
+        .execute_simple(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i < 1201) \
+             INSERT INTO garmin_intraday(id,series_type,ts,value,date,domain,source) \
+             SELECT i * 3,'stress','2026-04-01 00:00:00',i,'2026-04-01','garmin','garmin' FROM n",
+        )
+        .await
+        .unwrap();
+    env.conn.commit().await.unwrap();
+
+    let snap = export_full(&mut env.conn).await.unwrap();
+
+    let ids: Vec<i64> = snap["garmin_intraday"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_i64().unwrap())
+        .collect();
+    assert_eq!(ids, (1..=1201).map(|i| i * 3).collect::<Vec<_>>());
+    assert!(
+        !env.conn.is_in_transaction(),
+        "the backup must close the snapshot it opened"
+    );
+}
+
+#[tokio::test]
 async fn import_is_idempotent_and_preserves_fk_links() {
     let mut env = common::setup().await;
     seed(&mut env.conn).await;

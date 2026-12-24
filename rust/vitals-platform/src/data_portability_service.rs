@@ -17,6 +17,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
+use std::io::Write;
 use std::sync::LazyLock;
 
 use base64::Engine as _;
@@ -540,44 +541,106 @@ fn serialize_row(row: &DbRow, table: &TableInfo) -> Value {
     Value::Object(out)
 }
 
-/// Snapshot every table into `{table_name: [rows]}` plus a `metadata` head.
-/// Tables are walked in FK order; `app_settings` secret-ish rows are dropped.
-pub async fn export_full(conn: &mut Conn) -> CoreResult<Value> {
+/// Rows read per query while a backup is written, so memory does not grow with
+/// the length of the history.
+const EXPORT_CHUNK_ROWS: i64 = 500;
+/// Raw source payloads run to megabytes each.
+const RAW_PAYLOAD_CHUNK_ROWS: i64 = 20;
+
+fn write_error(e: impl fmt::Display) -> CoreError {
+    CoreError::Internal(format!("write backup: {e}"))
+}
+
+/// Write every table to `out` as `{table_name: [rows]}` behind a `metadata`
+/// head. Tables are walked in FK order; `app_settings` secret-ish rows are
+/// dropped. All reads see one state of the database.
+pub async fn write_full<W: Write>(conn: &mut Conn, out: &mut W) -> CoreResult<()> {
+    let own_snapshot = !conn.is_in_transaction();
+    if own_snapshot {
+        conn.begin_snapshot().await?;
+    }
+    let written = write_tables(conn, out).await;
+    if own_snapshot {
+        conn.rollback().await?;
+    }
+    written
+}
+
+async fn write_tables<W: Write>(conn: &mut Conn, out: &mut W) -> CoreResult<()> {
     let timezone = runtime_settings::env("VITALS_TIMEZONE")
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| "UTC".to_string());
-    let mut out = Map::new();
-    out.insert(
-        "metadata".to_string(),
-        json!({
-            "version": BACKUP_VERSION,
-            "kind": KIND_FULL,
-            "exported_at": util::datetime_iso_seconds(now_local()),
-            "timezone": timezone,
-            "excluded_tables": EXCLUDED_TABLES,
-        }),
-    );
+    let metadata = json!({
+        "version": BACKUP_VERSION,
+        "kind": KIND_FULL,
+        "exported_at": util::datetime_iso_seconds(now_local()),
+        "timezone": timezone,
+        "excluded_tables": EXCLUDED_TABLES,
+    });
+    out.write_all(b"{\"metadata\":").map_err(write_error)?;
+    serde_json::to_writer(&mut *out, &metadata).map_err(write_error)?;
 
     for table in ordered_tables() {
         if EXCLUDED_TABLES.contains(&table.name.as_str()) {
             continue;
         }
-        let rows = conn
-            .query_all(&format!("SELECT * FROM \"{}\"", table.name), vec![])
-            .await?;
-        let mut serialized: Vec<Value> = Vec::with_capacity(rows.len());
-        for row in &rows {
-            if table.name == "app_settings" {
-                let key = row.str("key").unwrap_or_default();
-                if is_secret_setting_key(&key) {
-                    continue;
-                }
-            }
-            serialized.push(serialize_row(row, table));
-        }
-        out.insert(table.name.clone(), Value::Array(serialized));
+        write!(out, ",\n\"{}\":[", table.name).map_err(write_error)?;
+        write_rows(conn, table, out).await?;
+        out.write_all(b"]").map_err(write_error)?;
     }
-    Ok(Value::Object(out))
+    out.write_all(b"}\n").map_err(write_error)
+}
+
+/// The rows of one table, comma separated: in `id` order a chunk at a time, or
+/// all at once for the few small tables without a numeric `id`.
+async fn write_rows<W: Write>(conn: &mut Conn, table: &TableInfo, out: &mut W) -> CoreResult<()> {
+    let by_id = table.column("id").is_some_and(|c| c.kind == ColKind::Int);
+    let chunk = if table.name == "raw_payloads" {
+        RAW_PAYLOAD_CHUNK_ROWS
+    } else {
+        EXPORT_CHUNK_ROWS
+    };
+    let mut after = i64::MIN;
+    let mut separator = "\n";
+    loop {
+        let rows = if by_id {
+            conn.query_all(
+                &format!(
+                    "SELECT * FROM \"{}\" WHERE id > ? ORDER BY id LIMIT ?",
+                    table.name
+                ),
+                params![after, chunk],
+            )
+            .await?
+        } else {
+            conn.query_all(&format!("SELECT * FROM \"{}\"", table.name), vec![])
+                .await?
+        };
+        for row in &rows {
+            if table.name == "app_settings"
+                && is_secret_setting_key(&row.str("key").unwrap_or_default())
+            {
+                continue;
+            }
+            out.write_all(separator.as_bytes()).map_err(write_error)?;
+            serde_json::to_writer(&mut *out, &serialize_row(row, table)).map_err(write_error)?;
+            separator = ",\n";
+        }
+        if !by_id || (rows.len() as i64) < chunk {
+            return Ok(());
+        }
+        after = rows
+            .last()
+            .and_then(|row| row.int("id"))
+            .ok_or_else(|| write_error(format!("row without id in {}", table.name)))?;
+    }
+}
+
+/// [`write_full`] collected into memory: for tests and small databases.
+pub async fn export_full(conn: &mut Conn) -> CoreResult<Value> {
+    let mut out = Vec::new();
+    write_full(conn, &mut out).await?;
+    serde_json::from_slice(&out).map_err(write_error)
 }
 
 // ── Full backup: import (replace) ────────────────────────────────────────────

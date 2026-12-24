@@ -16,6 +16,8 @@ services:
     environment:
       TZ: ${VITALS_TIMEZONE:-UTC}
       RUST_LOG: info
+      # glibc keeps one heap arena per busy thread; two are enough here.
+      MALLOC_ARENA_MAX: "2"
       VITALS_BACKUP_STATUS_DIR: /backups/status
       VITALS_ARCHIVE_SAMPLES: ${VITALS_ARCHIVE_SAMPLES:-1}
       VITALS_EMBEDDED_BACKUP: "1"

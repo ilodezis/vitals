@@ -157,17 +157,6 @@ async fn serve_file(
         Err(_) => return plain(StatusCode::NOT_FOUND, "Not Found"),
     };
     let mime = detect_mime(path);
-    let stream = futures::stream::try_unfold(file, |mut file| async move {
-        use tokio::io::AsyncReadExt;
-        let mut buf = vec![0u8; 64 * 1024];
-        let n = file.read(&mut buf).await?;
-        if n == 0 {
-            Ok::<Option<(Bytes, tokio::fs::File)>, std::io::Error>(None)
-        } else {
-            buf.truncate(n);
-            Ok(Some((Bytes::from(buf), file)))
-        }
-    });
     let mut builder = Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, mime)
@@ -185,8 +174,23 @@ async fn serve_file(
         builder = builder.header(header::CONTENT_DISPOSITION, "attachment");
     }
     builder
-        .body(Body::from_stream(stream))
+        .body(file_body(file))
         .unwrap_or_else(|_| crate::http_util::internal_error("Internal Server Error"))
+}
+
+/// A response body that reads `file` in chunks from its current position.
+pub(crate) fn file_body(file: tokio::fs::File) -> Body {
+    Body::from_stream(futures::stream::try_unfold(file, |mut file| async move {
+        use tokio::io::AsyncReadExt;
+        let mut buf = vec![0u8; 64 * 1024];
+        let n = file.read(&mut buf).await?;
+        if n == 0 {
+            Ok::<Option<(Bytes, tokio::fs::File)>, std::io::Error>(None)
+        } else {
+            buf.truncate(n);
+            Ok(Some((Bytes::from(buf), file)))
+        }
+    }))
 }
 
 /// Lexically validate a URL-supplied relative path. Only plain normal path

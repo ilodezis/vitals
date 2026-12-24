@@ -512,6 +512,26 @@ impl Conn {
         self.ensure_tx().await
     }
 
+    /// Start a transaction for a multi-query read that must see one state of the
+    /// database. Unlike [`Conn::begin`] it takes no write lock, so writers keep
+    /// going. A no-op inside an open transaction; end it with `rollback`.
+    pub async fn begin_snapshot(&mut self) -> CoreResult<()> {
+        if !self.in_tx {
+            let stmt = if self.is_postgres() {
+                "BEGIN ISOLATION LEVEL REPEATABLE READ"
+            } else {
+                "BEGIN"
+            };
+            // Close on cancellation even if BEGIN was still queued.
+            self.in_tx = true;
+            if let Err(e) = self.raw_execute_simple(stmt).await {
+                self.in_tx = false;
+                return Err(e);
+            }
+        }
+        Ok(())
+    }
+
     pub async fn commit(&mut self) -> CoreResult<()> {
         if !self.in_tx {
             // Autocommit-only or read-only connection: nothing to commit.
