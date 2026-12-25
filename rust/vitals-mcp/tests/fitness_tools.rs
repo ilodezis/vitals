@@ -211,6 +211,96 @@ async fn garmin_metrics_folding_rename_intraday_and_dates() {
 }
 
 #[tokio::test]
+async fn garmin_intraday_returns_a_whole_day_and_caps_beyond_it() {
+    let state = setup().await;
+    let day = Date::new(2026, 6, 10).unwrap();
+    let midnight = dt(day, 0, 0, 0);
+    // One real day: the night curves (about 2,000 samples) plus three whole-day
+    // curves sampled every three minutes.
+    let curves: [(&str, i64, i64); 5] = [
+        ("sleep_movement", 1000, 25),
+        ("sleep_spo2", 1000, 25),
+        ("heart_rate", 480, 180),
+        ("stress", 480, 180),
+        ("body_battery", 480, 180),
+    ];
+    let mut conn = state.db.acquire().await.expect("conn");
+    conn.begin().await.expect("begin");
+    for (series, count, step) in curves {
+        for i in 0..count {
+            let ts = midnight + (i * step).seconds();
+            conn.execute(
+                "INSERT INTO garmin_intraday (series_type, ts, value, date, domain, source, created_at, updated_at) \
+                 VALUES (?,?,?,?,?,?,?,?)",
+                vec![
+                    series.into(),
+                    SqlVal::DateTime(ts),
+                    SqlVal::Float(1.0),
+                    day.into(),
+                    "garmin".into(),
+                    "garmin_api".into(),
+                    SqlVal::DateTime(ts),
+                    SqlVal::DateTime(ts),
+                ],
+            )
+            .await
+            .expect("insert intraday");
+        }
+    }
+    conn.commit().await.expect("commit");
+    drop(conn);
+
+    let args = json!({"start_date": "2026-06-10", "end_date": "2026-06-10", "intraday": true});
+    let count_points = |out: &Value| -> usize {
+        out["intraday"]
+            .as_object()
+            .expect("intraday")
+            .values()
+            .map(|points| points.as_array().expect("points").len())
+            .sum()
+    };
+
+    let whole_day = expect_value(call(&state, "get_garmin_metrics", args.clone()).await);
+    assert_eq!(whole_day["intraday_truncated"], false);
+    assert_eq!(count_points(&whole_day), 3440);
+    assert_eq!(
+        whole_day["intraday"]["heart_rate"]
+            .as_array()
+            .and_then(|points| points.last())
+            .map(|point| point["ts"].clone()),
+        Some(json!("2026-06-10T23:57:00"))
+    );
+
+    let mut conn = state.db.acquire().await.expect("conn");
+    conn.begin().await.expect("begin");
+    for i in 0..1561_i64 {
+        let ts = midnight + (i * 25).seconds();
+        conn.execute(
+            "INSERT INTO garmin_intraday (series_type, ts, value, date, domain, source, created_at, updated_at) \
+             VALUES (?,?,?,?,?,?,?,?)",
+            vec![
+                "sleep_hr".into(),
+                SqlVal::DateTime(ts),
+                SqlVal::Float(1.0),
+                day.into(),
+                "garmin".into(),
+                "garmin_api".into(),
+                SqlVal::DateTime(ts),
+                SqlVal::DateTime(ts),
+            ],
+        )
+        .await
+        .expect("insert intraday");
+    }
+    conn.commit().await.expect("commit");
+    drop(conn);
+
+    let over = expect_value(call(&state, "get_garmin_metrics", args).await);
+    assert_eq!(over["intraday_truncated"], true);
+    assert_eq!(count_points(&over), 5000);
+}
+
+#[tokio::test]
 async fn garmin_activity_serialization_rounding_and_zones() {
     let state = setup().await;
     let today = today_local();

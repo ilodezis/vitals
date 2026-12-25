@@ -18,7 +18,9 @@ use super::common::{
 };
 use super::{core_error_outcome, ToolOutcome};
 
-const INTRADAY_POINT_CAP: usize = 1000;
+/// Must hold at least one full day: about 1,500 day samples and 2,000 night
+/// samples. The `get_garmin_metrics` description states the same number.
+const INTRADAY_POINT_CAP: usize = 5000;
 const SYNC_DAILY_LIMIT: i64 = 3;
 
 pub async fn dispatch(name: &str, args: &Value, state: &Arc<AppState>) -> Option<ToolOutcome> {
