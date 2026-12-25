@@ -7,5 +7,6 @@ pub mod digest_service;
 pub mod inbound;
 pub mod llm;
 pub mod nudges;
+pub mod plan_steps;
 pub mod skincare;
 pub mod util;

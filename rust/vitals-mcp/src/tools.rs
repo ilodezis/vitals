@@ -12,6 +12,7 @@ pub mod labs;
 pub mod nutrition;
 pub mod overview;
 pub mod photos;
+pub mod plan_steps;
 pub mod profile;
 pub mod records;
 pub mod resources;
@@ -78,6 +79,7 @@ async fn dispatch_impl(name: &str, args: &Value, state: &Arc<AppState>) -> Optio
         "add_photo" | "get_photos" => photos::dispatch(name, args, state).await,
         "log_note" | "get_notes" | "delete_record" | "get_timeline" | "get_milestones"
         | "save_event" | "save_milestone" => records::dispatch(name, args, state).await,
+        "get_plan_steps" | "save_plan_step" => plan_steps::dispatch(name, args, state).await,
         "get_alerts" | "manage_alerts" => alerts::dispatch(name, args, state).await,
         "get_signals" | "save_signal" => signals::dispatch(name, args, state).await,
         "get_environment" => environment::dispatch(name, args, state).await,

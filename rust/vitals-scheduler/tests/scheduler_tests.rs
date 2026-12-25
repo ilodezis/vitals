@@ -698,6 +698,7 @@ async fn register_all_jobs_default_schedules_match_python() {
             "hrt_reminders",
             "nudges",
             "nutrition_day_end",
+            "plan_steps",
             "raw_payload_sweep",
             "share_purge",
             "skincare_evening",
@@ -760,6 +761,7 @@ async fn register_all_jobs_default_schedules_match_python() {
         true,
     );
     check_cron("nudges", json!({"minute": 5}), 300, true);
+    check_cron("plan_steps", json!({"minute": "*/15"}), 300, true);
 
     let export = &jobs["garmin_weight_export"];
     assert_eq!(export.trigger, TriggerKind::Interval);
@@ -1144,6 +1146,7 @@ async fn wired_builtin_jobs_run_on_an_empty_db() {
         "skincare_morning",
         "skincare_evening",
         "nudges",
+        "plan_steps",
     ] {
         let outcome = run_job_once(&state, job_id).await.expect("job tick");
         assert_eq!(outcome, JobTickOutcome::Ran, "{job_id}");

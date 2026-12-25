@@ -26,7 +26,8 @@ import { durationText } from '@/lib/units'
 import { useClock } from '@/lib/useClock'
 import { corridorStatus, forecastPhrase, goalProgress, isEmptyToday, partitionAttention, pickTodayHeadline } from './derive'
 import { feedLine } from './feedLine'
-import type { AttentionItem, TodayFigure, TodayView, WeekChange } from './types'
+import type { AttentionItem, TodayFigure, TodayPhase, TodayView, WeekChange } from './types'
+import { PlanSteps } from './PlanSteps'
 import { useTodayView } from './useTodayView'
 import './today.css'
 
@@ -101,6 +102,9 @@ export default function TodayScreen() {
   const hrv = figureOf(view, 'hrv_avg')
   const battery = figureOf(view, 'body_battery_high')
   const calories = figureOf(view, 'calories')
+  const steps = figureOf(view, 'steps')
+  // While the weight is held, sleep takes the wide place and the scale steps back among the rest.
+  const phase = view.phase
   const trend = weight?.trend ?? null
   const flat = trend === null || Math.abs(trend) < 0.05
   const hrvStatus = corridorStatus(hrv?.value ?? null, hrv?.corridor ?? null)
@@ -235,7 +239,21 @@ export default function TodayScreen() {
       ) : (
         <>
           <div className="figs today-figs" style={{ '--figs': Math.max(shown - 1, 1) } as CSSProperties}>
-            {weight !== undefined && (
+            {phase !== null && sleep !== undefined && (
+              <ScreenLink screen="recovery" className="f f-weight">
+                <div className="fig-weight">
+                  <div className="fw-v">
+                    <Reading value={sleep.value} format={(n) => formatInt(n, lang)} />
+                  </div>
+                </div>
+                <div className="f-l">
+                  {t('today.metric_sleep_score')}
+                  {sleep.sleep_seconds !== null && <span className="f-age">{durationText(sleep.sleep_seconds / 60, t)}</span>}
+                </div>
+                {chevron}
+              </ScreenLink>
+            )}
+            {phase === null && weight !== undefined && (
               <ScreenLink screen="weight" sharedFigure className="f f-weight">
                 <div className="fig-weight">
                   <div className="fw-v" data-fig="weight">
@@ -268,7 +286,7 @@ export default function TodayScreen() {
                 {chevron}
               </ScreenLink>
             )}
-            {sleep !== undefined && (
+            {phase === null && sleep !== undefined && (
               <ScreenLink screen="recovery" className="f">
                 <FigureBody
                   value={<Reading value={sleep.value} format={(n) => formatInt(n, lang)} />}
@@ -305,6 +323,27 @@ export default function TodayScreen() {
                   value={<Reading value={battery.value} format={(n) => formatInt(n, lang)} />}
                   label={t('today.metric_body_battery_high')}
                   sub={battery.gained === null ? undefined : t('app.today.bb_gained', { value: formatSigned(battery.gained, lang, 0) })}
+                />
+                {chevron}
+              </ScreenLink>
+            )}
+            {steps !== undefined && (
+              <ScreenLink screen="recovery" className="f">
+                <FigureBody
+                  value={<Reading value={steps.value} format={(n) => formatInt(n, lang)} />}
+                  label={t('today.metric_steps')}
+                  sub={steps.baseline === null ? undefined : t('app.today.steps_usual', { value: formatInt(steps.baseline, lang) })}
+                />
+                {chevron}
+              </ScreenLink>
+            )}
+            {phase !== null && weight !== undefined && (
+              <ScreenLink screen="weight" className="f">
+                <FigureBody
+                  value={<Reading value={weight.value} format={(n) => formatNumber(n, lang)} />}
+                  unit={t('app.unit.kg')}
+                  label={t('app.today.latest_weight_label')}
+                  sub={weightAgeDays === 0 ? undefined : weightAgeDays === 1 ? t('app.yesterday_word').toLowerCase() : t('app.rail.days_ago', { n: weightAgeDays })}
                 />
                 {chevron}
               </ScreenLink>
@@ -411,6 +450,8 @@ export default function TodayScreen() {
                 </div>
               </div>
 
+              <PlanSteps className={hasUrgentAlerts ? 'o2' : 'o1'} steps={view.steps} today={view.date} />
+
               <Section className={hasUrgentAlerts ? 'o1' : 'o2'} title={t('app.today.attention_title')} meta={String(view.attention.length)}>
                 {view.attention.length === 0 ? (
                   <p className="sub empty-line">{t('today.attention_empty')}</p>
@@ -435,6 +476,11 @@ export default function TodayScreen() {
                 )}
               </Section>
 
+              {phase !== null ? (
+                <Section className="o4" title={t('app.today.hold_title')} meta={t('app.today.hold_meta', { min: formatCompact(phase.min_kg, lang), max: formatCompact(phase.max_kg, lang) })}>
+                  <HoldCard phase={phase} />
+                </Section>
+              ) : (
               <Section
                 className="o4"
                 title={t('app.today.goal_title')}
@@ -448,10 +494,30 @@ export default function TodayScreen() {
               >
                 {view.goal === null ? <p className="sub empty-line">{t('today.goal_empty')}</p> : <GoalCard goal={view.goal} />}
               </Section>
+              )}
             </div>
           </div>
         </>
       )}
+    </>
+  )
+}
+
+/** The corridor the weight is held in, with the weekly average on it: one reading proves nothing. */
+function HoldCard({ phase }: { phase: TodayPhase }) {
+  const { t, lang } = useT()
+  if (phase.average_kg === null) return <p className="sub empty-line">{t('today.said_nothing')}</p>
+  const axis = rangeAxis([phase.average_kg], { lo: phase.min_kg, hi: phase.max_kg })
+  return (
+    <>
+      <div className="goal-top">
+        <span className="gv">
+          {formatNumber(phase.average_kg, lang)}
+          <span className="u">{t('app.unit.kg')}</span>
+        </span>
+        <span className="sub">{t(`app.today.hold_${phase.status ?? 'in'}`)}</span>
+      </div>
+      <RangeBar value={phase.average_kg} lo={phase.min_kg} hi={phase.max_kg} min={axis.min} max={axis.max} tone={phase.status === 'in' ? 'good' : 'warn'} />
     </>
   )
 }

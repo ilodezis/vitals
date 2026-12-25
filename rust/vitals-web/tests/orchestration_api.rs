@@ -241,6 +241,8 @@ async fn today_shape_data_and_module_gate() {
             "latest_weight",
             "narrative",
             "narrative_source",
+            "phase",
+            "steps",
             "sync"
         ]
     );

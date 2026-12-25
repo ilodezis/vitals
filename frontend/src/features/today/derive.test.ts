@@ -10,6 +10,28 @@ import {
   splitNarrative,
 } from './derive'
 
+describe('holding the weight', () => {
+  const phase = { mode: 'maintain' as const, min_kg: 70, max_kg: 71, average_kg: 70.5, status: 'in' as const }
+
+  it('leads with recovery instead of the scale', () => {
+    expect(pickTodayHeadline(sampleTodayView())).toMatchObject({ key: 'weight' })
+    expect(pickTodayHeadline(sampleTodayView({ phase }))).toMatchObject({ key: 'hrv_avg' })
+  })
+
+  it('passes over a change of nothing', () => {
+    const row = { domain_key: 'garmin' as const, lo: null, hi: null, tone: '' as const }
+    const still = { ...row, key: 'sleep_score' as const, before: 84, after: 84 }
+    const moved = { ...row, key: 'body_battery_high' as const, before: 70, after: 74 }
+    expect(pickTodayHeadline(sampleTodayView({ phase, changes: [still, moved] }))).toMatchObject({ key: 'body_battery_high' })
+    expect(pickTodayHeadline(sampleTodayView({ phase, changes: [still] }))).toEqual({ kind: 'neutral' })
+  })
+
+  it('still says something when the scale is all there is', () => {
+    const changes = sampleTodayView().changes.filter((c) => c.key === 'weight')
+    expect(pickTodayHeadline(sampleTodayView({ phase, changes }))).toMatchObject({ key: 'weight' })
+  })
+})
+
 describe('splitNarrative', () => {
   it('sets the first sentence apart from the rest', () => {
     expect(splitNarrative('Вес 86,1 и уходит на 0,6 в неделю. Сон 82, но HRV ниже нормы.')).toEqual({

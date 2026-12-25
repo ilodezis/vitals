@@ -25,16 +25,18 @@ export type TodayHeadline =
   | { kind: 'neutral' }
 
 /** Pick the headline for Today: preserve authored digest text when present, or highlight one
- *  weekly-average observation (`after - before`) instead of enumerating all numbers. */
+ *  weekly-average observation (`after - before`) instead of enumerating all numbers. While the
+ *  weight is held, it is the last thing to lead with. */
 export function pickTodayHeadline(
-  view: Pick<TodayView, 'narrative' | 'narrative_source' | 'changes'>,
+  view: Pick<TodayView, 'narrative' | 'narrative_source' | 'changes'> & Partial<Pick<TodayView, 'phase'>>,
 ): TodayHeadline {
   if (view.narrative_source === 'digest' && view.narrative.trim() !== '') {
     const { lead, note } = splitNarrative(view.narrative)
     return { kind: 'digest', lead, note }
   }
   const weightRow = view.changes.find((c) => c.key === 'weight')
-  const picked = weightRow ?? view.changes[0]
+  const holding = view.phase !== null && view.phase !== undefined
+  const picked = holding ? pickRecoveryChange(view.changes) : (weightRow ?? view.changes[0])
   if (picked !== undefined) {
     return {
       kind: 'change',
@@ -47,6 +49,14 @@ export function pickTodayHeadline(
     }
   }
   return { kind: 'neutral' }
+}
+
+/** The change worth leading with while the weight is held: one past its usual noise, else any that
+ *  moved at all. The scale only when nothing else was measured. */
+function pickRecoveryChange(changes: readonly WeekChange[]): WeekChange | undefined {
+  const others = changes.filter((c) => c.key !== 'weight')
+  if (others.length === 0) return changes[0]
+  return others.find((c) => c.tone !== '') ?? others.find((c) => Math.abs(c.after - c.before) >= 0.05)
 }
 
 export interface AttentionPartition {
@@ -88,9 +98,9 @@ export function partitionAttention(items: readonly AttentionItem[]): AttentionPa
 
 /** True only when the account has no tracked data or history at all (fresh database). */
 export function isEmptyToday(
-  view: Pick<TodayView, 'latest_weight' | 'figures' | 'changes' | 'feed' | 'sync' | 'goal'>,
+  view: Pick<TodayView, 'latest_weight' | 'figures' | 'changes' | 'feed' | 'sync' | 'goal'> & Partial<Pick<TodayView, 'steps'>>,
 ): boolean {
-  if (view.latest_weight !== null) return false
+  if (view.latest_weight !== null || (view.steps?.length ?? 0) > 0) return false
   if (view.figures.some((f) => f.value !== null)) return false
   if (view.changes.length > 0 || view.feed.length > 0 || view.sync.length > 0 || view.goal !== null) {
     return false

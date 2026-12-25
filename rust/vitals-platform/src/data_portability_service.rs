@@ -311,7 +311,13 @@ fn unquote_ident(raw: &str) -> String {
 
 fn parse_schema_tables() -> Vec<TableInfo> {
     let mut tables: Vec<TableInfo> = Vec::new();
-    for stmt in vitals_core::migrate::split_sql(SQLITE_SCHEMA) {
+    // The frozen baseline, then the tables added since that belong in a backup.
+    let statements = vitals_core::migrate::split_sql(SQLITE_SCHEMA)
+        .into_iter()
+        .chain(vitals_core::migrate::split_sql(
+            vitals_core::migrate::PLAN_STEPS_SQLITE,
+        ));
+    for stmt in statements {
         let trimmed = stmt.trim();
         if !trimmed.to_uppercase().starts_with("CREATE TABLE ") {
             continue;

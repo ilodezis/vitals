@@ -24,8 +24,8 @@ use vitals_signals::signals_service::{self, ParseFuture, Parser, Signal};
 use crate::day_plan;
 use crate::digest_service;
 use crate::llm::{llm_client, Llm};
-use crate::skincare;
 use crate::util::{id_string, py_g, scalar_str, truthy};
+use crate::{plan_steps, skincare};
 
 pub const DOMAIN: &str = "signals";
 pub const SOURCE: &str = "telegram";
@@ -33,6 +33,7 @@ pub const SOURCE: &str = "telegram";
 pub const CB_MISPARSE: &str = "mis:";
 pub const CB_CONTEXT: &str = "ctx:";
 pub const CB_SKINCARE: &str = skincare::CB_PREFIX;
+pub const CB_STEP: &str = plan_steps::CB_PREFIX;
 
 pub const COMMAND_REPLY: &str = "Утром приношу разбор, вечером — итог дня.\n\nПиши обычным текстом, как есть: «голова раскалывается», «кофе в 22», «сил совсем нет» — запишу и учту в разборах.\n\nВес, уколы и еду вноси в приложении — здесь их нет.";
 
@@ -116,7 +117,7 @@ pub async fn handle_update_with(
             .filter(|v| truthy(v))
             .map(scalar_str)
             .unwrap_or_default();
-        if !enabled && !data.starts_with(CB_SKINCARE) {
+        if !enabled && !data.starts_with(CB_SKINCARE) && !data.starts_with(CB_STEP) {
             ack_callback(callback, notifier, "Бот выключен").await;
             tracing::info!("ignoring tap: bot is switched off");
             return Ok(());
@@ -222,6 +223,7 @@ async fn handle_callback(
     let mut toast = String::new();
     let mut answered: Option<(Date, String)> = None;
     let mut ticked: Option<(Date, String)> = None;
+    let mut step_text: Option<String> = None;
     if let Some(batch_id) = data.strip_prefix(CB_MISPARSE) {
         let changed = signals_service::mark_misparse(conn, batch_id).await?;
         toast = if changed > 0 {
@@ -239,6 +241,13 @@ async fn handle_callback(
             ticked = Some((on_date, slot));
             toast = applied_toast;
         }
+    } else if data.starts_with(CB_STEP) {
+        if let Some((applied_toast, text)) =
+            plan_steps::apply_tap(conn, &data, now_local().date()).await?
+        {
+            toast = applied_toast;
+            step_text = Some(text);
+        }
     }
 
     ack_callback(callback, notifier, &toast).await;
@@ -252,6 +261,13 @@ async fn handle_callback(
         .get("message")
         .and_then(Value::as_object)
         .and_then(|m| id_string(m.get("message_id")));
+    if let (Some(notifier), Some(text), Some(message_id)) =
+        (notifier, step_text, message_id.as_deref())
+    {
+        if let Err(err) = notifier.edit(message_id, &text, None).await {
+            tracing::warn!(message_id, error = %err, "could not redraw plan step message");
+        }
+    }
     if let (Some(notifier), Some((on_date, slot)), Some(message_id)) =
         (notifier, ticked, message_id)
     {

@@ -6,6 +6,7 @@ use vitals_core::errors::CoreError;
 use vitals_runtime::AppState;
 use vitals_settings::modules_service::{self, ModuleToggleError};
 use vitals_settings::profile_store;
+use vitals_settings::weight_phase::{self, WeightPhase};
 
 use super::common::{describe_value, fmt_num, opt_f64, opt_i64, opt_str, opt_str_list};
 use super::{core_error_outcome, ToolOutcome};
@@ -34,6 +35,7 @@ pub async fn get_user_profile(state: &Arc<AppState>) -> Result<Value, CoreError>
     let mut conn = state.db.acquire().await?;
     let profile = profile_store::read_profile(&mut conn).await?;
     let nutrition = profile_store::read_nutrition_goals(&mut conn).await?;
+    let phase = weight_phase::get(&mut conn).await?;
     let cfg = state.config();
 
     let goals_raw = profile.get("user_goals").cloned().unwrap_or_default();
@@ -78,6 +80,7 @@ pub async fn get_user_profile(state: &Arc<AppState>) -> Result<Value, CoreError>
         "timezone": timezone,
         "goals": goals,
         "program": program,
+        "weight_phase": phase.to_json(),
         "nutrition_goals": {
             "protein_target_g": protein,
             "calories_min": cal_min,
@@ -122,6 +125,30 @@ async fn update_user_profile(args: &Value, state: &Arc<AppState>) -> ToolOutcome
     let calories_max = match opt_i64(args, "calories_max") {
         Ok(v) => v,
         Err(out) => return out,
+    };
+
+    let phase_mode = match opt_str(args, "weight_phase") {
+        Ok(v) => v,
+        Err(out) => return out,
+    };
+    let (weight_min_kg, weight_max_kg) = match (
+        opt_f64(args, "weight_min_kg"),
+        opt_f64(args, "weight_max_kg"),
+    ) {
+        (Ok(min), Ok(max)) => (min, max),
+        (Err(out), _) | (_, Err(out)) => return out,
+    };
+    if phase_mode.is_none() && (weight_min_kg.is_some() || weight_max_kg.is_some()) {
+        return ToolOutcome::Value(json!({
+            "error": "weight_min_kg and weight_max_kg go with weight_phase=\"maintain\""
+        }));
+    }
+    let phase = match phase_mode
+        .map(|mode| WeightPhase::new(&mode, weight_min_kg, weight_max_kg))
+        .transpose()
+    {
+        Ok(phase) => phase,
+        Err(e) => return core_error_outcome(e),
     };
 
     let cfg = state.config();
@@ -238,7 +265,13 @@ async fn update_user_profile(args: &Value, state: &Arc<AppState>) -> ToolOutcome
             return core_error_outcome(e);
         }
     }
-    if written.is_empty() {
+    if let Some(phase) = &phase {
+        if let Err(e) = vitals_therapy::glp1_service::change_weight_phase(&mut conn, phase).await {
+            let _ = conn.rollback().await;
+            return core_error_outcome(e);
+        }
+    }
+    if written.is_empty() && phase.is_none() {
         let _ = conn.rollback().await;
         return ToolOutcome::Value(json!({
             "error": "nothing to change — pass at least one field"

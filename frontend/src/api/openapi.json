@@ -7764,6 +7764,288 @@
         "title": "PeriodWindow",
         "type": "object"
       },
+      "PlanStep": {
+        "description": "A dated step of the owner's plan. ``due`` once its date has come and the step it\nwaits for is closed.",
+        "properties": {
+          "after_step_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Step Id"
+          },
+          "closed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed On"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string",
+            "format": "date"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "due": {
+            "title": "Due",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "remind_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string",
+            "enum": [
+              "open",
+              "done",
+              "cancelled"
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "waiting_for": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting For"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "remind_at",
+          "domain",
+          "title",
+          "note",
+          "status",
+          "after_step_id",
+          "waiting_for",
+          "due",
+          "days_left",
+          "closed_on"
+        ],
+        "title": "PlanStep",
+        "type": "object"
+      },
+      "PlanStepCreate": {
+        "properties": {
+          "after_step_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Step Id"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string",
+            "default": "timeline"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "remind_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind At"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "date"
+        ],
+        "title": "PlanStepCreate",
+        "type": "object"
+      },
+      "PlanStepList": {
+        "properties": {
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PlanStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "title": "PlanStepList",
+        "type": "object"
+      },
+      "PlanStepUpdate": {
+        "properties": {
+          "after_step_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Step Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Domain"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "postpone_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postpone Days"
+          },
+          "remind_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remind At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "done",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "PlanStepUpdate",
+        "type": "object"
+      },
       "Point": {
         "properties": {
           "co2_max": {
@@ -9301,6 +9583,9 @@
           "username": {
             "title": "Username",
             "type": "string"
+          },
+          "weight_phase": {
+            "$ref": "#/components/schemas/WeightPhase"
           }
         },
         "required": [
@@ -9314,7 +9599,8 @@
           "garmin",
           "mcp",
           "security",
-          "proactive"
+          "proactive",
+          "weight_phase"
         ],
         "title": "SettingsView",
         "type": "object"
@@ -11998,6 +12284,7 @@
               "sleep_score",
               "hrv_avg",
               "body_battery_high",
+              "steps",
               "calories"
             ],
             "title": "Key",
@@ -12047,6 +12334,62 @@
           "gained"
         ],
         "title": "TodayFigure",
+        "type": "object"
+      },
+      "TodayPhase": {
+        "description": "The corridor the weight is held in and where its weekly average sits.",
+        "properties": {
+          "average_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Kg"
+          },
+          "max_kg": {
+            "title": "Max Kg",
+            "type": "number"
+          },
+          "min_kg": {
+            "title": "Min Kg",
+            "type": "number"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string",
+            "enum": [
+              "maintain"
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "below",
+                  "in",
+                  "above"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "mode",
+          "min_kg",
+          "max_kg",
+          "average_kg",
+          "status"
+        ],
+        "title": "TodayPhase",
         "type": "object"
       },
       "TodayView": {
@@ -12116,6 +12459,23 @@
             "title": "Narrative Source",
             "type": "string"
           },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayPhase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PlanStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
           "sync": {
             "items": {
               "$ref": "#/components/schemas/SyncStamp"
@@ -12134,7 +12494,9 @@
           "feed",
           "attention",
           "goal",
-          "latest_weight"
+          "latest_weight",
+          "phase",
+          "steps"
         ],
         "title": "TodayView",
         "type": "object"
@@ -12801,6 +13163,87 @@
           "target_kg"
         ],
         "title": "WeightPaceGoal",
+        "type": "object"
+      },
+      "WeightPhase": {
+        "description": "What the weight is meant to do: move toward a goal, or stay inside a corridor.",
+        "properties": {
+          "max_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Kg"
+          },
+          "min_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Kg"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string",
+            "enum": [
+              "goal",
+              "maintain"
+            ]
+          }
+        },
+        "required": [
+          "mode",
+          "min_kg",
+          "max_kg"
+        ],
+        "title": "WeightPhase",
+        "type": "object"
+      },
+      "WeightPhaseUpdate": {
+        "properties": {
+          "max_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Kg"
+          },
+          "min_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Kg"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string",
+            "enum": [
+              "goal",
+              "maintain"
+            ]
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "WeightPhaseUpdate",
         "type": "object"
       },
       "WeightPoint": {
@@ -19055,6 +19498,68 @@
         ]
       }
     },
+    "/api/v1/settings/weight-phase": {
+      "post": {
+        "description": "Hold the weight in a corridor or go back to moving toward a goal.",
+        "operationId": "update_weight_phase",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeightPhaseUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthenticatedBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Weight Phase",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/v1/share": {
       "get": {
         "description": "The doctor reports management dashboard.",
@@ -20249,6 +20754,256 @@
           }
         },
         "summary": "Update Skincare Product"
+      }
+    },
+    "/api/v1/steps": {
+      "get": {
+        "description": "The dated steps of the owner's plan, soonest first.",
+        "operationId": "read_steps",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "done",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanStepList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthenticatedBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Steps"
+      },
+      "post": {
+        "description": "Add a dated step to the plan.",
+        "operationId": "create_step",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanStepCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanStep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthenticatedBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Step"
+      }
+    },
+    "/api/v1/steps/{step_id}": {
+      "patch": {
+        "description": "Edit a step, move it by ``postpone_days`` or set its status.",
+        "operationId": "update_step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanStepUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanStep"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthenticatedBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Step"
+      },
+      "delete": {
+        "description": "Delete a step; the ones waiting for it stop waiting.",
+        "operationId": "delete_step",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthenticatedBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Step"
       }
     },
     "/api/v1/supplements": {

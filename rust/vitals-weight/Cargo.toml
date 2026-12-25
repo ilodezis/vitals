@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 vitals-core = { workspace = true }
+vitals-settings = { workspace = true }
 vitals-media = { workspace = true }
 vitals-integrations = { workspace = true }
 async-trait = { workspace = true }

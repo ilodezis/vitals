@@ -4,6 +4,7 @@ use jiff::civil::Date;
 use jiff::ToSpan;
 use vitals_core::errors::CoreError;
 use vitals_core::DbRowHelpers;
+use vitals_settings::weight_phase::{self, WeightPhase};
 use vitals_therapy::glp1_service::{
     self, InjectionInput, PLATEAU_ALERT_KEY, PLATEAU_SLOPE_THRESHOLD,
 };
@@ -327,6 +328,52 @@ async fn plateau_needs_two_weigh_ins_inside_window() {
         .await
         .unwrap();
     assert!(result.is_none());
+}
+
+#[tokio::test]
+async fn three_weigh_ins_are_not_enough_for_a_plateau() {
+    let (_db, mut conn) = common::setup().await;
+    let start = d(2026, 5, 1);
+    seed_phase_and_weights(&mut conn, &[(4, 88.0), (11, 88.4), (16, 88.1)], start).await;
+    let today = start + 19.days();
+    assert!(glp1_service::evaluate_plateau(&mut conn, Some(today))
+        .await
+        .unwrap()
+        .is_none());
+
+    // A fourth reading is enough once the readings cover two weeks.
+    common::log_weight(&mut conn, start + 19.days(), 88.2).await;
+    assert!(glp1_service::evaluate_plateau(&mut conn, Some(today))
+        .await
+        .unwrap()
+        .is_some());
+}
+
+#[tokio::test]
+async fn holding_the_weight_on_purpose_is_not_a_plateau() {
+    let (_db, mut conn) = common::setup().await;
+    let start = d(2026, 5, 1);
+    seed_phase_and_weights(
+        &mut conn,
+        &[(0, 88.0), (7, 88.0), (14, 88.0), (18, 88.0)],
+        start,
+    )
+    .await;
+    let today = start + 18.days();
+    assert!(glp1_service::refresh_plateau_alert(&mut conn, Some(today))
+        .await
+        .unwrap()
+        .is_some());
+
+    let hold = WeightPhase::new("maintain", Some(87.0), Some(89.0)).unwrap();
+    weight_phase::set(&mut conn, &hold).await.unwrap();
+    glp1_service::refresh_plateau_alert(&mut conn, Some(today))
+        .await
+        .unwrap();
+    let active = vitals_core::alerts_service::list_active(&mut conn, Some("glp1"))
+        .await
+        .unwrap();
+    assert!(active.is_empty());
 }
 
 #[tokio::test]

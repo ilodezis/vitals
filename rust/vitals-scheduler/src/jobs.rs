@@ -294,6 +294,15 @@ pub fn register_all_jobs(settings: Option<&Value>) {
         true,
     ));
 
+    // Reminders about plan steps, each at the time set on the step.
+    specs.push(build_builtin(
+        "plan_steps",
+        TriggerKind::Cron,
+        kwargs(json!({"minute": "*/15"})),
+        300,
+        true,
+    ));
+
     // Environment station jobs — registered only when station URL configured.
     if !env_station_url().is_empty() {
         let poll_seconds = env_poll_seconds();
@@ -401,6 +410,9 @@ pub async fn run_builtin(
                 .map_err(|e| e.to_string())
         }
         "nudges" => vitals_proactive::nudges::nudges_job(&state.db, Some(&state.redis))
+            .await
+            .map_err(|e| e.to_string()),
+        "plan_steps" => vitals_proactive::plan_steps::remind_job(&state.db)
             .await
             .map_err(|e| e.to_string()),
         "weekly_digest" => weekly_digest(&state).await,

@@ -26,8 +26,8 @@ original files, which are no longer in this repository.
 | `vitals-proactive` | proactive brief/plan/inbound/nudges/skincare + digest_service |
 | `vitals-platform` | today, milestones, charts/chart_data/custom_charts, share/share_chart, reports, data_portability, nav_status, conflict_service, raw photo helpers |
 | `vitals-scheduler` | scheduler framework, runtime locks/heartbeats, job registry, job wiring |
-| `vitals-mcp` | MCP JSON-RPC/streamable HTTP server at `/mcp/`, OAuth-protected access, the consolidated 45-tool surface + 2 resources + 1 prompt (generated manifest in `src/assets/tools.json`) |
-| `vitals-web` | axum app: auth pages (bcrypt/TOTP/passkeys), OAuth authorize/token, middleware (CSRF/CSP/gzip/cache), `/api/v1/*` (144 routes), SPA shell, static/uploads, health, external API, telegram webhook, public share report, templates |
+| `vitals-mcp` | MCP JSON-RPC/streamable HTTP server at `/mcp/`, OAuth-protected access, the consolidated 47-tool surface + 2 resources + 1 prompt (generated manifest in `src/assets/tools.json`) |
+| `vitals-web` | axum app: auth pages (bcrypt/TOTP/passkeys), OAuth authorize/token, middleware (CSRF/CSP/gzip/cache), `/api/v1/*` (149 routes), SPA shell, static/uploads, health, external API, telegram webhook, public share report, templates |
 | `vitals-app` | binary `vitals`: CLI subcommands (serve, migration, snapshot, verification and import), startup seeding, wiring everything |
 
 ## DB conventions (important)

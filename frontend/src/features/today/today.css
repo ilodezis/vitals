@@ -175,3 +175,15 @@
   background: var(--surface);
   color: var(--fg);
 }
+
+/* The plan: a step's words open its form, the two quick answers sit on the right. */
+.row.step { grid-template-columns: minmax(0, 1fr) auto; }
+.step-main { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.step-main .t, .step-main .m { overflow-wrap: anywhere; }
+.step-main .m.warn { color: var(--warn); }
+.step.waiting .t { color: var(--fg-2); font-weight: 400; }
+
+/* An odd number of figures under the wide one leaves the last alone in its row: let it have it. */
+@container app (max-width: 767.98px) {
+  .today-figs > :last-child:nth-child(even) { grid-column: 1 / -1; }
+}

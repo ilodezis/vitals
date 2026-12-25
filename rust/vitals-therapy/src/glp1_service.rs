@@ -8,19 +8,24 @@ use jiff::ToSpan;
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
 use vitals_core::alerts_service;
-use vitals_core::analytics::{fit_trend, Point};
+use vitals_core::analytics::{exclude_ranges, fit_trend, Point};
 use vitals_core::conflict_engine;
 use vitals_core::db::{Conn, DbRow, DbRowHelpers, SqlVal};
 use vitals_core::enums::{Domain, Severity, INJECTION_SITES};
 use vitals_core::errors::{CoreError, CoreResult};
 use vitals_core::i18n;
 use vitals_core::timeutils::{db_now, today_local};
+use vitals_settings::weight_phase;
 use vitals_weight::weight_service;
 
 pub const PLATEAU_ALERT_KEY: &str = "glp1.plateau";
 pub const PLATEAU_MIN_DAYS: i64 = 14;
 pub const PLATEAU_SLOPE_THRESHOLD: f64 = -0.1;
 pub const PLATEAU_WINDOW_DAYS: i64 = 28;
+/// A slope through fewer weigh-ins, or through a shorter stretch, is day-to-day
+/// water rather than a plateau.
+pub const PLATEAU_MIN_WEIGH_INS: usize = 4;
+pub const PLATEAU_MIN_SPAN_DAYS: i64 = 14;
 
 // ── Injections ────────────────────────────────────────────────────────────────
 
@@ -642,8 +647,12 @@ pub async fn delete_side_effect(conn: &mut Conn, effect_id: i64) -> CoreResult<b
 
 // ── Plateau detection ─────────────────────────────────────────────────────────
 
-/// Pure read: is the current dose plateaued?
+/// Pure read: is the current dose plateaued? Never while the weight is being
+/// held on purpose.
 pub async fn evaluate_plateau(conn: &mut Conn, on_date: Option<Date>) -> CoreResult<Option<Value>> {
+    if weight_phase::get(conn).await?.is_maintain() {
+        return Ok(None);
+    }
     let today = on_date.unwrap_or_else(today_local);
     let Some(phase) = active_dose_phase(conn, Some(today)).await? else {
         return Ok(None);
@@ -657,7 +666,15 @@ pub async fn evaluate_plateau(conn: &mut Conn, on_date: Option<Date>) -> CoreRes
         weight_service::list_active_weights(conn, Some(window_start), Some(today)).await?;
     let points: Vec<Point> = weights.iter().map(|w| (w.date, w.weight_kg)).collect();
     let ranges = weight_service::noise_ranges(conn).await?;
-    let Some(trend) = fit_trend(&points, Some(&ranges)) else {
+    let points = exclude_ranges(&points, &ranges);
+    let span_days = match (points.first(), points.last()) {
+        (Some(first), Some(last)) => i64::from((last.0 - first.0).get_days()),
+        _ => 0,
+    };
+    if points.len() < PLATEAU_MIN_WEIGH_INS || span_days < PLATEAU_MIN_SPAN_DAYS {
+        return Ok(None);
+    }
+    let Some(trend) = fit_trend(&points, None) else {
         return Ok(None);
     };
     if trend.slope_per_week() >= PLATEAU_SLOPE_THRESHOLD {
@@ -728,6 +745,19 @@ pub async fn refresh_plateau_alert(
         return Ok(Some(row));
     }
     alerts_service::resolve_by_key(conn, PLATEAU_ALERT_KEY, "").await
+}
+
+/// Switch the weight phase and re-judge the plateau at once, so holding the
+/// weight does not leave yesterday's alert hanging until the morning job.
+pub async fn change_weight_phase(
+    conn: &mut Conn,
+    phase: &weight_phase::WeightPhase,
+) -> CoreResult<()> {
+    weight_phase::set(conn, phase).await?;
+    if phase.is_maintain() {
+        alerts_service::resolve_by_key(conn, PLATEAU_ALERT_KEY, "").await?;
+    }
+    Ok(())
 }
 
 /// Daily plateau job body (the scheduler owns the transaction).

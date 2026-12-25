@@ -4662,6 +4662,7 @@ dependencies = [
  "vitals-core",
  "vitals-integrations",
  "vitals-media",
+ "vitals-settings",
 ]
 
 [[package]]

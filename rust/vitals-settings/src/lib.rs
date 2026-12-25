@@ -8,6 +8,7 @@
 //! * [`profile_store`] — profile/nutrition overrides in `app_settings` + runtime
 //!   overlay (`read`, `load`, `save`, `read_profile`, `read_nutrition_goals`,
 //!   `apply_profile`, `apply_nutrition_goals`).
+//! * [`weight_phase`] — whether the weight is moving to a goal or held in a corridor.
 //! * [`prefs`] — proactive settings JSON (`get_prefs(conn).await?` returns a
 //!   `serde_json::Value` object, `set_prefs`, `sanitize`, `routine_today`,
 //!   `bot_enabled`).
@@ -20,6 +21,7 @@ pub mod modules_service;
 pub mod notifications;
 pub mod prefs;
 pub mod profile_store;
+pub mod weight_phase;
 
 mod store;
 mod util;

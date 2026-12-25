@@ -339,6 +339,11 @@ pub fn header_blocks_on(ctx: &Value, on_date: Option<Date>) -> Vec<Block> {
         wparts.push(format!("тренд {slope:+.2} кг/нед"));
     }
     if !wparts.is_empty() {
+        let phase = as_map(weight.get("phase"), &empty);
+        if let (Some(min_kg), Some(max_kg)) = (non_null(phase, "min_kg"), non_null(phase, "max_kg"))
+        {
+            wparts.push(format!("держим {}–{}", num_text(min_kg), num_text(max_kg)));
+        }
         let mut line = wparts.join(" · ");
         // A noise marker means the scale is lying in a known direction, so the
         // trend must never be printed bare next to it.

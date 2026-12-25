@@ -22,7 +22,8 @@ use vitals_garmin::models::GarminDaily;
 use vitals_proactive::{brief, day_plan};
 use vitals_runtime::RedisHandle;
 use vitals_settings::modules_service::EnabledModules;
-use vitals_signals::{signals_service, timeline_service};
+use vitals_settings::weight_phase::{self, WeightPhase};
+use vitals_signals::{plan_steps_service, signals_service, timeline_service};
 use vitals_weight::weight_service;
 
 use crate::milestones_service;
@@ -428,6 +429,8 @@ pub async fn collect(
         .unwrap_or_else(|| json!({}));
     let series = weight_service::chart_series(conn, None, false, false, true, None).await?;
 
+    let phase = weight_phase::get(conn).await?;
+
     // ── Key figures ─────────────────────────────────────────────────────────
     let trend = util::as_f64(weight.get("trend_kg_per_week"));
     let mut figures: Vec<Value> = Vec::new();
@@ -441,6 +444,9 @@ pub async fn collect(
     ));
     if let Some(f) = figures.last_mut() {
         f["trend"] = json!(trend);
+        if let WeightPhase::Maintain { min_kg, max_kg } = phase {
+            f["corridor"] = json!({"lo": min_kg, "hi": max_kg});
+        }
     }
     for key in RECOVERY_KEYS {
         let mut extra = Map::new();
@@ -473,6 +479,12 @@ pub async fn collect(
         figure["baseline_sd"] = spread.map(|v| json!(v)).unwrap_or(Value::Null);
         figure["corridor"] = corridor(base, spread).unwrap_or(Value::Null);
         figures.push(figure);
+    }
+
+    if phase.is_maintain() {
+        figures.push(steps_figure(&daily, today));
+        // The scale is not the news while the weight is held: recovery leads.
+        figures.rotate_left(1);
     }
 
     let mut calories: Option<f64> = None;
@@ -516,6 +528,9 @@ pub async fn collect(
             ma7,
             None,
         ));
+        if let (Some(status), Some(row)) = (phase.status(ma7), changes.last_mut()) {
+            row["tone"] = json!(if status == "in" { "" } else { "bad" });
+        }
     }
 
     let this_week: Vec<&GarminDaily> = daily
@@ -684,6 +699,14 @@ pub async fn collect(
             }));
         }
     }
+    let held_at = ma7.or_else(|| util::as_f64(weight.get("latest_kg")));
+    if let Some(note) = corridor_note(&phase, held_at) {
+        attention.push(json!({
+            "severity": Severity::Info.as_str(),
+            "message": note,
+            "domain": "weight",
+        }));
+    }
     attention.sort_by_key(|item| {
         rank(
             item.get("severity")
@@ -699,6 +722,18 @@ pub async fn collect(
         _ => None,
     };
 
+    // A goal to lose more is on hold while the weight is held.
+    let goal = if phase.is_maintain() {
+        Value::Null
+    } else {
+        goal(conn, &series, trend, today).await?
+    };
+    let steps: Vec<Value> = plan_steps_service::agenda(conn, today)
+        .await?
+        .iter()
+        .map(|view| view.to_json(today))
+        .collect();
+
     Ok(json!({
         "date": util::date_str(today),
         "now": vitals_core::timeutils::format_iso_dt(now_local(), false, true),
@@ -709,9 +744,62 @@ pub async fn collect(
         "changes": changes.into_iter().take(4).collect::<Vec<_>>(),
         "feed": feed,
         "attention": attention,
-        "goal": goal(conn, &series, trend, today).await?,
+        "goal": goal,
+        "phase": phase_view(&phase, held_at),
+        "steps": steps,
         "latest_weight": latest_weight,
     }))
+}
+
+/// Today's steps so far, against the mean of the last seven finished days.
+fn steps_figure(daily: &[GarminDaily], today: Date) -> Value {
+    let now = daily.iter().find(|r| r.date == today).and_then(|r| r.steps);
+    let week: Vec<f64> = daily
+        .iter()
+        .filter(|r| (1..=7).contains(&(today - r.date).get_days()))
+        .filter_map(|r| r.steps.map(|v| v as f64))
+        .collect();
+    let mut figure = raw_figure("steps", json!(now), Map::new());
+    if !week.is_empty() {
+        let mean = week.iter().sum::<f64>() / week.len() as f64;
+        figure["baseline"] = json!(mean.round());
+    }
+    figure
+}
+
+/// The corridor and where the weekly mean sits in it, or null on the way to a goal.
+fn phase_view(phase: &WeightPhase, kg: Option<f64>) -> Value {
+    let WeightPhase::Maintain { min_kg, max_kg } = *phase else {
+        return Value::Null;
+    };
+    json!({
+        "mode": weight_phase::MODE_MAINTAIN,
+        "min_kg": min_kg,
+        "max_kg": max_kg,
+        "average_kg": kg.map(|v| util::round_to(v, 2)),
+        "status": kg.and_then(|v| phase.status(v)),
+    })
+}
+
+/// Leaving the corridor is worth a line; sitting in it is not.
+fn corridor_note(phase: &WeightPhase, kg: Option<f64>) -> Option<String> {
+    let WeightPhase::Maintain { min_kg, max_kg } = *phase else {
+        return None;
+    };
+    let kg = kg?;
+    let key = match phase.status(kg)? {
+        "above" => "today.corridor_above",
+        "below" => "today.corridor_below",
+        _ => return None,
+    };
+    Some(i18n::t(
+        key,
+        &[
+            ("value", num_f64(Some(util::round_to(kg, 1)))),
+            ("min", num_f64(Some(min_kg))),
+            ("max", num_f64(Some(max_kg))),
+        ],
+    ))
 }
 
 fn brief_baseline_days() -> i64 {

@@ -26,6 +26,7 @@ use vitals_security::passkey_service::{self, PasskeyError};
 use vitals_security::passwords;
 use vitals_security::twofa_service;
 use vitals_settings::modules_service::{self, ModuleToggleError};
+use vitals_settings::weight_phase::{self, WeightPhase};
 use vitals_settings::{language_service, prefs, profile_store};
 
 use crate::api_errors;
@@ -437,6 +438,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/settings", get(read_settings))
         .route("/settings/profile", post(update_profile))
         .route("/settings/nutrition", post(update_nutrition_goals))
+        .route("/settings/weight-phase", post(update_weight_phase))
         .route("/settings/language", post(update_language))
         .route("/settings/modules", post(toggle_module))
         .route("/settings/ai", post(update_ai))
@@ -510,6 +512,10 @@ async fn read_settings(
         Err(e) => return core_error(e),
     };
     let nutrition = match profile_store::read_nutrition_goals(&mut conn).await {
+        Ok(p) => p,
+        Err(e) => return core_error(e),
+    };
+    let phase = match weight_phase::get(&mut conn).await {
         Ok(p) => p,
         Err(e) => return core_error(e),
     };
@@ -595,6 +601,7 @@ async fn read_settings(
         "username": username,
         "profile": profile_json,
         "nutrition_goals": nutrition_json,
+        "weight_phase": phase.to_json(),
         "language": {"language": lang_code},
         "modules": modules_json,
         "ai": ai,
@@ -792,6 +799,42 @@ async fn update_nutrition_goals(
         return core_error(e);
     }
     if let Err(e) = profile_store::apply_nutrition_goals(&mut conn, &update).await {
+        let _ = conn.rollback().await;
+        return core_error(e);
+    }
+    if let Err(e) = conn.commit().await {
+        let _ = conn.rollback().await;
+        return core_error(e);
+    }
+    save_response()
+}
+
+async fn update_weight_phase(
+    State(state): State<Arc<AppState>>,
+    _auth: Authed,
+    body: Bytes,
+) -> Response {
+    let map = match parse_json_object(&body) {
+        Ok(m) => m,
+        Err(r) => return r,
+    };
+    let mode = match required_string(&map, "mode") {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let kg = |key: &str| map.get(key).and_then(Value::as_f64);
+    let phase = match WeightPhase::new(&mode, kg("min_kg"), kg("max_kg")) {
+        Ok(p) => p,
+        Err(e) => return core_error(e),
+    };
+    let mut conn = match state.db.acquire().await {
+        Ok(c) => c,
+        Err(e) => return core_error(e),
+    };
+    if let Err(e) = conn.begin().await {
+        return core_error(e);
+    }
+    if let Err(e) = vitals_therapy::glp1_service::change_weight_phase(&mut conn, &phase).await {
         let _ = conn.rollback().await;
         return core_error(e);
     }

@@ -157,6 +157,9 @@ async fn weight_block(conn: &mut vitals_core::db::Conn) -> vitals_core::CoreResu
             vitals_core::params!["active", "weight"],
         )
         .await?;
+    // A goal to lose more is on hold while the weight is held in its corridor.
+    let phase = vitals_settings::weight_phase::get(conn).await?;
+    let goal_row = goal_row.filter(|_| !phase.is_maintain());
     let goal_kg = goal_row.as_ref().and_then(|r| r.opt_float("target_value"));
     let series =
         vitals_weight::weight_service::chart_series(conn, goal_kg, true, true, true, None).await?;

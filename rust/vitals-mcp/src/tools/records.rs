@@ -37,6 +37,7 @@ const DELETE_TARGETS: &[(&str, Option<&str>)] = &[
     ("progress_photo", None),
     ("labs", None),
     ("milestones", None),
+    ("plan_step", None),
     ("shared_report", None),
     ("nutrition", Some("nutrition")),
     ("glp1", Some("glp1")),
@@ -393,6 +394,7 @@ fn delete_table_for(domain: &str) -> Option<&'static str> {
         "progress_photo" => "progress_photos",
         "labs" => "lab_results",
         "milestones" => "milestones",
+        "plan_step" => "plan_steps",
         "shared_report" | "shared_report_link" => "shared_reports",
         "nutrition" => "meal_logs",
         "glp1" => "glp1_injections",
@@ -445,6 +447,10 @@ async fn perform_delete(
             Ok((deleted, None))
         }
         "milestones" => Ok((milestones_service::delete_milestone(conn, id).await?, None)),
+        "plan_step" => Ok((
+            vitals_signals::plan_steps_service::delete_step(conn, id).await?,
+            None,
+        )),
         "shared_report" => Ok((
             vitals_platform::share_service::delete_report(conn, id).await?,
             None,

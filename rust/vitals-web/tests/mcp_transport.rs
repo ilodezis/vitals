@@ -217,7 +217,7 @@ async fn initialize_negotiates_session_and_lists_the_45_tools() {
     assert_eq!(status, StatusCode::ACCEPTED);
     assert!(bytes.is_empty());
 
-    // tools/list carries all 45 consolidated tools with complete annotations.
+    // tools/list carries all 47 consolidated tools with complete annotations.
     let (status, _, bytes) = post_rpc(
         &app,
         &token,
@@ -228,7 +228,7 @@ async fn initialize_negotiates_session_and_lists_the_45_tools() {
     assert_eq!(status, StatusCode::OK);
     let resp = parse_sse(&bytes);
     let tools = resp["result"]["tools"].as_array().expect("tools array");
-    assert_eq!(tools.len(), 45);
+    assert_eq!(tools.len(), 47);
     let by_name: std::collections::HashMap<&str, &Value> = tools
         .iter()
         .map(|t| (t["name"].as_str().unwrap(), t))
@@ -632,7 +632,7 @@ async fn tool_calls_validate_shape_gate_modules_and_serialize_results() {
         .collect();
     assert!(!names.contains("get_nutrition"));
     assert!(!names.contains("save_meal"));
-    assert_eq!(names.len(), 43);
+    assert_eq!(names.len(), 45);
     assert!(names.contains("get_weight_logs"));
 
     let resp = call(7, "save_meal", json!({"name": "Eggs", "calories": 100})).await;
@@ -666,7 +666,7 @@ async fn tool_calls_validate_shape_gate_modules_and_serialize_results() {
             .as_array()
             .unwrap()
             .len(),
-        45
+        47
     );
 }
 

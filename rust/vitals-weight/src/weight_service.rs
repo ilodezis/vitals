@@ -1629,6 +1629,13 @@ fn unit_matches_weight_domain(unit: Option<&str>) -> bool {
 }
 
 async fn active_weight_target_kg(conn: &mut Conn) -> CoreResult<Option<f64>> {
+    // A goal to lose more is on hold while the weight is held in its corridor.
+    if vitals_settings::weight_phase::get(conn)
+        .await?
+        .is_maintain()
+    {
+        return Ok(None);
+    }
     let rows = conn
         .query_all(
             "SELECT * FROM milestones WHERE status = ? AND domain = ? \

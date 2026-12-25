@@ -42,6 +42,8 @@ async fn read_today(
         "feed",
         "attention",
         "goal",
+        "phase",
+        "steps",
         "latest_weight",
     ];
     let mut out = Map::new();

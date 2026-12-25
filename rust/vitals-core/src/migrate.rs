@@ -35,6 +35,44 @@ pub struct RustMigration {
     pub postgres: &'static str,
 }
 
+/// The steps of a plan with their dates. Kept as a constant because the full
+/// backup reads its table list from the DDL (see `data_portability_service`).
+pub const PLAN_STEPS_SQLITE: &str = "CREATE TABLE plan_steps (
+    id INTEGER NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    note TEXT,
+    remind_at VARCHAR(5),
+    status VARCHAR(16) DEFAULT 'open' NOT NULL,
+    after_step_id INTEGER,
+    closed_at DATETIME,
+    date DATE NOT NULL,
+    domain VARCHAR(32) DEFAULT 'timeline' NOT NULL,
+    source VARCHAR(32) DEFAULT 'manual' NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (id)
+);
+CREATE INDEX ix_plan_steps_domain_date ON plan_steps (domain, date);
+CREATE INDEX ix_plan_steps_status_date ON plan_steps (status, date);";
+
+const PLAN_STEPS_POSTGRES: &str = "CREATE TABLE plan_steps (
+    id SERIAL NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    note TEXT,
+    remind_at VARCHAR(5),
+    status VARCHAR(16) DEFAULT 'open' NOT NULL,
+    after_step_id INTEGER,
+    closed_at TIMESTAMP WITHOUT TIME ZONE,
+    date DATE NOT NULL,
+    domain VARCHAR(32) DEFAULT 'timeline' NOT NULL,
+    source VARCHAR(32) DEFAULT 'manual' NOT NULL,
+    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT now() NOT NULL,
+    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT now() NOT NULL,
+    PRIMARY KEY (id)
+);
+CREATE INDEX ix_plan_steps_domain_date ON plan_steps (domain, date);
+CREATE INDEX ix_plan_steps_status_date ON plan_steps (status, date);";
+
 /// Migrations that run on top of the Alembic `0041` baseline. Add new entries
 /// in version order; never edit or remove an already released entry.
 pub const RUST_MIGRATIONS: &[RustMigration] = &[RustMigration {
@@ -51,6 +89,10 @@ pub const RUST_MIGRATIONS: &[RustMigration] = &[RustMigration {
         DROP INDEX IF EXISTS ix_garmin_intraday_domain;
         DROP INDEX IF EXISTS ix_garmin_intraday_domain_date;",
     postgres:"SELECT 1;",
+}, RustMigration {
+    version: "0044_plan_steps",
+    sqlite: PLAN_STEPS_SQLITE,
+    postgres: PLAN_STEPS_POSTGRES,
 }];
 
 #[cfg(test)]

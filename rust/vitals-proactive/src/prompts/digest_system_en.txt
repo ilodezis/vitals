@@ -12,6 +12,7 @@ The context has schema_version=2. Any domain may be null, but null alone does NO
   THIS IS THE MAIN TOOL FOR FINDING LINKS. Read it column-wise and look for shifted coincidences: a session → next night's sleep and HRV; an evening exposure → the next morning's metric; a heavy or office day → recovery; low-calorie days → steps, stress, weight two or three days later. Name the link WITH DATES ("after the session on the 28th, HRV sat two nights below its usual") — without dates it isn't an observation, it's a generality. If a coincidence happens once, say it happened once rather than calling it a pattern.
 - user_profile: age, height, program, goals
 - weight: latest reading as of period_end, MA7 and trend, noise_markers, recent anthropometric measurements and measurement_delta
+- weight.phase: mode="maintain" means the weight is held on purpose inside min_kg–max_kg, status (below/in/above) is by MA7. A flat weight is then the result, not a plateau.
   IMPORTANT: if a noise_marker is active, ma7_date is the last clean day BEFORE the noise started — not today. Do NOT compare latest_kg and ma7_kg as if they are simultaneous. Any gap between them reflects how stale the MA is, not current noise.
 - glp1: active phase as of period_end, plateau, phases overlapping both windows, injections and side_effects labelled period=current/previous
 - body_comp: latest BIA/InBody scan plus scans and deltas_from_previous_scan. BIA coexists with the Navy estimate in weight; never conflate them.

@@ -20,6 +20,7 @@ pub mod settings;
 pub mod share;
 pub mod signals;
 pub mod skincare;
+pub mod steps;
 pub mod supplements;
 pub mod timeline;
 pub mod today;
@@ -47,6 +48,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .merge(interactions::router())
         .merge(signals::router())
         .merge(timeline::router())
+        .merge(steps::router())
         .merge(reports::router())
         .merge(charts::router())
         .merge(alerts::router())

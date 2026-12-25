@@ -1801,6 +1801,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/weight-phase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Update Weight Phase
+         * @description Hold the weight in a corridor or go back to moving toward a goal.
+         */
+        post: operations["update_weight_phase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/share": {
         parameters: {
             query?: never;
@@ -2150,6 +2170,54 @@ export interface paths {
          * @description Update a skincare product.
          */
         patch: operations["update_skincare_product"];
+        trace?: never;
+    };
+    "/api/v1/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Steps
+         * @description The dated steps of the owner's plan, soonest first.
+         */
+        get: operations["read_steps"];
+        put?: never;
+        /**
+         * Create Step
+         * @description Add a dated step to the plan.
+         */
+        post: operations["create_step"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/steps/{step_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Step
+         * @description Delete a step; the ones waiting for it stop waiting.
+         */
+        delete: operations["delete_step"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Step
+         * @description Edit a step, move it by ``postpone_days`` or set its status.
+         */
+        patch: operations["update_step"];
         trace?: never;
     };
     "/api/v1/supplements": {
@@ -5299,6 +5367,85 @@ export interface components {
              */
             start: string;
         };
+        /**
+         * PlanStep
+         * @description A dated step of the owner's plan. ``due`` once its date has come and the step it
+         *     waits for is closed.
+         */
+        PlanStep: {
+            /** After Step Id */
+            after_step_id: number | null;
+            /** Closed On */
+            closed_on: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Days Left */
+            days_left: number;
+            /** Domain */
+            domain: string;
+            /** Due */
+            due: boolean;
+            /** Id */
+            id: number;
+            /** Note */
+            note: string | null;
+            /** Remind At */
+            remind_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "done" | "cancelled";
+            /** Title */
+            title: string;
+            /** Waiting For */
+            waiting_for: string | null;
+        };
+        /** PlanStepCreate */
+        PlanStepCreate: {
+            /** After Step Id */
+            after_step_id?: number | null;
+            /** Date */
+            date: string;
+            /**
+             * Domain
+             * @default timeline
+             */
+            domain: string;
+            /** Note */
+            note?: string | null;
+            /** Remind At */
+            remind_at?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** PlanStepList */
+        PlanStepList: {
+            /** Steps */
+            steps: components["schemas"]["PlanStep"][];
+        };
+        /** PlanStepUpdate */
+        PlanStepUpdate: {
+            /** After Step Id */
+            after_step_id?: number | null;
+            /** Date */
+            date?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Postpone Days */
+            postpone_days?: number | null;
+            /** Remind At */
+            remind_at?: string | null;
+            /** Status */
+            status?: ("open" | "done" | "cancelled") | null;
+            /** Title */
+            title?: string | null;
+        };
         /** Point */
         Point: {
             /** Co2 Max */
@@ -5868,6 +6015,7 @@ export interface components {
             security: components["schemas"]["SecuritySettings"];
             /** Username */
             username: string;
+            weight_phase: components["schemas"]["WeightPhase"];
         };
         /** SharePresetSpec */
         SharePresetSpec: {
@@ -6946,13 +7094,32 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "weight" | "sleep_score" | "hrv_avg" | "body_battery_high" | "calories";
+            key: "weight" | "sleep_score" | "hrv_avg" | "body_battery_high" | "steps" | "calories";
             /** Sleep Seconds */
             sleep_seconds: number | null;
             /** Trend */
             trend: number | null;
             /** Value */
             value: number | null;
+        };
+        /**
+         * TodayPhase
+         * @description The corridor the weight is held in and where its weekly average sits.
+         */
+        TodayPhase: {
+            /** Average Kg */
+            average_kg: number | null;
+            /** Max Kg */
+            max_kg: number;
+            /** Min Kg */
+            min_kg: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "maintain";
+            /** Status */
+            status: ("below" | "in" | "above") | null;
         };
         /** TodayView */
         TodayView: {
@@ -6978,6 +7145,9 @@ export interface components {
              * @enum {string}
              */
             narrative_source: "digest" | "computed";
+            phase: components["schemas"]["TodayPhase"] | null;
+            /** Steps */
+            steps: components["schemas"]["PlanStep"][];
             /** Sync */
             sync: components["schemas"]["SyncStamp"][];
         };
@@ -7237,6 +7407,33 @@ export interface components {
             target_kg: number;
             /** Weeks */
             weeks?: number | null;
+        };
+        /**
+         * WeightPhase
+         * @description What the weight is meant to do: move toward a goal, or stay inside a corridor.
+         */
+        WeightPhase: {
+            /** Max Kg */
+            max_kg: number | null;
+            /** Min Kg */
+            min_kg: number | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "goal" | "maintain";
+        };
+        /** WeightPhaseUpdate */
+        WeightPhaseUpdate: {
+            /** Max Kg */
+            max_kg?: number | null;
+            /** Min Kg */
+            min_kg?: number | null;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "goal" | "maintain";
         };
         /** WeightPoint */
         WeightPoint: {
@@ -12377,6 +12574,57 @@ export interface operations {
             };
         };
     };
+    update_weight_phase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WeightPhaseUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_share: {
         parameters: {
             query?: never;
@@ -13405,6 +13653,206 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConflictBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_steps: {
+        parameters: {
+            query?: {
+                status?: ("open" | "done" | "cancelled") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanStepList"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanStepCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanStep"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_step: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                step_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanStepUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanStep"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
                 };
             };
             /** @description Validation Error */
@@ -14951,4 +15399,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: a7bfb176ff0054b3e8c03a14288dc0743ffe049f6fbb46effbadeeda2a5b2ebf
+// openapi.json sha256: 676b9951058b51afba8737b74d6d4c9a6d011c68e036c6ca638af174b78cc3b2

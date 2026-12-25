@@ -31,6 +31,8 @@ export function sampleTodayView(overrides: Partial<TodayView> = {}): TodayView {
       deadline: '2026-12-27',
       forecast: { date: '2026-12-10', days_ahead: 17 },
     },
+    phase: null,
+    steps: [],
     latest_weight: { kg: 86.1, date: '2026-09-29' },
     ...overrides,
   }

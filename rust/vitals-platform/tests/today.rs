@@ -13,6 +13,8 @@ use vitals_core::timeutils::today_local;
 use vitals_platform::milestones_service::{self, MilestoneInput};
 use vitals_platform::today_service::{self, build, collect};
 use vitals_settings::modules_service::EnabledModules;
+use vitals_settings::weight_phase::{self, WeightPhase};
+use vitals_signals::plan_steps_service::{self, StepInput};
 
 fn only(key: &str) -> EnabledModules {
     let mut map = common::all_off();
@@ -870,4 +872,102 @@ fn fallback_narrative_dates_a_stale_weight() {
     assert!(text.contains('7'));
     let undated = today_service::fallback_narrative(&json!({"weight": {"latest_kg": 97.4}}), None);
     assert_ne!(text, undated);
+}
+
+async fn hold(conn: &mut Conn, min_kg: f64, max_kg: f64) {
+    let phase = WeightPhase::new("maintain", Some(min_kg), Some(max_kg)).unwrap();
+    weight_phase::set(conn, &phase).await.expect("phase");
+}
+
+#[tokio::test]
+async fn holding_the_weight_puts_recovery_first_and_the_goal_aside() {
+    let env = common::setup().await;
+    let mut conn = env.conn;
+    let today = today_local();
+    for (days, kg) in [(20i64, 85.0), (6, 70.4), (0, 70.6)] {
+        common::seed_weight(&mut conn, today - days.days(), kg).await;
+    }
+    let goal = MilestoneInput::new("65").target(65.0, "kg");
+    milestones_service::create_milestone(&mut conn, &goal)
+        .await
+        .expect("goal");
+    let keys = |data: &Value| -> Vec<String> {
+        data["figures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["key"].as_str().unwrap().to_string())
+            .collect()
+    };
+
+    let on_the_way = collect(&mut conn, None, false, None).await.expect("today");
+    assert!(on_the_way["goal"].is_object());
+    assert!(on_the_way["phase"].is_null());
+    assert_eq!(keys(&on_the_way)[0], "weight");
+
+    hold(&mut conn, 70.0, 71.0).await;
+    let held = collect(&mut conn, None, false, None).await.expect("today");
+    assert!(held["goal"].is_null());
+    assert_eq!(held["phase"]["status"], "in");
+    assert_eq!(held["phase"]["average_kg"], 70.5);
+    assert_eq!(
+        keys(&held),
+        [
+            "sleep_score",
+            "hrv_avg",
+            "body_battery_high",
+            "steps",
+            "weight"
+        ]
+    );
+    assert_eq!(
+        held["figures"][4]["corridor"],
+        json!({"lo": 70.0, "hi": 71.0})
+    );
+    assert!(held["attention"].as_array().unwrap().is_empty());
+
+    hold(&mut conn, 68.0, 70.0).await;
+    let above = collect(&mut conn, None, false, None).await.expect("today");
+    assert_eq!(above["phase"]["status"], "above");
+    assert_eq!(above["attention"][0]["domain"], "weight");
+}
+
+#[tokio::test]
+async fn todays_steps_read_against_the_finished_week() {
+    let env = common::setup().await;
+    let mut conn = env.conn;
+    let today = today_local();
+    for (days, steps) in [(0i64, 900i64), (1, 2000), (7, 4000), (8, 90000)] {
+        insert_garmin(&mut conn, today - days.days(), None, None, None, None, None).await;
+        conn.execute(
+            "UPDATE garmin_daily SET steps = ? WHERE date = ?",
+            params![steps, today - days.days()],
+        )
+        .await
+        .expect("steps");
+    }
+    hold(&mut conn, 70.0, 71.0).await;
+    let data = collect(&mut conn, None, false, None).await.expect("today");
+    let figure = data["figures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["key"] == "steps")
+        .unwrap();
+    assert_eq!(figure["value"], 900);
+    assert_eq!(figure["baseline"], 3000.0);
+}
+
+#[tokio::test]
+async fn todays_plan_steps_arrive_with_their_state() {
+    let env = common::setup().await;
+    let mut conn = env.conn;
+    let today = today_local();
+    plan_steps_service::create_step(&mut conn, &StepInput::new("Check-up", today), "manual")
+        .await
+        .expect("step");
+    let data = collect(&mut conn, None, false, None).await.expect("today");
+    assert_eq!(data["steps"][0]["title"], "Check-up");
+    assert_eq!(data["steps"][0]["due"], true);
+    assert_eq!(data["steps"][0]["days_left"], 0);
 }

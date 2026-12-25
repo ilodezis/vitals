@@ -25,7 +25,7 @@ use vitals_garmin::models::{GarminActivity, GarminDaily};
 use vitals_integrations::llm::{CompleteOptions, LlmClient};
 use vitals_labs::labs_service;
 use vitals_labs::models::{lab_marker_from_row, lab_result_from_row, LabMarker, LabResult};
-use vitals_settings::modules_service;
+use vitals_settings::{modules_service, weight_phase};
 use vitals_signals::{signals_service, timeline_service};
 use vitals_therapy::{glp1_service, hrt_cycle_service, hrt_service};
 
@@ -877,9 +877,13 @@ pub async fn assemble_context_at(
     } else {
         None
     };
+    let phase = weight_phase::get(conn).await?;
+    let mut phase_json = phase.to_json();
+    phase_json["status"] = json!(ma7_kg.or(latest_kg).and_then(|kg| phase.status(kg)));
     ctx.insert(
         "weight".into(),
         json!({
+            "phase": phase_json,
             "latest_kg": latest_kg,
             "latest_date": latest_date.map(|d| d.strftime("%Y-%m-%d").to_string()),
             "ma7_kg": ma7_kg,
@@ -2531,6 +2535,8 @@ pub async fn assemble_context_at(
                     .opt_str("domain")
                     .map(|d| domain_visible(&d))
                     .unwrap_or(false)
+                // While the weight is held, a goal to lose more of it is on hold.
+                && !(phase.is_maintain() && row.opt_str("domain").as_deref() == Some("weight"))
         })
         .collect();
     let latest_navy_bf = measurement_history

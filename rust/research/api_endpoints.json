@@ -1,7 +1,7 @@
 {
   "title": "Vitals Health OS",
   "openapi_version": "3.1.0",
-  "api_v1_count": 144,
+  "api_v1_count": 149,
   "endpoints": [
     {
       "method": "GET",
@@ -7966,6 +7966,277 @@
         "fn:db",
         "fn:redis",
         "fn:username"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/steps",
+      "name": "read_steps",
+      "tags": [],
+      "module_gates": [],
+      "summary": "Read Steps",
+      "description": "The dated steps of the owner's plan, soonest first.",
+      "source": "rust/vitals-web/src/api/steps.rs",
+      "params": [
+        {
+          "name": "status",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "done",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/PlanStepList"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/steps",
+      "name": "create_step",
+      "tags": [],
+      "module_gates": [],
+      "summary": "Create Step",
+      "description": "Add a dated step to the plan.",
+      "source": "rust/vitals-web/src/api/steps.rs",
+      "params": [],
+      "request_body": {
+        "application/json": {
+          "ref": "#/components/schemas/PlanStepCreate"
+        }
+      },
+      "responses": {
+        "201": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/PlanStep"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/steps/{step_id}",
+      "name": "update_step",
+      "tags": [],
+      "module_gates": [],
+      "summary": "Update Step",
+      "description": "Edit a step, move it by ``postpone_days`` or set its status.",
+      "source": "rust/vitals-web/src/api/steps.rs",
+      "params": [
+        {
+          "name": "step_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "request_body": {
+        "application/json": {
+          "ref": "#/components/schemas/PlanStepUpdate"
+        }
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/PlanStep"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/steps/{step_id}",
+      "name": "delete_step",
+      "tags": [],
+      "module_gates": [],
+      "summary": "Delete Step",
+      "description": "Delete a step; the ones waiting for it stop waiting.",
+      "source": "rust/vitals-web/src/api/steps.rs",
+      "params": [
+        {
+          "name": "step_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "title": "Step Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "204": {},
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/settings/weight-phase",
+      "name": "update_weight_phase",
+      "tags": [
+        "settings"
+      ],
+      "module_gates": [],
+      "summary": "Update Weight Phase",
+      "description": "Hold the weight in a corridor or go back to moving toward a goal.",
+      "source": "rust/vitals-web/src/api/settings.rs",
+      "params": [],
+      "request_body": {
+        "application/json": {
+          "ref": "#/components/schemas/WeightPhaseUpdate"
+        }
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/SaveResponse"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db"
       ],
       "auth": "session (require_auth)"
     }

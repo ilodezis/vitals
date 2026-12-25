@@ -18,6 +18,7 @@ export function ProfileSection({ settings }: ProfileSectionProps) {
   return (
     <>
       <AboutYou settings={settings} />
+      <WeightPhaseCard settings={settings} />
       {moduleOn(settings, 'nutrition') && <NutritionGoals settings={settings} />}
     </>
   )
@@ -97,6 +98,73 @@ function AboutYou({ settings }: ProfileSectionProps) {
 
         <SaveRow dirty={dirty} onSave={save}>
           {t('settings.save_profile')}
+        </SaveRow>
+      </div>
+    </Section>
+  )
+}
+
+/** Whether the scale should be moving. While the weight is held, goals to lose more wait, a flat
+ *  line is not a plateau, and Today leads with recovery. */
+function WeightPhaseCard({ settings }: ProfileSectionProps) {
+  const { t } = useT()
+  const queryClient = useQueryClient()
+  const saved = settings.weight_phase
+  const text = (kg: number | null) => (kg === null ? '' : String(kg))
+  const parse = (kg: string) => Number.parseFloat(kg.replace(',', '.'))
+  const [mode, setMode] = useState<string>(saved.mode)
+  const [minKg, setMinKg] = useState(text(saved.min_kg))
+  const [maxKg, setMaxKg] = useState(text(saved.max_kg))
+  const holding = mode === 'maintain'
+  const dirty = mode !== saved.mode || (holding && (parse(minKg) !== saved.min_kg || parse(maxKg) !== saved.max_kg))
+
+  const save = async () => {
+    const min = parse(minKg)
+    const max = parse(maxKg)
+    if (holding && !(min < max)) {
+      toast(t('settings.phase.bad_corridor'), { icon: 'warn' })
+      return false
+    }
+    try {
+      await ok(api.POST('/api/v1/settings/weight-phase', {
+        body: holding ? { mode: 'maintain', min_kg: min, max_kg: max } : { mode: 'goal' },
+      }))
+      toast(t('settings.phase.saved'))
+      for (const key of ['settings', 'today', 'weight', 'alerts', 'glp1']) void queryClient.invalidateQueries({ queryKey: [key] })
+      return true
+    } catch (err) {
+      toast(failText(err, t('app.save_failed')), { icon: 'warn' })
+      return false
+    }
+  }
+
+  return (
+    <Section title={t('settings.phase.title')} className="set-sec">
+      <p className="sub set-d">{t('settings.phase.hint')}</p>
+      <div className="form">
+        <OptionGroup
+          label={t('settings.phase.title')}
+          options={[
+            { id: 'goal', label: t('settings.phase.goal') },
+            { id: 'maintain', label: t('settings.phase.maintain') },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+        {holding && (
+          <div className="set-fields-grid set-mt3">
+            <label className="field">
+              <span className="flabel">{t('settings.phase.min')}</span>
+              <input type="text" inputMode="decimal" className="input" value={minKg} onChange={(e) => setMinKg(e.target.value)} />
+            </label>
+            <label className="field">
+              <span className="flabel">{t('settings.phase.max')}</span>
+              <input type="text" inputMode="decimal" className="input" value={maxKg} onChange={(e) => setMaxKg(e.target.value)} />
+            </label>
+          </div>
+        )}
+        <SaveRow dirty={dirty} onSave={save}>
+          {t('settings.phase.save')}
         </SaveRow>
       </div>
     </Section>

@@ -77,7 +77,7 @@ Each [release](https://github.com/ilodezis/vitals/releases/latest) includes the 
 
 Connect a client to `https://<your-host>/mcp/` using the client ID and secret in [the environment template](.env.example). For a local client without OAuth, set `VITALS_MCP_AGENT_TOKEN` to a separate random token of at least 32 characters and send it as a Bearer token.
 
-Try asking “Compare my sleep on training and rest days last month.” The [45 tools](rust/vitals-mcp/src/assets/tools.json) also let clients write records, delete entries and change settings. Only connect clients you trust.
+Try asking “Compare my sleep on training and rest days last month.” The [47 tools](rust/vitals-mcp/src/assets/tools.json) also let clients write records, delete entries and change settings. Only connect clients you trust.
 
 ![Asking an MCP client about health records](gifs/MCP_en.gif)
 

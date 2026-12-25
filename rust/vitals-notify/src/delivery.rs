@@ -37,6 +37,9 @@ pub const CATEGORY_TEST: &str = "test";
 pub const CATEGORY_ENVIRONMENT: &str = "environment";
 // The morning / evening skincare checklist.
 pub const CATEGORY_SKINCARE: &str = "skincare";
+// A step of the plan whose day has come. The owner set the date himself, so it
+// is off-budget and goes out at the time he chose.
+pub const CATEGORY_STEP: &str = "step";
 
 pub const INITIATIVE_CATEGORIES: &[&str] = &[CATEGORY_BRIEF, CATEGORY_EVENING, CATEGORY_NUDGE];
 // Messages the evening block sends (recap + tomorrow's plan) — what nudges must

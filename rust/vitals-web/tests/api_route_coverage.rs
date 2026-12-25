@@ -1,5 +1,5 @@
 //! Every `/api/v1` endpoint from the generated Python OpenAPI inventory
-//! (`rust/research/api_endpoints.json`, 144 routes) must exist on the Rust
+//! (`rust/research/api_endpoints.json`, 149 routes) must exist on the Rust
 //! router with the same HTTP method. An unknown route falls through to
 //! `{"error":"not_found"}` (or 405), while a known route rejects the anonymous
 //! request at the `Authed` extractor before running its handler.
@@ -33,12 +33,12 @@ fn concrete_path(template: &str) -> String {
 }
 
 #[tokio::test]
-async fn all_144_python_api_routes_exist_with_their_methods() {
+async fn all_149_python_api_routes_exist_with_their_methods() {
     let inventory: Value = serde_json::from_str(include_str!("../../research/api_endpoints.json"))
         .expect("api_endpoints.json");
     let endpoints = inventory["endpoints"].as_array().expect("endpoints array");
-    assert_eq!(inventory["api_v1_count"], 144);
-    assert_eq!(endpoints.len(), 144);
+    assert_eq!(inventory["api_v1_count"], 149);
+    assert_eq!(endpoints.len(), 149);
 
     let state = test_state().await;
     let app = build_app(state);
@@ -90,7 +90,7 @@ async fn all_144_python_api_routes_exist_with_their_methods() {
     );
 }
 
-/// The committed OpenAPI schema used by the frontend must describe the same 144
+/// The committed OpenAPI schema used by the frontend must describe the same 149
 /// `/api/v1` operations as the research inventory, and its generated TypeScript
 /// types must carry the matching sha256 stamp (so a regenerated `openapi.json`
 /// without regenerated `schema.d.ts` is caught without Node in the Rust suite).
@@ -109,7 +109,7 @@ fn committed_openapi_matches_inventory_and_types_stamp() {
             )
         })
         .collect();
-    assert_eq!(inventory_ops.len(), 144);
+    assert_eq!(inventory_ops.len(), 149);
 
     let openapi_text = include_str!("../../../frontend/src/api/openapi.json");
     let openapi: Value = serde_json::from_str(openapi_text).expect("openapi.json");

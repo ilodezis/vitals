@@ -1,4 +1,4 @@
-//! Surface-completeness tests for the consolidated MCP manifest (45 tools,
+//! Surface-completeness tests for the consolidated MCP manifest (47 tools,
 //! 2 resources, 1 prompt) and its local dispatch table.
 
 use serde_json::{json, Value};
@@ -36,7 +36,7 @@ async fn test_state() -> Arc<AppState> {
 fn manifest_matches_the_consolidated_python_surface() {
     let m = spec::manifest();
     assert_eq!(m.server_name, "Vitals");
-    assert_eq!(m.tools.len(), 45);
+    assert_eq!(m.tools.len(), 47);
     assert_eq!(m.resources.len(), 2);
     assert_eq!(m.prompts.len(), 1);
     let instructions = m.instructions.as_deref().unwrap_or("");
@@ -61,7 +61,7 @@ fn manifest_matches_the_consolidated_python_surface() {
     }
 
     let names: std::collections::BTreeSet<&str> = m.tools.iter().map(|t| t.name.as_str()).collect();
-    assert_eq!(names.len(), 45, "tool names must be unique");
+    assert_eq!(names.len(), 47, "tool names must be unique");
     for t in &m.tools {
         let ann = &t.annotations;
         for field in [

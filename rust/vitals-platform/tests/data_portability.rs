@@ -911,3 +911,31 @@ async fn import_rejects_unparseable_scalars_and_rolls_back_partial_rows() {
         assert!(meals.is_empty(), "no partial meal rows after {needle}");
     }
 }
+
+#[tokio::test]
+async fn plan_steps_survive_a_backup_and_restore() {
+    use vitals_signals::plan_steps_service::{self, StepInput};
+    let mut env = common::setup().await;
+    let mut input = StepInput::new("Check-up", jiff::civil::date(2026, 3, 10));
+    input.remind_at = Some("20:00".to_string());
+    let step = plan_steps_service::create_step(&mut env.conn, &input, "manual")
+        .await
+        .unwrap();
+    plan_steps_service::set_status(&mut env.conn, step.id, "done")
+        .await
+        .unwrap();
+    let before = plan_steps_service::list_steps(&mut env.conn, None)
+        .await
+        .unwrap();
+
+    let snap = export_full(&mut env.conn).await.unwrap();
+    assert_eq!(snap["plan_steps"].as_array().unwrap().len(), 1);
+    plan_steps_service::delete_step(&mut env.conn, step.id)
+        .await
+        .unwrap();
+    import_full(&mut env.conn, &snap).await.unwrap();
+    let after = plan_steps_service::list_steps(&mut env.conn, None)
+        .await
+        .unwrap();
+    assert_eq!(after, before);
+}
