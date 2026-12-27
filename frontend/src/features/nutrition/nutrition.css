@@ -10,7 +10,7 @@
 .mrow-h .t { font-weight: 600; font-size: var(--t-label); }
 .compo { display: flex; height: 8px; border-radius: 4px; overflow: hidden; gap: 2px; margin-top: 14px; }
 .compo i { display: block; height: 100%; border-radius: 2px; }
-.hyp-legend { display: grid; gap: 8px; margin-top: 12px; font-size: var(--t-caption); color: var(--muted); }
+.hyp-legend { display: grid; gap: 8px; margin-top: 12px; font-size: var(--t-label); color: var(--muted); }
 .hyp-legend div { display: flex; flex-direction: column; }
 .hyp-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-bottom: 4px; }
 .hyp-legend b { display: block; font-family: var(--f-display); margin-top: 2px; color: var(--fg); font-weight: 600; font-style: normal; }
@@ -40,5 +40,5 @@
 
 /* The day's date opens a calendar: the input sits under the label, out of sight */
 .dpick { position: relative; }
-.dpick-b { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
+.dpick-b { font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer; text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
 .dpick-i { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }

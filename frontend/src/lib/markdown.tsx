@@ -84,6 +84,7 @@ export function Markdown({ source }: MarkdownProps) {
   const blocks: ReactNode[] = []
   let paragraph: string[] = []
   let listType: 'ul' | 'ol' | null = null
+  let listStart = 1
   let listItems: string[] = []
   let blockKey = 0
 
@@ -102,9 +103,10 @@ export function Markdown({ source }: MarkdownProps) {
     if (listType === 'ul') {
       blocks.push(<ul key={blockKey++}>{items}</ul>)
     } else {
-      blocks.push(<ol key={blockKey++}>{items}</ol>)
+      blocks.push(<ol key={blockKey++} start={listStart > 1 ? listStart : undefined}>{items}</ol>)
     }
     listType = null
+    listStart = 1
     listItems = []
   }
 
@@ -219,14 +221,18 @@ export function Markdown({ source }: MarkdownProps) {
       continue
     }
 
-    const olMatch = /^\d+\.\s+(.+)$/.exec(line)
-    if (olMatch?.[1]) {
+    const olMatch = /^(\d+)\.\s+(.+)$/.exec(line)
+    if (olMatch?.[1] && olMatch?.[2]) {
       flushParagraph()
       if (listType && listType !== 'ol') {
         flushList()
       }
+      if (!listType) {
+        const parsed = Number.parseInt(olMatch[1], 10)
+        listStart = Number.isFinite(parsed) && parsed > 0 ? parsed : 1
+      }
       listType = 'ol'
-      listItems.push(olMatch[1])
+      listItems.push(olMatch[2])
       continue
     }
 

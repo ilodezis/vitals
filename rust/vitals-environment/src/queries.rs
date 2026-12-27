@@ -328,23 +328,21 @@ fn range_stats(values: &[f64]) -> RangeStats {
     }
 }
 
-/// The numbers of one window. A window still running is measured against the
-/// part of it that has elapsed, so an unfinished night isn't "half uncovered".
+/// The numbers of one window. Coverage is measured against the full window.
 pub fn summarize(
     rows: &[SampleRow],
     on_date: Date,
     window: (Timestamp, Timestamp),
     cfg: &EnvSettings,
-    now: Timestamp,
+    _now: Timestamp,
 ) -> PeriodSummary {
     let (start, end) = window;
-    let elapsed_end = end.min(now);
     let timestamps: Vec<Timestamp> = rows.iter().map(|r| r.ts).collect();
 
-    let span = (elapsed_end - start).as_millis() as f64 / 1000.0;
+    let span = (end - start).as_millis() as f64 / 1000.0;
     let coverage = if span > 0.0 {
         py_round(
-            (stats::covered_seconds(&timestamps, start, elapsed_end) / span * 100.0).min(100.0),
+            (stats::covered_seconds(&timestamps, start, end) / span * 100.0).min(100.0),
             1,
         )
     } else {

@@ -115,11 +115,12 @@
 .goal-forecast { margin: 12px 0 0; }
 .today-log .btn { margin-top: 12px; }
 .today-log .qchips {
-  margin-top: 14px;
+  margin: 14px 0 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   width: 100%;
+  box-sizing: border-box;
 }
 .today-log .qchip {
   width: 100%;
@@ -131,7 +132,7 @@
   white-space: nowrap;
   background: var(--surface-2);
   border-radius: var(--r-pill);
-  height: 36px;
+  min-height: 44px;
   gap: 5px;
   box-sizing: border-box;
 }
@@ -155,7 +156,7 @@
 /* A card with nothing in it says so in one quiet line. */
 .empty-line { margin: 0; }
 
-.more-btn {
+.today-more-btn {
   justify-content: center;
   background: transparent;
   border: 1px solid var(--line);
@@ -163,22 +164,22 @@
   color: var(--fg-2);
   font-family: var(--f-text);
   font-size: var(--t-label);
-  height: 38px;
+  min-height: 44px;
   padding: 0 12px;
   cursor: pointer;
   text-align: center;
   width: 100%;
-  margin-top: 6px;
+  margin: 6px 0 0;
   transition: background 150ms var(--ease-out), color 150ms var(--ease-out);
 }
-.more-btn:hover {
+.today-more-btn:hover {
   background: var(--surface);
   color: var(--fg);
 }
 
 /* The plan: a step's words open its form, the two quick answers sit on the right. */
 .row.step { grid-template-columns: minmax(0, 1fr) auto; }
-.step-main { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.step-main { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .step-main .t, .step-main .m { overflow-wrap: anywhere; }
 .step-main .m.warn { color: var(--warn); }
 .step.waiting .t { color: var(--fg-2); font-weight: 400; }

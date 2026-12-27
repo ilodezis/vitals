@@ -382,7 +382,7 @@ a.row:hover { background: rgba(255, 255, 255, .02); }
 .chips.fade-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px); mask-image: linear-gradient(to right, transparent, #000 24px); }
 .chips.fade-r { -webkit-mask-image: linear-gradient(to left, transparent, #000 24px); mask-image: linear-gradient(to left, transparent, #000 24px); }
 .chips.fade-l.fade-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
-.chip { position: relative; flex: none; height: 42px; display: inline-flex; align-items: center; font-size: var(--t-ui); font-weight: 500; color: var(--muted); transition: color var(--d2); }
+.chip { position: relative; flex: none; height: 44px; display: inline-flex; align-items: center; font-size: var(--t-ui); font-weight: 500; color: var(--muted); transition: color var(--d2); }
 .chip:hover { color: var(--fg); }
 .chip.on { color: var(--fg); }
 .chip.soon { color: var(--faint); }
@@ -737,7 +737,7 @@ textarea.input { height: auto; min-height: 48px; padding: 12px 14px; line-height
 .alerts-fold .disc { border-top: 1px solid var(--line); }
 .alerts-fold .disc-body { padding: 0 0 var(--s3) 0; }
 .alert.has-x { grid-template-columns: 20px 1fr auto; }
-.alert-x { width: 36px; height: 36px; margin: -8px -8px -8px 0; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--muted); transition: background var(--d1), color var(--d1); }
+.alert-x { width: 44px; height: 44px; margin: -10px -10px -10px 0; display: grid; place-items: center; border-radius: var(--r-sm); color: var(--muted); transition: background var(--d1), color var(--d1); }
 .alert .alert-x svg { width: 16px; height: 16px; margin: 0; color: inherit; }
 .alert-x:hover { color: var(--fg); background: rgba(255, 255, 255, .05); }
 .alert-link { display: block; color: inherit; }
@@ -753,7 +753,7 @@ textarea.input { height: auto; min-height: 48px; padding: 12px 14px; line-height
 /* The form dialog several screens open (a dose, a variant, a marker to check): shared, so a screen
    never depends on another screen's stylesheet having been loaded first */
 .hrt-form-modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 100; padding: 16px; }
-.hrt-form-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-xl); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); }
+.hrt-form-box { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); }
 .hrt-form-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .hrt-form-body { display: grid; gap: 12px; }
 .hrt-form-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
@@ -765,6 +765,16 @@ textarea.input { height: auto; min-height: 48px; padding: 12px 14px; line-height
 .ribbon::-webkit-scrollbar { height: 6px; }
 .ribbon::-webkit-scrollbar-track { background: transparent; }
 .ribbon::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: var(--r-pill); }
+
+hr { border: 0; border-top: 1px solid var(--line); margin: var(--s4) 0; }
+
+/* Ensure phone interactive controls meet the 44px minimum touch target. */
+@container app (max-width: 767.98px) {
+  .seg button, .seg .pill { height: 44px; }
+  .filter, .opt { min-height: 44px; }
+  .ghost { min-height: 44px; }
+  .row .acts .ibtn, .sec-h .acts .ibtn, .tl-ev > .ibtn, .disc-h > .ibtn { width: 44px; height: 44px; }
+}
 .ribbon-empty { padding: var(--s2) 0; }
 .ph-tile { flex: none; display: grid; gap: 6px; justify-items: start; background: none; border: none; cursor: pointer; padding: 0; text-align: left; }
 .ph-tile .im { width: 96px; height: 124px; border-radius: var(--r); background: var(--surface); display: grid; place-items: center; color: var(--fg-2); overflow: hidden; }

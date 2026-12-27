@@ -20,9 +20,10 @@ export function NightSection({ date, thresholds }: { date: string; thresholds: E
   const { t, lang } = useT()
   const night = useEnvironmentNight(date)
   const summary = night.data?.summary
+  const ongoing = summary !== undefined && isNightOngoing(summary)
 
   return (
-    <Section title={t('app.env.last_night')} meta={summary === undefined ? undefined : windowText(summary, t, lang)}>
+    <Section title={t(ongoing ? 'app.env.this_night' : 'app.env.last_night')} meta={summary === undefined ? undefined : windowText(summary, t, lang)}>
       {night.isError && summary === undefined ? (
         <Alert tone="warn" actions={<button type="button" className="ghost" onClick={() => void night.refetch()}>{t('app.retry')}</button>}>
           {t('app.env.load_failed')}
@@ -82,6 +83,14 @@ export function NightSection({ date, thresholds }: { date: string; thresholds: E
 }
 
 const ppm = (v: number | null | undefined, lang: Lang): string => (v == null ? '—' : formatInt(v, lang))
+
+function isNightOngoing(summary: EnvSummary): boolean {
+  const a = parseTs(summary.window.start)
+  const b = parseTs(summary.window.end)
+  if (a === null || b === null) return false
+  const now = Date.now()
+  return now >= a && now < b
+}
 
 /** "00:00–12:00 · coverage 96%": the window the night's figures are taken over. */
 function windowText(summary: EnvSummary, t: TFn, lang: Lang): string | undefined {

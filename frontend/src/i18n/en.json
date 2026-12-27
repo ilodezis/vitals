@@ -197,6 +197,7 @@
   "app.env.station.online": "Station online",
   "app.env.station.stale": "Station is quiet",
   "app.env.temperature": "Temperature",
+  "app.env.this_night": "This night",
   "app.env.today": "Today",
   "app.env.trend.down": "falling",
   "app.env.trend.flat": "steady",

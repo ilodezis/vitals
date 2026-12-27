@@ -214,7 +214,7 @@ async fn coverage_is_the_share_of_the_window_reported() {
 }
 
 #[tokio::test]
-async fn a_night_still_running_is_measured_against_what_has_elapsed() {
+async fn a_night_still_running_is_measured_against_the_full_window() {
     let db = migrated_db().await;
     let mut conn = db.acquire().await.expect("conn");
     add_samples(&mut conn, spec(night_start(), 3 * 120).step(30))
@@ -229,9 +229,11 @@ async fn a_night_still_running_is_measured_against_what_has_elapsed() {
     )
     .await
     .expect("summary");
-    common::assert_close(s.coverage_pct, 100.0, 0.5);
+    common::assert_close(s.coverage_pct, 25.0, 0.5);
+    let empty_db = migrated_db().await;
+    let mut empty_conn = empty_db.acquire().await.expect("conn");
     let before = queries::night_summary(
-        &mut conn,
+        &mut empty_conn,
         d(),
         Some("bedroom"),
         Some(night_start() - SignedDuration::from_hours(1)),

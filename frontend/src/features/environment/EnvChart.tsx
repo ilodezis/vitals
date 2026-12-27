@@ -170,7 +170,7 @@ export function EnvChart({ model, start, end, label, styles, ruleLabels = {}, ba
           {g.rules.map((rule) => (
             <g key={rule.key} className="env-rule" data-rule={rule.key}>
               <line x1={g.left} x2={g.right} y1={rule.y} y2={rule.y} strokeDasharray="5 4" />
-              <text className="ax" x={g.right - 2} y={rule.y - 4} textAnchor="end">
+              <text className="ax env-rule-lbl" x={g.right - 4} y={rule.y - 6} textAnchor="end">
                 {num(rule.value, rule.value % 1 === 0 ? 0 : 1)}
               </text>
             </g>

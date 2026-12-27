@@ -25,7 +25,7 @@
 .srow .ibtn { width: 40px; height: 48px; color: var(--muted); }
 .srow .ibtn svg { width: 18px; height: 18px; }
 
-.chart-empty { padding: 48px 0; text-align: center; font-size: var(--t-caption); color: var(--muted); }
+.chart-empty { padding: 48px 0; text-align: center; font-size: var(--t-label); color: var(--muted); }
 .chart-svg { width: 100%; height: auto; overflow: visible; display: block; }
 .charts-empty { margin-top: var(--s6); }
 

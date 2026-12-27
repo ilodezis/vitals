@@ -67,6 +67,26 @@ describe('shape and motion', () => {
     const all = declarations('transition').filter(({ value }) => /^all\b/.test(value))
     expect(all).toEqual([])
   })
+
+  it('only references CSS custom properties that are declared in stylesheets or known dynamic inline vars', () => {
+    const dynamicInline = new Set(['--figs', '--nights-count'])
+    const declared = new Set<string>()
+    for (const { css } of named) {
+      for (const m of css.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) {
+        if (m[1]) declared.add(m[1])
+      }
+    }
+    const missing: { path: string; name: string }[] = []
+    for (const { path, css } of named) {
+      for (const m of css.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
+        const name = m[1]
+        if (name && !declared.has(name) && !dynamicInline.has(name)) {
+          missing.push({ path, name })
+        }
+      }
+    }
+    expect(missing).toEqual([])
+  })
 })
 
 describe('touch targets', () => {

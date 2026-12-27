@@ -154,8 +154,8 @@ export default function NutritionScreen() {
   const calMin = goals.calories_min
   const calMax = goals.calories_max
   const protTarget = goals.protein_target_g
-  const calTone = cal > calMax ? 'bad' : cal < calMin ? 'warn' : undefined
-  const protTone = prot >= protTarget ? undefined : 'warn'
+  const calTone = cal > calMax ? 'bad' : undefined
+  const protTone = undefined
 
   const macroSplit = view.macro_split
   const meals = view.meals
@@ -587,7 +587,7 @@ export default function NutritionScreen() {
                       : zone === 'inside'
                         ? 'var(--good)'
                         : zone === 'below'
-                          ? 'var(--warn)'
+                          ? 'var(--cool)'
                           : 'var(--line)'
                     return (
                       <g key={d.date} className="nutr-bar" onClick={() => setSelectedDate(d.date)}>

@@ -71,10 +71,10 @@ families from `web/static/fonts`.
 The app is one container with two layouts, chosen by the container's width (CSS container queries,
 and `useLayout()` for the few things drawn in script):
 
-- **From 768 px** a rail (sections, status card, account) beside a stage; one screen shows at a time.
+- **From 768 px** a rail (always-visible SVG icons with inline status badges and account, sized to fit 900 px height without a separate status card) beside a stage whose centered `.page` widens up to 1690 px (`75ch` cap on long prose). A single-row desktop header keeps the screen title, sub-tabs and actions while omitting the redundant rubric crumb and primary tabs; nested screens keep a back link.
 - **Below 768 px** a stage over a five-column bottom bar: Today, three rubric or section columns, More.
   The screens you came through stay mounted under the current one, so *back* is a slide, and an edge
-  swipe goes back.
+  swipe goes back. Every interactive touch target is at least 44 px.
 
 The navigation comes from the server: `GET /api/v1/session` returns the sections that are on, in rail
 order (`MODULE_REGISTRY` in `rust/vitals-settings/src/modules_service.rs`). A section that is switched off
@@ -107,6 +107,7 @@ never flash back over the new one.
 | `Odometer` | | Digits as reels; the figure rolls to a new value of the same shape |
 | `Meters` | | Range bars and gauges |
 | `PhotoRibbon` | | A dated photo diary: tiles newest first, one shown large with its delete — the weight's progress photos and the face photos |
+| Split list + detail card | Labs, Genetics, Workouts | Desktop two-column master-detail view: compact selectable list on the left, sticky detail panel (trend, notes, links) on the right; collapses to list + mobile sheet or detail view below 768 px |
 | `LogSheet` | `components/sheet` | The entry sheet: a bottom sheet on the phone, a side drawer on the desktop |
 
 Forms opened in place share one layout (`.fpanel`, `.form-acts`, `.form-g2`, `.fhint` in `app.css`);
@@ -149,7 +150,7 @@ What keeps the system from drifting is tests, run with `npm --prefix frontend ru
 | Test | Keeps |
 |---|---|
 | `styles/tokens.test.ts` | the tokens equal the mockup's; the display face never falls to a generic family |
-| `styles/designRules.test.ts` | the type ladder, radii from tokens, no `transition: all`, 44 px icon buttons |
+| `styles/designRules.test.ts` | the type ladder, radii from tokens, no `transition: all`, 44 px icon buttons, every `var(--…)` declared |
 | `noMonospace.test.ts`, `noTailwind.test.ts` | no monospace face, no utility-class framework |
 | `noHardcodedCopy.test.ts` | no literal copy outside the catalogue |
 | `noBrowserControls.test.ts`, `noAmberGhost.test.ts`, `sharedFormStyles.test.ts` | one control vocabulary |

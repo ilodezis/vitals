@@ -111,9 +111,6 @@ export default function SettingsScreen() {
       <TopBar title={t('nav.settings')} />
 
       <header className="mast">
-        <div className="kicker">
-          <span className="crumb">{t('app.system')}</span>
-        </div>
         <SectionTabs
           items={SETTINGS_TABS.map((tab) => ({ id: tab.id, label: t(tab.key) }))}
           active={activeTab}

@@ -111,4 +111,21 @@ describe('Markdown', () => {
     expect(html).toContain('<blockquote>Important insight about biomarker trends and follow-up guidance.</blockquote>')
     expect(html).toContain('<p>Regular paragraph.</p>')
   })
+
+  it('preserves ordered list start numbering when interrupted by paragraphs', () => {
+    const html = renderToStaticMarkup(
+      <Markdown
+        source={[
+          '1. First step',
+          'Some detail in between.',
+          '2. Second step',
+          '3. Third step',
+        ].join('\n')}
+      />,
+    )
+
+    expect(html).toContain('<ol><li>First step</li></ol>')
+    expect(html).toContain('<p>Some detail in between.</p>')
+    expect(html).toContain('<ol start="2"><li>Second step</li><li>Third step</li></ol>')
+  })
 })

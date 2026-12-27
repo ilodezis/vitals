@@ -83,7 +83,7 @@ export default function TodayScreen() {
   const { hide: hideAlert } = useHideAlerts('today')
 
   const today = parseIsoDate(view.date)
-  const labels = { today: t('app.today_word'), yesterday: t('app.yesterday_word') }
+  const syncLabels = { today: t('app.today_word_lower'), yesterday: t('app.yesterday_word').toLowerCase() }
   const headline = todayHeadline(view)
   const emptyFirstRun = isEmptyToday(view)
   const attention = partitionAttention(view.attention)
@@ -195,7 +195,7 @@ export default function TodayScreen() {
             <span>{t('today.sync_none')}</span>
           ) : (
             view.sync.map((s) => {
-              const when = relativeDay(parseIsoDate(s.date), today, lang, labels)
+              const when = relativeDay(parseIsoDate(s.date), today, lang, syncLabels)
               const label =
                 s.source === 'Garmin'
                   ? t('app.today.sync_garmin_data', { when })
@@ -242,7 +242,7 @@ export default function TodayScreen() {
                 {warnGroups.map(renderAttentionGroup)}
                 {infoExpanded && infoGroups.map(renderAttentionGroup)}
                 {attention.info.length > 0 && (
-                  <button type="button" className="ghost more-btn" onClick={() => setInfoExpanded((v) => !v)}>
+                  <button type="button" className="ghost today-more-btn" onClick={() => setInfoExpanded((v) => !v)}>
                     {infoExpanded
                       ? t('app.today.attention_info_hide')
                       : plural(
@@ -358,7 +358,7 @@ export default function TodayScreen() {
                   {warnGroups.map(renderAttentionGroup)}
                   {infoExpanded && infoGroups.map(renderAttentionGroup)}
                   {attention.info.length > 0 && (
-                    <button type="button" className="ghost more-btn" onClick={() => setInfoExpanded((v) => !v)}>
+                    <button type="button" className="ghost today-more-btn" onClick={() => setInfoExpanded((v) => !v)}>
                       {infoExpanded
                         ? t('app.today.attention_info_hide')
                         : plural(

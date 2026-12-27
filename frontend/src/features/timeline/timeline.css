@@ -10,7 +10,7 @@
 .tk.bad { background: var(--bad); }
 .tk.cool { background: var(--cool); }
 .tk.violet { background: var(--violet); }
-.tk.warn { background: var(--warn); }
+.tk.warn { background: var(--violet); }
 .ev-h { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-bottom: 2px; }
 .ev-h .m { font-size: var(--t-micro); color: var(--muted); }
 .ev-dom { display: inline-flex; align-items: center; gap: 5px; font-size: var(--t-micro); color: var(--muted); }

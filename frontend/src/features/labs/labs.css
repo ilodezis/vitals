@@ -95,14 +95,14 @@
 .lab-modal-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 
 .preview-table-wrap { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-.preview-table { width: 100%; font-size: var(--t-caption); text-align: left; border-collapse: collapse; }
+.preview-table { width: 100%; font-size: var(--t-label); text-align: left; border-collapse: collapse; }
 .preview-table thead { background: var(--bg-deep); color: var(--muted); }
 .preview-table th, .preview-table td { padding: 8px; }
 .preview-table tbody tr { border-top: 1px solid var(--line); }
 .preview-table .cell-sm { width: 80px; }
 .preview-table .cell-range { width: 120px; }
 .preview-table .cell-action { text-align: center; }
-.preview-table .input-compact { padding-top: 4px; padding-bottom: 4px; font-size: var(--t-caption); }
+.preview-table .input-compact { padding-top: 4px; padding-bottom: 4px; font-size: var(--t-label); }
 .preview-range-box { display: flex; gap: 4px; align-items: center; }
 
 .lab-modal-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; }

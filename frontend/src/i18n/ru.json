@@ -197,6 +197,7 @@
   "app.env.station.online": "Станция на связи",
   "app.env.station.stale": "Станция молчит",
   "app.env.temperature": "Температура",
+  "app.env.this_night": "Эта ночь",
   "app.env.today": "Сегодня",
   "app.env.trend.down": "падает",
   "app.env.trend.flat": "стабильно",

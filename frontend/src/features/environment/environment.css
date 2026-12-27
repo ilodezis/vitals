@@ -28,6 +28,7 @@
 .env-chart-box { min-width: 0; }
 .env-chart .env-rule line { stroke: var(--faint); stroke-width: 1.2; }
 .env-chart .env-rule .ax { fill: var(--faint); }
+.env-chart .env-rule .env-rule-lbl { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .env-chart .env-rule[data-rule="co2_warn"] line { stroke: var(--warn); opacity: .75; }
 .env-chart .env-rule[data-rule="co2_warn"] .ax { fill: var(--warn); }
 .env-chart .env-rule[data-rule="co2_bad"] line { stroke: var(--bad); opacity: .75; }
