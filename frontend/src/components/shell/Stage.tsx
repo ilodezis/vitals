@@ -4,7 +4,7 @@ import { useSession } from '@/app/session'
 import { animate, prefersReducedMotion, settle } from '@/lib/motion'
 import { useLayout } from './layout'
 import { SCROLL_TOP_EVENT } from './navigation'
-import { isScreenEnabled, screenForPath, type ScreenId } from './nav'
+import { isScreenEnabled, parentScreen, screenForPath, type ScreenId } from './nav'
 import { takeNavigationIntent } from './navIntent'
 import { screenComponent } from './screens'
 import { ScreenBoundary } from './ScreenBoundary'
@@ -261,7 +261,7 @@ export function Stage({ onStack }: { onStack: (info: StackInfo) => void }) {
             else nodes.current.set(entry.key, node)
           }}
         >
-          <ScreenProvider info={{ id: entry.id, back: desktop ? null : entry.back, firstVisit: entry.key === 0 }}>
+          <ScreenProvider info={{ id: entry.id, back: desktop ? parentScreen(entry.id) : entry.back, firstVisit: entry.key === 0 }}>
             <ScreenBoundary id={entry.id}>
               <Suspense fallback={null}>
                 <ScreenBody id={entry.id} />

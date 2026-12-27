@@ -33,6 +33,7 @@ import { computeTabScroll } from '@/components/controls/SectionTabs'
 import { compactFilterOptions } from '@/components/controls/filterCompact'
 import { groupDayEvents } from '@/features/timeline/groupEvents'
 import SettingsScreen, { SETTINGS_TABS } from '@/features/settings/SettingsScreen'
+import { Headline, Mast } from './PageHead'
 import { Rail } from './Rail'
 
 const DICT: Record<string, string> = {
@@ -239,5 +240,50 @@ describe('groupDayEvents', () => {
     expect(grouped[1]?.items.map((x) => x.id)).toEqual([2])
     expect(grouped[2]).toMatchObject({ kind: 'single' })
     expect(grouped[2]?.items.map((x) => x.id)).toEqual([4])
+  })
+})
+
+describe('Desktop single-line Mast and nested back link', () => {
+  it('hides rubric crumb and primary section tabs on desktop while keeping sub tabs and actions', () => {
+    const session = makeSession([navItem('weight', 'body'), navItem('garmin', 'body')])
+    const mobileHtml = renderWithSession(
+      session,
+      false,
+      <Mast screen="recovery" actions={<button type="button">Sync</button>} sub={<div className="sub-tabs">sub</div>} />,
+    )
+    expect(mobileHtml).toContain('class="crumb"')
+    expect(mobileHtml).toContain('class="chips')
+    expect(mobileHtml).toContain('sub-tabs')
+
+    const desktopHtml = renderWithSession(
+      session,
+      true,
+      <Mast screen="recovery" actions={<button type="button">Sync</button>} sub={<div className="sub-tabs">sub</div>} />,
+    )
+    expect(desktopHtml).not.toContain('class="crumb"')
+    expect(desktopHtml).not.toContain('class="chips')
+    expect(desktopHtml).toContain('sub-tabs')
+    expect(desktopHtml).toContain('Sync')
+
+    const emptyDesktop = renderWithSession(session, true, <Mast screen="weight" />)
+    expect(emptyDesktop).toBe('')
+  })
+
+  it('renders a desktop back link inside Headline for nested screens', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(sessionQuery.queryKey, makeSession([navItem('weight', 'body')]))
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={qc}>
+        <I18nProvider lang="ru" dictionary={DICT}>
+          <LayoutContext.Provider value={{ desktop: true }}>
+            <ScreenProvider info={{ id: 'measures', back: 'weight', firstVisit: false }}>
+              <Headline title="Замеры" />
+            </ScreenProvider>
+          </LayoutContext.Provider>
+        </I18nProvider>
+      </QueryClientProvider>,
+    )
+    expect(html).toContain('desk-back')
+    expect(html).toContain('Вес')
   })
 })

@@ -110,6 +110,9 @@ export const BUILT_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>([
 
 export const navScreen = (id: ScreenId): ScreenId => PARENT[id] ?? id
 
+/** The parent section of a nested screen (e.g. measures → weight), or null for root screens. */
+export const parentScreen = (id: ScreenId): ScreenId | null => PARENT[id] ?? null
+
 export function screenForPath(pathname: string): ScreenId | null {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
   let best: ScreenId | null = null
