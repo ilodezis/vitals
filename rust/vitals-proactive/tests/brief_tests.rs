@@ -95,7 +95,7 @@ async fn baseline_norm_and_sd() {
     let d = day();
     {
         let mut conn = conn_of(&db).await;
-        for i in 1..=10 {
+        for i in 1..=14 {
             let raw = json!({
                 "summary": {
                     "restingHeartRate": if i % 2 == 1 { 51 } else { 53 },
@@ -133,23 +133,71 @@ async fn baseline_norm_and_sd() {
 }
 
 #[tokio::test]
-async fn baseline_from_rows_and_spread() {
+async fn headline_context_uses_sixty_day_personal_norms() {
+    let db = setup().await;
     let d = day();
-    let rows: Vec<vitals_garmin::models::GarminDaily> = (0..6)
-        .map(|i| {
-            let mut row = vitals_garmin::models::GarminDaily::new(d - i.days());
-            row.hrv_avg = Some([90.0, 48.0, 56.0, 48.0, 56.0, 48.0][i as usize]);
-            row
-        })
-        .collect();
-    let baseline = brief::baseline_from_rows(&rows, d).expect("baseline");
-    assert_eq!(baseline["hrv_avg"].as_f64(), Some(51.2));
-    let sd = brief::baseline_sd_from_rows(&rows, d).expect("sd");
-    assert_eq!(sd["hrv_avg"].as_f64(), Some(3.92));
-    let none = brief::baseline_sd_from_rows(&rows[..4], d);
-    assert!(none.is_none());
-    let no_norm = brief::baseline_from_rows(&rows[..4], d);
-    assert!(no_norm.is_none());
+    let mut rows: Vec<vitals_garmin::models::GarminDaily> = Vec::new();
+    let mut today_row = vitals_garmin::models::GarminDaily::new(d);
+    today_row.hrv_avg = Some(90.0);
+    today_row.sleep_score = Some(80);
+    today_row.body_battery_high = Some(75);
+    rows.push(today_row);
+
+    // 14 recent days with lower values and 16 older days (days 15..=30) with higher values.
+    // A 14-day window would diverge sharply from the shared 60-day personal_norms.
+    for i in 1..=30i64 {
+        let mut row = vitals_garmin::models::GarminDaily::new(d - i.days());
+        let recent = i <= 14;
+        row.hrv_avg = Some(if recent { 45.0 } else { 65.0 });
+        row.sleep_score = Some(if recent { 65 } else { 85 });
+        row.body_battery_high = Some(if recent { 55 } else { 85 });
+        rows.push(row);
+    }
+
+    let expected = garmin_service::norms_from(
+        &rows,
+        d,
+        garmin_service::NORM_WINDOW_DAYS,
+        garmin_service::NORM_MIN_DAYS,
+    );
+    let mut conn = conn_of(&db).await;
+    conn.execute(
+        "INSERT INTO garmin_daily (date, domain, source, sleep_score, hrv_avg, body_battery_high) VALUES (?, ?, ?, ?, ?, ?)",
+        vitals_core::params![d, "garmin", "garmin_api", 80, 90.0, 75],
+    )
+    .await
+    .unwrap();
+    let ctx = brief::headline_context(&mut conn, Some(d), Some(&rows))
+        .await
+        .unwrap();
+    let garmin = &ctx["garmin"];
+    assert_eq!(
+        garmin["baseline"]["hrv_avg"].as_f64(),
+        Some(expected["hrv"].mean)
+    );
+    assert_eq!(
+        garmin["baseline_sd"]["hrv_avg"].as_f64(),
+        Some(expected["hrv"].sd)
+    );
+    assert_eq!(
+        garmin["corridor"]["hrv_avg"],
+        json!({"lo": expected["hrv"].lo, "hi": expected["hrv"].hi})
+    );
+    assert_eq!(
+        garmin["corridor"]["sleep_score"],
+        json!({"lo": expected["sleep"].lo, "hi": expected["sleep"].hi})
+    );
+    assert_eq!(
+        garmin["corridor"]["body_battery_high"],
+        json!({"lo": expected["bb"].lo, "hi": expected["bb"].hi})
+    );
+
+    // Fewer than NORM_MIN_DAYS (14) yields no norm.
+    let ctx_short = brief::headline_context(&mut conn, Some(d), Some(&rows[..10]))
+        .await
+        .unwrap();
+    assert!(ctx_short["garmin"]["baseline"].is_null());
+    assert!(ctx_short["garmin"]["corridor"].is_null());
 }
 
 #[tokio::test]

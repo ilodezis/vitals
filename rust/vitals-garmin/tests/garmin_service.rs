@@ -364,6 +364,8 @@ fn norms_are_mean_plus_minus_one_population_deviation_before_today() {
     assert_eq!(
         norms.get("hrv"),
         Some(&Norm {
+            mean: 55.0,
+            sd: 5.0,
             lo: 50.0,
             hi: 60.0,
             better: 1,

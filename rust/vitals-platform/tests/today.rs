@@ -971,3 +971,67 @@ async fn todays_plan_steps_arrive_with_their_state() {
     assert_eq!(data["steps"][0]["due"], true);
     assert_eq!(data["steps"][0]["days_left"], 0);
 }
+
+#[tokio::test]
+async fn today_brief_and_recovery_share_sixty_day_corridors() {
+    let env = common::setup().await;
+    let mut conn = env.conn;
+    let today = vitals_core::conflict_registrations::owner_today(&mut conn)
+        .await
+        .unwrap();
+    conn.execute(
+        "INSERT INTO garmin_daily (date, domain, source, sleep_score, hrv_avg, body_battery_high) VALUES (?, ?, ?, ?, ?, ?)",
+        params![today, "garmin", "garmin_api", 78, 52.0, 72],
+    )
+    .await
+    .unwrap();
+    for i in 1..=30i64 {
+        let d = today - i.days();
+        let recent = i <= 14;
+        conn.execute(
+            "INSERT INTO garmin_daily (date, domain, source, sleep_score, hrv_avg, body_battery_high) VALUES (?, ?, ?, ?, ?, ?)",
+            params![
+                d,
+                "garmin",
+                "garmin_api",
+                if recent { 65 } else { 85 },
+                if recent { 45.0 } else { 65.0 },
+                if recent { 55 } else { 85 },
+            ],
+        )
+        .await
+        .unwrap();
+    }
+
+    let norms = vitals_garmin::garmin_service::personal_norms(
+        &mut conn,
+        today,
+        vitals_garmin::garmin_service::NORM_WINDOW_DAYS,
+        vitals_garmin::garmin_service::NORM_MIN_DAYS,
+    )
+    .await
+    .unwrap();
+    let brief_ctx = vitals_proactive::brief::headline_context(&mut conn, Some(today), None)
+        .await
+        .unwrap();
+    let today_data = collect(&mut conn, None, false, None).await.unwrap();
+    let figures = today_data["figures"].as_array().unwrap();
+
+    for (norm_key, field) in [
+        ("hrv", "hrv_avg"),
+        ("sleep", "sleep_score"),
+        ("bb", "body_battery_high"),
+    ] {
+        let norm = &norms[norm_key];
+        let expected = json!({"lo": norm.lo, "hi": norm.hi});
+        assert_eq!(brief_ctx["garmin"]["corridor"][field], expected, "{field}");
+        assert_eq!(
+            brief_ctx["garmin"]["baseline"][field].as_f64(),
+            Some(norm.mean),
+            "{field}"
+        );
+        let fig = figures.iter().find(|f| f["key"] == field).unwrap();
+        assert_eq!(fig["corridor"], expected, "{field}");
+        assert_eq!(fig["baseline"].as_f64(), Some(norm.mean), "{field}");
+    }
+}

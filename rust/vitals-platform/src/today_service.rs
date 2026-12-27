@@ -420,7 +420,7 @@ pub async fn collect(
     let calendar_today = today_local();
     let cfg = CoreConfig::load().unwrap_or_else(|_| CoreConfig::defaults());
 
-    let daily = garmin_service::list_daily(conn, brief_baseline_days() + 1).await?;
+    let daily = garmin_service::list_daily(conn, garmin_service::NORM_WINDOW_DAYS + 1).await?;
     let ctx = brief::headline_context(conn, Some(today), Some(&daily)).await?;
     let weight = ctx.get("weight").cloned().unwrap_or(Value::Null);
     let garmin = ctx.get("garmin").cloned().unwrap_or(Value::Null);
@@ -429,6 +429,7 @@ pub async fn collect(
         .get("baseline_sd")
         .cloned()
         .unwrap_or_else(|| json!({}));
+    let garmin_corridors = garmin.get("corridor").cloned().unwrap_or_else(|| json!({}));
     let series = weight_service::chart_series(conn, None, false, false, true, None).await?;
 
     let phase = weight_phase::get(conn).await?;
@@ -479,7 +480,7 @@ pub async fn collect(
         let mut figure = raw_figure(key, figure_value, extra);
         figure["baseline"] = base.map(|v| json!(v)).unwrap_or(Value::Null);
         figure["baseline_sd"] = spread.map(|v| json!(v)).unwrap_or(Value::Null);
-        figure["corridor"] = corridor(base, spread).unwrap_or(Value::Null);
+        figure["corridor"] = garmin_corridors.get(*key).cloned().unwrap_or(Value::Null);
         figures.push(figure);
     }
 
@@ -811,10 +812,6 @@ fn corridor_note(phase: &WeightPhase, kg: Option<f64>) -> Option<String> {
             ("max", num_f64(Some(max_kg))),
         ],
     ))
-}
-
-fn brief_baseline_days() -> i64 {
-    14
 }
 
 /// Everything `today/index.html` renders, as one plain dict.

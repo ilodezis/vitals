@@ -540,6 +540,8 @@ pub struct WeightExportStatusView {
 /// Personal corridor for one recovery metric (`norms_from`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Norm {
+    pub mean: f64,
+    pub sd: f64,
     pub lo: f64,
     pub hi: f64,
     pub better: i64,

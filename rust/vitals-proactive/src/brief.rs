@@ -3,7 +3,6 @@
 //!
 //! Ported from `vitals/services/proactive/brief.py`.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use jiff::civil::{Date, DateTime};
@@ -40,9 +39,14 @@ use crate::util::truthy;
 
 pub const EMPTY_DAY_ALERT_KEY: &str = "brief_empty_day";
 pub const _BRIEF_MAX_TOKENS: u32 = 2000;
-pub const _BASELINE_DAYS: i64 = 14;
-pub const _BASELINE_MIN_DAYS: usize = 4;
 pub const BRIEF_WAIT_HOURS: u32 = 5;
+
+const NORM_FIELD_MAP: &[(&str, &str)] = &[
+    ("sleep", "sleep_score"),
+    ("hrv", "hrv_avg"),
+    ("rhr", "resting_hr"),
+    ("bb", "body_battery_high"),
+];
 
 pub const BRIEF_SYSTEM: &str = include_str!("prompts/brief_system.txt");
 
@@ -91,16 +95,49 @@ pub async fn headline_context(
         let rows: &[GarminDaily] = match garmin_daily {
             Some(rows) => rows,
             None => {
-                owned = garmin_service::list_daily(conn, _BASELINE_DAYS + 1).await?;
+                owned =
+                    garmin_service::list_daily(conn, garmin_service::NORM_WINDOW_DAYS + 1).await?;
                 &owned
             }
         };
-        let baseline = baseline_from_rows(rows, today).unwrap_or(Value::Null);
-        let baseline_sd = baseline_sd_from_rows(rows, today).unwrap_or(Value::Null);
+        let norms = garmin_service::norms_from(
+            rows,
+            today,
+            garmin_service::NORM_WINDOW_DAYS,
+            garmin_service::NORM_MIN_DAYS,
+        );
+        let mut baseline = Map::new();
+        let mut baseline_sd = Map::new();
+        let mut corridors = Map::new();
+        for (norm_key, field) in NORM_FIELD_MAP {
+            if let Some(norm) = norms.get(*norm_key) {
+                baseline.insert((*field).to_string(), json!(norm.mean));
+                if norm.sd > 0.0 {
+                    baseline_sd.insert((*field).to_string(), json!(norm.sd));
+                }
+                corridors.insert((*field).to_string(), json!({"lo": norm.lo, "hi": norm.hi}));
+            }
+        }
+        let baseline_val = if baseline.is_empty() {
+            Value::Null
+        } else {
+            Value::Object(baseline)
+        };
+        let sd_val = if baseline_sd.is_empty() {
+            Value::Null
+        } else {
+            Value::Object(baseline_sd)
+        };
+        let corridor_val = if corridors.is_empty() {
+            Value::Null
+        } else {
+            Value::Object(corridors)
+        };
         if let Some(obj) = ctx.as_object_mut() {
             if let Some(Value::Object(garmin)) = obj.get_mut("garmin") {
-                garmin.insert("baseline".into(), baseline);
-                garmin.insert("baseline_sd".into(), baseline_sd);
+                garmin.insert("baseline".into(), baseline_val);
+                garmin.insert("baseline_sd".into(), sd_val);
+                garmin.insert("corridor".into(), corridor_val);
             }
         }
     }
@@ -162,79 +199,6 @@ pub async fn build_context(conn: &mut Conn, on_date: Option<Date>) -> CoreResult
         obj.insert("day".into(), day_value);
     }
     Ok(ctx)
-}
-
-fn baseline_metric(row: &GarminDaily, key: &str) -> Option<f64> {
-    match key {
-        "sleep_score" => row.sleep_score.map(|v| v as f64),
-        "hrv_avg" => row.hrv_avg,
-        "resting_hr" => row.resting_hr.map(|v| v as f64),
-        "body_battery_high" => row.body_battery_high.map(|v| v as f64),
-        "spo2_lowest" => row.spo2_lowest.map(|v| v as f64),
-        _ => None,
-    }
-}
-
-fn baseline_values(daily: &[GarminDaily], on_date: Date) -> BTreeMap<&'static str, Vec<f64>> {
-    let rows: Vec<&GarminDaily> = daily
-        .iter()
-        .filter(|row| {
-            let days = i64::from((on_date - row.date).get_days());
-            days > 0 && days <= _BASELINE_DAYS
-        })
-        .collect();
-    let mut out: BTreeMap<&'static str, Vec<f64>> = BTreeMap::new();
-    for key in compose::BASELINE_KEYS {
-        let values: Vec<f64> = rows
-            .iter()
-            .filter_map(|row| baseline_metric(row, key))
-            .collect();
-        if values.len() >= _BASELINE_MIN_DAYS {
-            out.insert(*key, values);
-        }
-    }
-    out
-}
-
-pub fn baseline_from_rows(daily: &[GarminDaily], on_date: Date) -> Option<Value> {
-    let values = baseline_values(daily, on_date);
-    if values.is_empty() {
-        return None;
-    }
-    let mut out = Map::new();
-    for (key, values) in values {
-        let mean = values.iter().sum::<f64>() / values.len() as f64;
-        out.insert(key.to_string(), json!(crate::util::round1(mean)));
-    }
-    Some(Value::Object(out))
-}
-
-pub fn baseline_sd_from_rows(daily: &[GarminDaily], on_date: Date) -> Option<Value> {
-    let values = baseline_values(daily, on_date);
-    if values.is_empty() {
-        return None;
-    }
-    let mut out = Map::new();
-    for (key, values) in values {
-        let mean = values.iter().sum::<f64>() / values.len() as f64;
-        let variance = values
-            .iter()
-            .map(|v| {
-                let d = *v - mean;
-                d * d
-            })
-            .sum::<f64>()
-            / values.len() as f64;
-        let sd = crate::util::round2(variance.sqrt());
-        if sd > 0.0 {
-            out.insert(key.to_string(), json!(sd));
-        }
-    }
-    if out.is_empty() {
-        None
-    } else {
-        Some(Value::Object(out))
-    }
 }
 
 async fn signals_since_yesterday(conn: &mut Conn, on_date: Date) -> CoreResult<Option<Vec<Value>>> {

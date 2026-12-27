@@ -2497,6 +2497,8 @@ pub fn norms_from(
         norms.insert(
             (*key).to_string(),
             Norm {
+                mean: round_dec(mean, 1),
+                sd: round_dec(spread, 2),
                 lo: round_dec(mean - spread, 1),
                 hi: round_dec(mean + spread, 1),
                 better: *better,
