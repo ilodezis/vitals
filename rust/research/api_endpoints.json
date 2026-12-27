@@ -1,7 +1,7 @@
 {
   "title": "Vitals Health OS",
   "openapi_version": "3.1.0",
-  "api_v1_count": 149,
+  "api_v1_count": 159,
   "endpoints": [
     {
       "method": "GET",
@@ -8237,6 +8237,657 @@
       "is_api_v1": true,
       "deps": [
         "fn:db"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/medical/upload",
+      "name": "upload_medical_document",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Upload Medical Document",
+      "description": "Upload 1 to 10 medical documents (PDF or images), generate WebP previews, classify and extract labs and/or clinical record fields.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [],
+      "request_body": {
+        "multipart/form-data": {
+          "ref": "#/components/schemas/Body_upload_medical_document"
+        }
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/MedicalUploadResponse"
+          }
+        },
+        "400": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/InvalidBody"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/medical/reparse",
+      "name": "reparse_medical_document",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Reparse Medical Document",
+      "description": "Re-run unified vision extraction on staged upload files with an explicit labs or record mode.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [],
+      "request_body": {
+        "application/json": {
+          "ref": "#/components/schemas/MedicalReparseRequest"
+        }
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/MedicalUploadResponse"
+          }
+        },
+        "400": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/InvalidBody"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/medical/discard",
+      "name": "discard_medical_upload",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Discard Medical Upload",
+      "description": "Discard a staged medical upload preview and remove unlinked staged files.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [],
+      "request_body": {
+        "application/json": {
+          "ref": "#/components/schemas/MedicalDiscardRequest"
+        }
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/MedicalDiscardResponse"
+          }
+        },
+        "400": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/InvalidBody"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/records",
+      "name": "list_records",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "List Medical Records",
+      "description": "List clinical medical records with filters, pagination, and archive-wide specialty/kind facets.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [
+        {
+          "name": "kind",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        {
+          "name": "specialty",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "title": "Specialty",
+            "type": "string"
+          }
+        },
+        {
+          "name": "q",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        {
+          "name": "start_date",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        {
+          "name": "end_date",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        {
+          "name": "offset",
+          "in": "query",
+          "required": false,
+          "schema": {
+            "title": "Offset",
+            "type": "integer"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/MedicalRecordListResponse"
+          }
+        },
+        "400": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/InvalidBody"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/records",
+      "name": "create_record",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Create Medical Record",
+      "description": "Create a clinical medical record manually or confirm a staged upload, optionally creating follow-up plan steps and confirming mixed lab results.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [],
+      "request_body": {
+        "application/json": {
+          "ref": "#/components/schemas/MedicalRecordCreate"
+        }
+      },
+      "responses": {
+        "201": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/MedicalRecordCreated"
+          }
+        },
+        "400": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/InvalidBody"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "409": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/ConflictBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/records/{record_id}",
+      "name": "get_record",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Read Medical Record",
+      "description": "Read one clinical medical record with enriched file preview URLs and nearby lab result count.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [
+        {
+          "name": "record_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "title": "Record Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/MedicalRecordDetail"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/records/{record_id}",
+      "name": "update_record",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Update Medical Record",
+      "description": "Partially update a clinical medical record; explicit null clears nullable fields.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [
+        {
+          "name": "record_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "title": "Record Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "request_body": {
+        "application/json": {
+          "ref": "#/components/schemas/MedicalRecordPatch"
+        }
+      },
+      "responses": {
+        "200": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/MedicalRecordDetail"
+          }
+        },
+        "400": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/InvalidBody"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/records/{record_id}",
+      "name": "delete_record",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Delete Medical Record",
+      "description": "Delete a clinical medical record and remove its attached files and previews from disk.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [
+        {
+          "name": "record_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "title": "Record Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "204": {},
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/records/{record_id}/files",
+      "name": "add_record_files",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Add Medical Record Files",
+      "description": "Upload and attach 1 to 10 PDF or image files to an existing medical record.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [
+        {
+          "name": "record_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "title": "Record Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "request_body": {
+        "multipart/form-data": {
+          "ref": "#/components/schemas/Body_add_record_files"
+        }
+      },
+      "responses": {
+        "201": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/MedicalRecordFilesAdded"
+          }
+        },
+        "400": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/InvalidBody"
+          }
+        },
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
+      ],
+      "auth": "session (require_auth)"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/records/{record_id}/files/{file_id}",
+      "name": "delete_record_file",
+      "tags": [],
+      "module_gates": [
+        "labs"
+      ],
+      "summary": "Delete Medical Record File",
+      "description": "Detach one file from a medical record and delete its stored file and previews from disk.",
+      "source": "rust/vitals-web/src/api/records.rs",
+      "params": [
+        {
+          "name": "record_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "title": "Record Id",
+            "type": "integer"
+          }
+        },
+        {
+          "name": "file_id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "title": "File Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "request_body": null,
+      "responses": {
+        "204": {},
+        "401": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/UnauthenticatedBody"
+          }
+        },
+        "404": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/NotFoundBody"
+          }
+        },
+        "422": {
+          "content_type": "application/json",
+          "schema": {
+            "ref": "#/components/schemas/HTTPValidationError"
+          }
+        }
+      },
+      "include_in_schema": true,
+      "is_api_v1": true,
+      "deps": [
+        "fn:db",
+        "fn:redis"
       ],
       "auth": "session (require_auth)"
     }

@@ -14,6 +14,7 @@ pub mod interactions;
 pub mod labs;
 pub mod nutrition;
 mod photo_upload;
+pub mod records;
 pub mod reports;
 pub mod session;
 pub mod settings;
@@ -42,6 +43,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .merge(glp1::router())
         .merge(hrt::router())
         .merge(labs::router())
+        .merge(records::router())
         .merge(genetics::router())
         .merge(supplements::router())
         .merge(skincare::router())

@@ -2694,6 +2694,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/medical/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Medical Upload
+         * @description Discard a staged medical upload preview and remove unlinked staged files.
+         */
+        post: operations["discard_medical_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/medical/reparse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reparse Medical Document
+         * @description Re-run unified vision extraction on staged upload files with an explicit labs or record mode.
+         */
+        post: operations["reparse_medical_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/medical/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload Medical Document
+         * @description Upload 1 to 10 medical documents (PDF or images), generate WebP previews, classify and extract labs and/or clinical record fields.
+         */
+        post: operations["upload_medical_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Medical Records
+         * @description List clinical medical records with filters, pagination, and archive-wide specialty/kind facets.
+         */
+        get: operations["list_records"];
+        put?: never;
+        /**
+         * Create Medical Record
+         * @description Create a clinical medical record manually or confirm a staged upload, optionally creating follow-up plan steps and confirming mixed lab results.
+         */
+        post: operations["create_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Medical Record
+         * @description Read one clinical medical record with enriched file preview URLs and nearby lab result count.
+         */
+        get: operations["get_record"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Medical Record
+         * @description Delete a clinical medical record and remove its attached files and previews from disk.
+         */
+        delete: operations["delete_record"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Medical Record
+         * @description Partially update a clinical medical record; explicit null clears nullable fields.
+         */
+        patch: operations["update_record"];
+        trace?: never;
+    };
+    "/api/v1/records/{record_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Medical Record Files
+         * @description Upload and attach 1 to 10 PDF or image files to an existing medical record.
+         */
+        post: operations["add_record_files"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/records/{record_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Medical Record File
+         * @description Detach one file from a medical record and delete its stored file and previews from disk.
+         */
+        delete: operations["delete_record_file"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7646,6 +7798,422 @@ export interface components {
              * @default []
              */
             workouts: components["schemas"]["HevyWorkoutItem"][];
+        };
+        /** Body_add_record_files */
+        Body_add_record_files: {
+            /** File */
+            file?: string | null;
+            /** Files */
+            files?: string[] | null;
+        };
+        /** Body_upload_medical_document */
+        Body_upload_medical_document: {
+            /** File */
+            file?: string | null;
+            /** Files */
+            files?: string[] | null;
+            /** Hint */
+            hint?: ("auto" | "labs" | "record") | null;
+        };
+        /** MedicalDiscardFileInput */
+        MedicalDiscardFileInput: {
+            /** File Key */
+            fileKey: string;
+            /** Page Count */
+            pageCount?: number | null;
+        };
+        /** MedicalDiscardRequest */
+        MedicalDiscardRequest: {
+            /** Raw Payload Id */
+            rawPayloadId?: number | null;
+            /** Staged Files */
+            stagedFiles?: components["schemas"]["MedicalDiscardFileInput"][] | null;
+        };
+        /** MedicalDiscardResponse */
+        MedicalDiscardResponse: {
+            /** Ok */
+            ok: boolean;
+        };
+        /**
+         * MedicalDocType
+         * @enum {string}
+         */
+        MedicalDocType: "labs" | "record" | "mixed";
+        /** MedicalExtractedFollowUp */
+        MedicalExtractedFollowUp: {
+            /** Date */
+            date?: string | null;
+            /** Domain */
+            domain?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** MedicalExtractedLabMarker */
+        MedicalExtractedLabMarker: {
+            /** Duplicate */
+            duplicate: boolean;
+            /** Flag */
+            flag?: string | null;
+            /** Marker */
+            marker: string;
+            /** Matched Catalog */
+            matchedCatalog: boolean;
+            /** Ref High */
+            refHigh?: number | null;
+            /** Ref Low */
+            refLow?: number | null;
+            /** Unit */
+            unit?: string | null;
+            /** Value */
+            value: number;
+        };
+        /** MedicalExtractedLabPreview */
+        MedicalExtractedLabPreview: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Lab Name */
+            labName?: string | null;
+            /** Markers */
+            markers: components["schemas"]["MedicalExtractedLabMarker"][];
+        };
+        /** MedicalExtractedRecordPreview */
+        MedicalExtractedRecordPreview: {
+            /** Body */
+            body?: string | null;
+            /** Clinic */
+            clinic?: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Doctor */
+            doctor?: string | null;
+            /** Findings */
+            findings?: string | null;
+            /** Follow Up Date */
+            followUpDate?: string | null;
+            /** Follow Ups */
+            followUps: components["schemas"]["MedicalExtractedFollowUp"][];
+            kind: components["schemas"]["MedicalRecordKind"];
+            /** Recommendations */
+            recommendations?: string | null;
+            /** Specialty */
+            specialty?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** MedicalRecordCreate */
+        MedicalRecordCreate: {
+            /** Body */
+            body?: string | null;
+            /** Clinic */
+            clinic?: string | null;
+            /** Create Plan Steps */
+            createPlanSteps?: components["schemas"]["MedicalRecordPlanStepInput"][] | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Doctor */
+            doctor?: string | null;
+            /** Files */
+            files?: components["schemas"]["MedicalRecordFileInput"][] | null;
+            /** Findings */
+            findings?: string | null;
+            /** Follow Up Date */
+            followUpDate?: string | null;
+            kind: components["schemas"]["MedicalRecordKind"];
+            labConfirm?: components["schemas"]["MedicalRecordLabConfirmInput"] | null;
+            /** Raw Payload Id */
+            rawPayloadId?: number | null;
+            /** Recommendations */
+            recommendations?: string | null;
+            /** Source */
+            source?: string | null;
+            /** Specialty */
+            specialty?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** MedicalRecordCreated */
+        MedicalRecordCreated: {
+            /** Created Lab Count */
+            createdLabCount: number;
+            /** Created Plan Steps */
+            createdPlanSteps: components["schemas"]["PlanStep"][];
+            record: components["schemas"]["MedicalRecordDetail"];
+        };
+        /** MedicalRecordDetail */
+        MedicalRecordDetail: {
+            /** Body */
+            body?: string | null;
+            /** Clinic */
+            clinic?: string | null;
+            /** Created At */
+            createdAt?: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Doctor */
+            doctor?: string | null;
+            /** Domain */
+            domain: string;
+            /** Files */
+            files: components["schemas"]["MedicalRecordFile"][];
+            /** Findings */
+            findings?: string | null;
+            /** Follow Up Date */
+            followUpDate?: string | null;
+            /** Id */
+            id: number;
+            kind: components["schemas"]["MedicalRecordKind"];
+            /** Nearby Labs Count */
+            nearbyLabsCount: number;
+            /** Raw Payload Id */
+            rawPayloadId?: number | null;
+            /** Recommendations */
+            recommendations?: string | null;
+            /** Source */
+            source: string;
+            /** Specialty */
+            specialty?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updatedAt?: string | null;
+        };
+        /** MedicalRecordFile */
+        MedicalRecordFile: {
+            /** Created At */
+            createdAt?: string | null;
+            /** Download Url */
+            downloadUrl: string;
+            /** File Key */
+            fileKey: string;
+            /** Id */
+            id: number;
+            /** Mime Type */
+            mimeType: string;
+            /** Original Name */
+            originalName?: string | null;
+            /** Page Count */
+            pageCount: number;
+            /** Preview Urls */
+            previewUrls: string[];
+            /** Record Id */
+            recordId: number;
+            /** Size Bytes */
+            sizeBytes: number;
+            /** Sort Order */
+            sortOrder: number;
+            /** Thumb Url */
+            thumbUrl?: string | null;
+        };
+        /** MedicalRecordFileInput */
+        MedicalRecordFileInput: {
+            /** File Key */
+            fileKey: string;
+            /** Mime Type */
+            mimeType: string;
+            /** Original Name */
+            originalName?: string | null;
+            /** Page Count */
+            pageCount?: number | null;
+            /** Size Bytes */
+            sizeBytes: number;
+        };
+        /** MedicalRecordFilesAdded */
+        MedicalRecordFilesAdded: {
+            /** Files */
+            files: components["schemas"]["MedicalRecordFile"][];
+        };
+        /**
+         * MedicalRecordKind
+         * @enum {string}
+         */
+        MedicalRecordKind: "consultation" | "imaging" | "prescription" | "discharge" | "certificate" | "other";
+        /** MedicalRecordLabConfirmInput */
+        MedicalRecordLabConfirmInput: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Lab Name */
+            labName?: string | null;
+            /** Markers */
+            markers: components["schemas"]["LabExtractedMarker"][];
+            /**
+             * Override
+             * @default false
+             */
+            override: boolean;
+        };
+        /** MedicalRecordListItem */
+        MedicalRecordListItem: {
+            /** Clinic */
+            clinic?: string | null;
+            /** Created At */
+            createdAt?: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Doctor */
+            doctor?: string | null;
+            /** Domain */
+            domain: string;
+            /** Files Count */
+            filesCount: number;
+            /** Findings */
+            findings?: string | null;
+            /** Follow Up Date */
+            followUpDate?: string | null;
+            /** Id */
+            id: number;
+            kind: components["schemas"]["MedicalRecordKind"];
+            /** Raw Payload Id */
+            rawPayloadId?: number | null;
+            /** Recommendations */
+            recommendations?: string | null;
+            /** Source */
+            source: string;
+            /** Specialty */
+            specialty?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updatedAt?: string | null;
+        };
+        /** MedicalRecordListResponse */
+        MedicalRecordListResponse: {
+            /** Items */
+            items: components["schemas"]["MedicalRecordListItem"][];
+            /** Kind Counts */
+            kindCounts: {
+                [key: string]: number;
+            };
+            /** Specialties */
+            specialties: string[];
+            /** Total */
+            total: number;
+        };
+        /** MedicalRecordPatch */
+        MedicalRecordPatch: {
+            /** Body */
+            body?: string | null;
+            /** Clinic */
+            clinic?: string | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date?: string;
+            /** Doctor */
+            doctor?: string | null;
+            /** Findings */
+            findings?: string | null;
+            /** Follow Up Date */
+            followUpDate?: string | null;
+            kind?: components["schemas"]["MedicalRecordKind"];
+            /** Recommendations */
+            recommendations?: string | null;
+            /** Specialty */
+            specialty?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Title */
+            title?: string;
+        };
+        /** MedicalRecordPlanStepInput */
+        MedicalRecordPlanStepInput: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Domain */
+            domain?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Remind At */
+            remindAt?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** MedicalReparseFileInput */
+        MedicalReparseFileInput: {
+            /** File Key */
+            fileKey: string;
+            /** Mime Type */
+            mimeType: string;
+            /** Original Name */
+            originalName?: string | null;
+            /** Page Count */
+            pageCount?: number | null;
+        };
+        /** MedicalReparseRequest */
+        MedicalReparseRequest: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "labs" | "record";
+            /** Raw Payload Id */
+            rawPayloadId?: number | null;
+            /** Staged Files */
+            stagedFiles: components["schemas"]["MedicalReparseFileInput"][];
+        };
+        /** MedicalStagedFile */
+        MedicalStagedFile: {
+            /** Download Url */
+            downloadUrl: string;
+            /** File Key */
+            fileKey: string;
+            /** Mime Type */
+            mimeType: string;
+            /** Original Name */
+            originalName?: string | null;
+            /** Page Count */
+            pageCount: number;
+            /** Preview Urls */
+            previewUrls: string[];
+            /** Size Bytes */
+            sizeBytes: number;
+            /** Thumb Url */
+            thumbUrl?: string | null;
+        };
+        /** MedicalUploadResponse */
+        MedicalUploadResponse: {
+            docType?: components["schemas"]["MedicalDocType"] | null;
+            lab?: components["schemas"]["MedicalExtractedLabPreview"] | null;
+            /** Message */
+            message?: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Raw Payload Id */
+            rawPayloadId?: number | null;
+            /** Reason */
+            reason?: string | null;
+            record?: components["schemas"]["MedicalExtractedRecordPreview"] | null;
+            /** Staged Files */
+            stagedFiles: components["schemas"]["MedicalStagedFile"][];
         };
     };
     responses: never;
@@ -15504,6 +16072,578 @@ export interface operations {
             };
         };
     };
+    discard_medical_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicalDiscardRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalDiscardResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reparse_medical_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicalReparseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalUploadResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_medical_document: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_medical_document"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalUploadResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_records: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                specialty?: string | null;
+                q?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+                limit?: number | null;
+                offset?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalRecordListResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+        };
+    };
+    create_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicalRecordCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalRecordCreated"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConflictBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalRecordDetail"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MedicalRecordPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalRecordDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_record_files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_record_files"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MedicalRecordFilesAdded"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvalidBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_record_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                record_id: number;
+                file_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnauthenticatedBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotFoundBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
 }
 
-// openapi.json sha256: b72bfa07d2e9d5af617991c330d6328523c908d085615d5f2c78c1426d468333
+// openapi.json sha256: dbe9cc0d615d0b6e177327cf0e010451ee8ff0522d0ad591df23e54f31350385
