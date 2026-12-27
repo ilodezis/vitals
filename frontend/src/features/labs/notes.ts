@@ -75,3 +75,21 @@ export function buildMarkerNote(
 export function rangeText(m: Pick<LabMarker, 'lo' | 'hi' | 'decimals'>, format: (v: number, digits: number) => string): string {
   return `${format(m.lo, m.decimals)}–${format(m.hi, m.decimals)}`
 }
+
+const SUPERSCRIPTS: Record<string, string> = {
+  '0': '⁰',
+  '1': '¹',
+  '2': '²',
+  '3': '³',
+  '4': '⁴',
+  '5': '⁵',
+  '6': '⁶',
+  '7': '⁷',
+  '8': '⁸',
+  '9': '⁹',
+}
+
+/** Format scientific powers in lab units for display (e.g. `10^9/л` → `10⁹/л`) without mutating stored strings. */
+export function formatLabUnit(unit: string): string {
+  return unit.replace(/10\^(\d+)/g, (_, exp: string) => `10${exp.split('').map((d) => SUPERSCRIPTS[d] ?? d).join('')}`)
+}

@@ -18,7 +18,9 @@ pub use crate::labs_catalog::{
     create_marker, defer_retest, ensure_marker, get_marker, get_marker_by_id, list_markers,
     marker_for_unit, markers_map, update_marker,
 };
-pub use crate::labs_collect::{collect, collect_with_catalog};
+pub use crate::labs_collect::{
+    classify_marker_category, collect, collect_with_catalog, collect_with_catalog_opts,
+};
 pub use crate::labs_extract::{
     confirm_extracted, confirm_upload, extract_from_file, extract_with_urls, parse_upload,
     parse_upload_with_vision, reject_upload,

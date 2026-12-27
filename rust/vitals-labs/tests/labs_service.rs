@@ -836,10 +836,8 @@ async fn collect_builds_dashboard_payload() {
     let markers = data["markers"].as_array().unwrap();
     assert_eq!(markers.len(), 3);
     let tsh = markers.iter().find(|m| m["name"] == "TSH").unwrap();
-    // Fallback keyword classification is Cyrillic-only, so Latin "TSH" falls
-    // through to metabolism; "ттг" maps to hormones.
-    assert_eq!(tsh["groupKey"], "metabolism");
-    assert_eq!(tsh["group"], "Метаболизм");
+    assert_eq!(tsh["groupKey"], "thyroid");
+    assert_eq!(tsh["group"], "Щитовидная");
     assert_eq!(tsh["decimals"], 1);
     assert_eq!(tsh["history"].as_array().unwrap().len(), 1);
     assert_eq!(tsh["history"][0]["dateIso"], "2026-06-10");
@@ -847,10 +845,10 @@ async fn collect_builds_dashboard_payload() {
         .iter()
         .find(|m| m["name"] == "25-ОН витамин D")
         .unwrap();
-    assert_eq!(d["groupKey"], "vitamins");
+    assert_eq!(d["groupKey"], "minerals_vitamins");
     let ttg = markers.iter().find(|m| m["name"] == "ТТГ").unwrap();
-    assert_eq!(ttg["groupKey"], "hormones");
-    assert_eq!(ttg["group"], "Гормоны");
+    assert_eq!(ttg["groupKey"], "thyroid");
+    assert_eq!(ttg["group"], "Щитовидная");
     let full = labs_service::collect_with_catalog(&mut t.conn)
         .await
         .unwrap();
@@ -1292,4 +1290,60 @@ async fn display_decimals_separates_violated_bounds_and_narrow_ranges() {
     assert_eq!(dec("CloseHigh"), 2);
     assert_eq!(dec("NarrowBand"), 2);
     assert_eq!(dec("CloseLarge"), 1);
+}
+
+#[tokio::test]
+async fn classify_marker_category_uses_dictionary_and_remaps_hrt_panel() {
+    let cls = |name: &str| labs_service::classify_marker_category(name, None, true).0;
+    assert_eq!(cls("Эритроциты"), "blood");
+    assert_eq!(cls("Холестерин-ЛПНП"), "lipids");
+    assert_eq!(cls("Т4 свободный (пмоль/л)"), "thyroid");
+    assert_eq!(cls("ЛГ"), "hormones");
+    assert_eq!(cls("Билирубин общий"), "liver_kidney");
+    assert_eq!(cls("Ферритин"), "minerals_vitamins");
+    assert_eq!(cls("С-реактивный белок"), "inflammation");
+    assert_eq!(cls("Эпителий переходный"), "urine");
+    assert_eq!(cls("HBsAg"), "infections");
+    // Short abbreviations must not match substrings inside unrelated words.
+    assert_eq!(cls("Аллерген пыльцы"), "other");
+    assert_eq!(cls("Тест4 новый"), "other");
+    assert_eq!(cls("Неизвестный показатель"), "other");
+
+    // Stored HRT panel category remaps to hormones when HRT module is disabled.
+    assert_eq!(
+        labs_service::classify_marker_category("Тестостерон", Some("Панель ГЗТ"), true),
+        ("панель гзт".to_string(), "Панель ГЗТ".to_string())
+    );
+    assert_eq!(
+        labs_service::classify_marker_category("Тестостерон", Some("Панель ГЗТ"), false),
+        ("hormones".to_string(), "Гормоны".to_string())
+    );
+    assert_eq!(
+        labs_service::classify_marker_category("Эстрадиол", Some("hrt_panel"), false),
+        ("hormones".to_string(), "Гормоны".to_string())
+    );
+
+    let mut t = common::setup().await;
+    labs_service::create_marker(
+        &mut t.conn,
+        labs_service::MarkerInput {
+            name: "MarkerHormone".to_string(),
+            category: Some("hrt_panel".to_string()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(&mut t.conn, add(day(), "MarkerHormone", 12.0))
+        .await
+        .unwrap();
+    let on = labs_service::collect_with_catalog_opts(&mut t.conn, true)
+        .await
+        .unwrap();
+    let off = labs_service::collect_with_catalog_opts(&mut t.conn, false)
+        .await
+        .unwrap();
+    assert_eq!(on["markers"][0]["groupKey"], "hrt_panel");
+    assert_eq!(off["markers"][0]["groupKey"], "hormones");
+    assert_eq!(off["markers"][0]["group"], "Гормоны");
 }

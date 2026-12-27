@@ -548,8 +548,14 @@ async fn rollback(conn: &mut Conn) {
 async fn read_labs(State(state): State<Arc<AppState>>, _auth: Authed) -> ApiResult<Response> {
     let mut conn = state.db.acquire().await.map_err(ApiError::from)?;
     ensure_module(&state, &mut conn, "labs").await?;
+    let hrt_enabled =
+        vitals_settings::modules_service::get_enabled_modules(&mut conn, Some(&state.redis))
+            .await
+            .get("hrt")
+            .copied()
+            .unwrap_or(false);
     conn.begin().await.map_err(ApiError::from)?;
-    let data = match labs_service::collect_with_catalog(&mut conn).await {
+    let data = match labs_service::collect_with_catalog_opts(&mut conn, hrt_enabled).await {
         Ok(data) => data,
         Err(e) => {
             rollback(&mut conn).await;

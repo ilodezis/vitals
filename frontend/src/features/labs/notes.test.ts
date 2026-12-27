@@ -3,7 +3,7 @@ import { labsFixture } from '@/fixtures/labs'
 import en from '@/i18n/en.json'
 import ru from '@/i18n/ru.json'
 import { translate } from '@/i18n/translate'
-import { buildMarkerNote, markerTrend, rangeText } from './notes'
+import { buildMarkerNote, formatLabUnit, markerTrend, rangeText } from './notes'
 import { statusOf } from './types'
 
 const marker = (id: string) => {
@@ -113,5 +113,11 @@ describe('lab markers', () => {
 
   it('has exactly one result outside its range in the fixture, as the screen says', () => {
     expect(labsFixture.markers.filter((m) => statusOf(m) !== 'ok').map((m) => m.id)).toEqual(['vitd'])
+  })
+
+  it('formats scientific powers in units with Unicode superscripts on display only', () => {
+    expect(formatLabUnit('10^9/л')).toBe('10⁹/л')
+    expect(formatLabUnit('10^12/L')).toBe('10¹²/L')
+    expect(formatLabUnit('ммоль/л')).toBe('ммоль/л')
   })
 })

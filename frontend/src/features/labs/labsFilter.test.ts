@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveLabGroups, filterLabMarkers, normalizeGroupKey, pickSelectedMarker } from './LabsScreen'
+import { deriveLabGroups, filterLabMarkers, groupArchiveByDate, normalizeGroupKey, pickSelectedMarker } from './LabsScreen'
 import { countLatestMarkers, countLatestOutOfRange, effectiveStatusOf, type LabMarker } from './types'
 
 describe('normalizeGroupKey', () => {
@@ -203,5 +203,21 @@ describe('freshness counts and effective server flags', () => {
     expect(effectiveStatusOf({ value: 25, lo: 10, hi: 20, flag: 'normal' })).toBe('ok')
     expect(effectiveStatusOf({ value: 25, lo: 10, hi: 20, flag: null })).toBe('high')
     expect(effectiveStatusOf({ value: 5, lo: 10, hi: 20 })).toBe('low')
+  })
+
+  it('splits main, retest, and archive tabs and groups archive draws newest first', () => {
+    expect(filterLabMarkers(mixed, 'main', true).map((m) => m.id)).toEqual([
+      'latest_high',
+      'latest_flag_low',
+      'retest_low',
+      'latest_ok',
+    ])
+    expect(filterLabMarkers(mixed, 'retest', true).map((m) => m.id)).toEqual(['retest_low'])
+    const archived = filterLabMarkers(mixed, 'archive', true)
+    expect(archived.map((m) => m.id)).toEqual(['archive_old_out', 'archive_ok'])
+    expect(groupArchiveByDate(archived, '2026-06-10').map((g) => g.dateIso)).toEqual([
+      '2026-01-15',
+      '2025-12-01',
+    ])
   })
 })

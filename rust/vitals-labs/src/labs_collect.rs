@@ -11,11 +11,340 @@ use vitals_core::timeutils::{format_date, today_local};
 use crate::labs_alerts::refresh_alerts;
 use crate::labs_catalog::list_markers;
 use crate::labs_logic::{
-    display_decimals, group_lab_results, is_out_of_range, normalize_marker, round_decimals,
+    base_marker_key, display_decimals, group_lab_results, is_out_of_range, normalize_marker,
+    round_decimals,
 };
 use crate::models::{lab_result_from_row, LabMarker, LabResult};
 
-async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
+const CATEGORY_BLOOD: &[&str] = &[
+    "гемоглобин",
+    "гематокрит",
+    "эритроциты",
+    "лейкоциты",
+    "тромбоциты",
+    "тромбокрит",
+    "средний объем эритроцитов",
+    "среднее содержание гемоглобина в эритроците",
+    "средняя концентрация гемоглобина в эритроците",
+    "гетерогенность эритроцитов по объему",
+    "средний объем тромбоцитов",
+    "гетерогенность тромбоцитов по объему",
+    "нейтрофилы",
+    "нейтрофилы %",
+    "лимфоциты",
+    "лимфоциты %",
+    "моноциты",
+    "моноциты %",
+    "эозинофилы",
+    "эозинофилы %",
+    "базофилы",
+    "базофилы %",
+    "палочкоядерные нейтрофилы",
+    "сегментоядерные нейтрофилы",
+    "ретикулоциты",
+    "цветовой показатель",
+    "mcv",
+    "mch",
+    "mchc",
+    "rdw",
+    "mpv",
+    "pdw",
+    "pct",
+    "wbc",
+    "rbc",
+    "hgb",
+    "hct",
+    "plt",
+    "hemoglobin",
+    "hematocrit",
+    "platelets",
+    "leukocytes",
+    "erythrocytes",
+    "neutrophils",
+    "lymphocytes",
+    "monocytes",
+    "eosinophils",
+    "basophils",
+];
+
+const CATEGORY_LIPIDS: &[&str] = &[
+    "холестерин общий",
+    "холестерин-лпвп",
+    "холестерин-лпнп",
+    "холестерин-лпонп",
+    "холестерин не-лпвп",
+    "триглицериды",
+    "аполипопротеин a1",
+    "аполипопротеин b",
+    "липопротеин (a)",
+    "индекс атерогенности",
+    "cholesterol",
+    "total cholesterol",
+    "hdl",
+    "ldl",
+    "vldl",
+    "triglycerides",
+    "apob",
+    "apoa1",
+];
+
+const CATEGORY_THYROID: &[&str] = &[
+    "ттг",
+    "т4 свободный",
+    "т4 общий",
+    "т3 свободный",
+    "т3 общий",
+    "т4",
+    "т3",
+    "ат-тпо",
+    "ат-тг",
+    "тиреоглобулин",
+    "кальцитонин",
+    "tsh",
+    "ft4",
+    "ft3",
+    "tt4",
+    "tt3",
+    "anti-tpo",
+    "anti-tg",
+];
+
+const CATEGORY_HORMONES: &[&str] = &[
+    "тестостерон",
+    "тестостерон общий",
+    "тестостерон свободный",
+    "эстрадиол",
+    "прогестерон",
+    "пролактин",
+    "лг",
+    "фсг",
+    "гспг",
+    "дгэа-с",
+    "дгэа-сульфат",
+    "кортизол",
+    "дигидротестостерон",
+    "инсулин",
+    "с-пептид",
+    "ифр-1",
+    "соматомедин-с",
+    "альдостерон",
+    "ренин",
+    "testosterone",
+    "free testosterone",
+    "estradiol",
+    "progesterone",
+    "prolactin",
+    "lh",
+    "fsh",
+    "shbg",
+    "dhea-s",
+    "cortisol",
+    "dht",
+    "insulin",
+    "igf-1",
+];
+
+const CATEGORY_LIVER_KIDNEY: &[&str] = &[
+    "алт",
+    "аст",
+    "ггт",
+    "щелочная фосфатаза",
+    "билирубин общий",
+    "билирубин прямой",
+    "билирубин непрямой",
+    "креатинин",
+    "мочевина",
+    "мочевая кислота",
+    "цистатин с",
+    "скф",
+    "общий белок",
+    "альбумин",
+    "глобулин",
+    "амилаза",
+    "липаза",
+    "лдг",
+    "alt",
+    "ast",
+    "ggt",
+    "alp",
+    "bilirubin",
+    "creatinine",
+    "urea",
+    "uric acid",
+    "egfr",
+    "albumin",
+    "total protein",
+    "amylase",
+    "lipase",
+    "ldh",
+];
+
+const CATEGORY_MINERALS_VITAMINS: &[&str] = &[
+    "ферритин",
+    "железо",
+    "трансферрин",
+    "ожсс",
+    "насыщение трансферрина",
+    "25-он витамин d",
+    "витамин d",
+    "витамин b12",
+    "витамин b9",
+    "витамин b6",
+    "витамин a",
+    "витамин e",
+    "витамин c",
+    "фолиевая кислота",
+    "магний",
+    "цинк",
+    "медь",
+    "селен",
+    "калий",
+    "натрий",
+    "хлор",
+    "кальций",
+    "кальций общий",
+    "кальций ионизированный",
+    "фосфор",
+    "йод",
+    "ferritin",
+    "iron",
+    "transferrin",
+    "vitamin d",
+    "vitamin b12",
+    "folate",
+    "magnesium",
+    "zinc",
+    "copper",
+    "selenium",
+    "potassium",
+    "sodium",
+    "chloride",
+    "calcium",
+    "phosphorus",
+];
+
+const CATEGORY_INFLAMMATION: &[&str] = &[
+    "с-реактивный белок",
+    "срб",
+    "вч-срб",
+    "соэ",
+    "прокальцитонин",
+    "фибриноген",
+    "д-димер",
+    "гомоцистеин",
+    "интерлейкин-6",
+    "фактор некроза опухоли",
+    "crp",
+    "hs-crp",
+    "esr",
+    "procalcitonin",
+    "fibrinogen",
+    "d-dimer",
+    "homocysteine",
+];
+
+const CATEGORY_URINE: &[&str] = &[
+    "цвет мочи",
+    "прозрачность мочи",
+    "относительная плотность",
+    "удельный вес",
+    "ph мочи",
+    "белок в моче",
+    "глюкоза в моче",
+    "кетоны",
+    "нитриты",
+    "уробилиноген",
+    "лейкоцитарная эстераза",
+    "бактерии в моче",
+    "слизь в моче",
+    "соли",
+    "оксалаты",
+    "ураты",
+    "фосфаты",
+    "цилиндры",
+    "эпителий плоский",
+    "эпителий переходный",
+    "эпителий почечный",
+];
+
+const CATEGORY_INFECTIONS: &[&str] = &[
+    "антитела к вич",
+    "вич",
+    "hbsag",
+    "anti-hbs",
+    "anti-hbc",
+    "anti-hcv",
+    "сифилис",
+    "рпр",
+    "anti-cmv",
+    "anti-ebv",
+    "anti-hsv",
+    "igg",
+    "igm",
+    "антистрептолизин-о",
+    "асло",
+    "ревматоидный фактор",
+];
+
+const CATEGORY_DICT: &[(&str, &str, &[&str])] = &[
+    ("blood", "Кровь", CATEGORY_BLOOD),
+    ("lipids", "Липиды", CATEGORY_LIPIDS),
+    ("thyroid", "Щитовидная", CATEGORY_THYROID),
+    ("hormones", "Гормоны", CATEGORY_HORMONES),
+    ("liver_kidney", "Печень и почки", CATEGORY_LIVER_KIDNEY),
+    (
+        "minerals_vitamins",
+        "Минералы и витамины",
+        CATEGORY_MINERALS_VITAMINS,
+    ),
+    ("inflammation", "Воспаление", CATEGORY_INFLAMMATION),
+    ("urine", "Моча", CATEGORY_URINE),
+    ("infections", "Инфекции", CATEGORY_INFECTIONS),
+];
+
+/// Map a normalized marker name (or stored catalog category) to a canonical
+/// `(group_key, group_label)` pair. Avoids short substring false positives and
+/// remaps `hrt_panel` to `hormones` when the HRT module is disabled.
+pub fn classify_marker_category(
+    marker_name: &str,
+    stored_category: Option<&str>,
+    hrt_enabled: bool,
+) -> (String, String) {
+    if let Some(raw) = stored_category.map(str::trim).filter(|s| !s.is_empty()) {
+        let lowered = raw.to_lowercase().replace('ё', "е");
+        if !hrt_enabled && matches!(lowered.as_str(), "hrt_panel" | "панель гзт" | "гзт")
+        {
+            return ("hormones".to_string(), "Гормоны".to_string());
+        }
+        return (lowered, raw.to_string());
+    }
+
+    let base_key = base_marker_key(marker_name);
+    for (key, label, names) in CATEGORY_DICT {
+        if names.contains(&base_key.as_str()) {
+            return ((*key).to_string(), (*label).to_string());
+        }
+    }
+
+    // Whole-token fallback for names with extra laboratory qualifiers
+    // (e.g. "Билирубин общий (сыворотка)"), never matching partial substrings.
+    let tokens: Vec<&str> = base_key
+        .split(|c: char| !c.is_alphanumeric() && c != '-')
+        .filter(|t| !t.is_empty())
+        .collect();
+    for (key, label, names) in CATEGORY_DICT {
+        if names
+            .iter()
+            .any(|candidate| !candidate.contains(' ') && tokens.contains(candidate))
+        {
+            return ((*key).to_string(), (*label).to_string());
+        }
+    }
+
+    ("other".to_string(), "Прочее".to_string())
+}
+
+async fn collect_inner(conn: &mut Conn, hrt_enabled: bool) -> CoreResult<(Value, Vec<LabMarker>)> {
     let today = today_local();
     let all_rows = conn
         .query_all("SELECT * FROM lab_results ORDER BY date, id", vec![])
@@ -97,38 +426,11 @@ async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
             .get(&r.marker)
             .or_else(|| norm_catalog.get(&normalize_marker(&r.marker)).copied());
 
-        let cat_key_raw = m_cat
-            .and_then(|m| m.category.clone())
-            .unwrap_or_default()
-            .to_lowercase();
-        let (cat_key, cat_name) = if cat_key_raw.is_empty() {
-            let name_lower = r.marker.to_lowercase();
-            let has_any = |keys: &[&str]| keys.iter().any(|k| name_lower.contains(k));
-            if has_any(&[
-                "тестостерон",
-                "ттг",
-                "т4",
-                "эстрадиол",
-                "прогестерон",
-                "пролактин",
-                "фсг",
-                "лг",
-                "инсулин",
-                "гспг",
-            ]) {
-                ("hormones".to_string(), "Гормоны".to_string())
-            } else if has_any(&["витамин", "ферритин", "b12", "железо", "цинк", "магний"])
-            {
-                ("vitamins".to_string(), "Витамины".to_string())
-            } else {
-                ("metabolism".to_string(), "Метаболизм".to_string())
-            }
-        } else {
-            (
-                cat_key_raw,
-                m_cat.and_then(|m| m.category.clone()).unwrap_or_default(),
-            )
-        };
+        let (cat_key, cat_name) = classify_marker_category(
+            &r.marker,
+            m_cat.and_then(|m| m.category.as_deref()),
+            hrt_enabled,
+        );
 
         let lo = r.ref_low.or_else(|| m_cat.and_then(|m| m.ref_low));
         let hi = r.ref_high.or_else(|| m_cat.and_then(|m| m.ref_high));
@@ -190,14 +492,20 @@ async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
 
 /// Collect everything needed by the Labs dashboard in one round-trip.
 pub async fn collect(conn: &mut Conn) -> CoreResult<Value> {
-    let (data, _) = collect_inner(conn).await?;
+    let (data, _) = collect_inner(conn, true).await?;
     Ok(data)
 }
 
 /// Dashboard payload plus the marker catalog entries the screen needs
 /// (matches the `/api/v1/labs` view response).
 pub async fn collect_with_catalog(conn: &mut Conn) -> CoreResult<Value> {
-    let (mut data, catalog_list) = collect_inner(conn).await?;
+    collect_with_catalog_opts(conn, true).await
+}
+
+/// Same as [`collect_with_catalog`], remapping `hrt_panel` to `hormones` when
+/// the HRT module is disabled.
+pub async fn collect_with_catalog_opts(conn: &mut Conn, hrt_enabled: bool) -> CoreResult<Value> {
+    let (mut data, catalog_list) = collect_inner(conn, hrt_enabled).await?;
     let catalog: Vec<Value> = catalog_list
         .into_iter()
         .map(|m| {
