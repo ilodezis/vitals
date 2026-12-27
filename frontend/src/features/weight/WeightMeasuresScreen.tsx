@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { api, failText, InvalidError, ok, RequestError } from '@/api/client'
 import { useTodayIso } from '@/app/session'
 import { ConfirmButton } from '@/components/controls/ConfirmButton'
@@ -18,9 +18,11 @@ import { longDate, parseIsoDate, shortDate } from '@/lib/dates'
 import { formatCompact, formatNumber, formatPercent } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
 import { measuresQuery } from './measuresQuery'
+import { buildMeasuresCharts, MEASURES_CHART_H, MEASURES_CHART_W } from './measuresChart'
 import { findLastTape, formatBodyFatLine, formatExamplePlaceholder, lastTapeParts } from './measures'
 import { computeNavyFatPct } from './navy'
 import { groupScanMetrics, readScanMetrics, scanRefText, toScanPreview, type ScanPreviewMetric } from './scanMetrics'
+import { weightQuery } from './useWeightView'
 import { buildMeasureBody } from './weightEdit'
 import type { components } from '@/api/schema'
 import './weight.css'
@@ -32,6 +34,7 @@ export default function WeightMeasuresScreen() {
   const { t, tOr, lang, plural } = useT()
   const queryClient = useQueryClient()
   const view = useSuspenseQuery(measuresQuery).data
+  const weightData = useQuery(weightQuery).data
   const metricsCount = (n: number) => plural(n, t('app.weight.metrics.one', { n }), t('app.weight.metrics.few', { n }), t('app.weight.metrics.many', { n }))
 
   const [activePane, setActivePane] = useState<'measure' | 'noise' | 'photo' | 'body'>('measure')
@@ -318,6 +321,13 @@ export default function WeightMeasuresScreen() {
   const photos = (view.photos ?? []).map((p) => ({ ...p, thumbUrl: p.thumb_url, screenUrl: p.screen_url }))
   const scans = view.scans ?? []
   const headlineMetrics = view.headline_metrics ?? []
+  const charts = useMemo(() => {
+    const weighings = (weightData?.weighings ?? []).map((p) => ({ date: p.date, value: p.kg }))
+    const waists = measurements
+      .filter((m): m is Measurement & { waist_cm: number } => m.waist_cm != null)
+      .map((m) => ({ date: m.date, value: m.waist_cm }))
+    return buildMeasuresCharts(weighings, waists)
+  }, [weightData?.weighings, measurements])
   const lastTape = findLastTape(measurements)
   const lastTapeSummary = lastTape === null ? [] : lastTapeParts(lastTape, female, lang, t)
   const underHero = [
@@ -723,13 +733,76 @@ export default function WeightMeasuresScreen() {
             </Section>
           )}
 
+          {/* Stacked Weight & Waist charts on a shared time axis */}
+          {charts !== null && (charts.weight.pts.length > 0 || charts.waist.pts.length > 0) && (
+            <Section title={t('app.weight.trend_title')}>
+              <div className="panel meas-charts">
+                {charts.weight.pts.length > 0 && (
+                  <div className="meas-chart-block">
+                    <div className="meas-chart-h">
+                      <span>{t('nav.weight')}</span>
+                      <span className="m num">
+                        {formatNumber(charts.weight.min, lang, 1)}–{formatNumber(charts.weight.max, lang, 1)} {t('app.unit.kg')}
+                      </span>
+                    </div>
+                    <svg className="meas-svg" viewBox={`0 0 ${MEASURES_CHART_W} ${MEASURES_CHART_H}`} preserveAspectRatio="none" aria-label={t('nav.weight')}>
+                      <line x1="0" y1={MEASURES_CHART_H / 2} x2={MEASURES_CHART_W} y2={MEASURES_CHART_H / 2} stroke="var(--line)" strokeDasharray="3 3" />
+                      {charts.weight.path !== '' && (
+                        <path d={charts.weight.path} fill="none" stroke="var(--violet)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                      )}
+                      {charts.weight.pts.map((p) => (
+                        <circle key={`w-${p.date}`} cx={p.x} cy={p.y} r="3" fill="var(--violet)" />
+                      ))}
+                    </svg>
+                  </div>
+                )}
+                {charts.waist.pts.length > 0 && (
+                  <div className="meas-chart-block">
+                    <div className="meas-chart-h">
+                      <span>{t('app.weight.waist_chart')}</span>
+                      <span className="m num">
+                        {formatNumber(charts.waist.min, lang, 1)}–{formatNumber(charts.waist.max, lang, 1)} {t('app.unit.cm')}
+                      </span>
+                    </div>
+                    <svg className="meas-svg" viewBox={`0 0 ${MEASURES_CHART_W} ${MEASURES_CHART_H}`} preserveAspectRatio="none" aria-label={t('app.weight.waist_chart')}>
+                      <line x1="0" y1={MEASURES_CHART_H / 2} x2={MEASURES_CHART_W} y2={MEASURES_CHART_H / 2} stroke="var(--line)" strokeDasharray="3 3" />
+                      {charts.waist.path !== '' && (
+                        <path d={charts.waist.path} fill="none" stroke="var(--cool)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                      )}
+                      {charts.waist.pts.map((p) => (
+                        <circle key={`m-${p.date}`} cx={p.x} cy={p.y} r="3" fill="var(--cool)" />
+                      ))}
+                    </svg>
+                  </div>
+                )}
+                <div className="meas-chart-x m num">
+                  <span>{shortDate(parseIsoDate(charts.minDate), lang)}</span>
+                  {charts.midDate !== null && charts.midDate !== charts.minDate && charts.midDate !== charts.maxDate && (
+                    <span>{shortDate(parseIsoDate(charts.midDate), lang)}</span>
+                  )}
+                  <span>{shortDate(parseIsoDate(charts.maxDate), lang)}</span>
+                </div>
+              </div>
+            </Section>
+          )}
+
           {/* Circumference History */}
           <Section title={t('app.weight.measures_history')}>
             <div className="rows">
               {measurements.length === 0 ? (
                 <div className="row"><span className="m">{t('app.empty')}</span></div>
               ) : (
-                measurements.map((m) => (
+                <>
+                  <div className={female ? 'row t-meas t-meas-h fem' : 'row t-meas t-meas-h'}>
+                    <span>{t('common.date')}</span>
+                    <span className="hs">{t('app.weight.col_neck')}</span>
+                    <span className="hs">{t('app.weight.col_waist')}</span>
+                    {female && <span className="hs">{t('app.weight.col_hips')}</span>}
+                    <span>{t('app.weight.col_fat')}</span>
+                    <span className="hs">{t('app.weight.col_lean')}</span>
+                    <span />
+                  </div>
+                  {measurements.map((m) => (
                   <div key={`${m.source}:${m.id}`} className={female ? 'row t-meas fem' : 'row t-meas'}>
                     <div>
                       <div className="t">{longDate(parseIsoDate(m.date), lang)}</div>
@@ -738,14 +811,17 @@ export default function WeightMeasuresScreen() {
                           m.neck_cm != null ? `${t('app.weight.neck_short')} ${formatNumber(m.neck_cm, lang)}` : null,
                           m.waist_cm != null ? `${t('app.weight.waist_short')} ${formatNumber(m.waist_cm, lang)}` : null,
                           female && m.hips_cm != null ? `${t('app.weight.hips_short')} ${formatNumber(m.hips_cm, lang)}` : null,
-                          m.lbm_kg != null ? `LBM ${formatNumber(m.lbm_kg, lang)} ${t('app.unit.kg')}` : null,
+                          m.lbm_kg != null ? `${t('app.weight.col_lean')} ${formatNumber(m.lbm_kg, lang)} ${t('app.unit.kg')}` : null,
                         ].filter(Boolean).join(' · ') || '—'}
                       </div>
                     </div>
                     <div className="v hs">{m.neck_cm != null ? formatNumber(m.neck_cm, lang) : '—'}</div>
                     <div className="v hs">{m.waist_cm != null ? formatNumber(m.waist_cm, lang) : '—'}</div>
                     {female && <div className="v hs">{m.hips_cm != null ? formatNumber(m.hips_cm, lang) : '—'}</div>}
-                    <div className="v">{m.body_fat_pct != null ? formatPercent(m.body_fat_pct, lang, 1) : '—'}</div>
+                    <div className="v">
+                      <span className="meas-ml">{t('app.weight.fat_short')} </span>
+                      {m.body_fat_pct != null ? formatPercent(m.body_fat_pct, lang, 1) : '—'}
+                    </div>
                     <div className="v hs">
                       {m.lbm_kg != null ? formatNumber(m.lbm_kg, lang) : '—'}
                       {m.lbm_kg != null && <span className="u">{t('app.unit.kg')}</span>}
@@ -764,7 +840,8 @@ export default function WeightMeasuresScreen() {
                       />
                     </div>
                   </div>
-                ))
+                ))}
+                </>
               )}
             </div>
           </Section>

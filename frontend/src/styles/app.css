@@ -761,7 +761,10 @@ textarea.input { height: auto; min-height: 48px; padding: 12px 14px; line-height
 .lab-modal-sub { font-size: var(--t-micro); color: var(--muted); margin-top: 2px; }
 
 /* A dated photo diary (the weight's progress photos, the face photos): tiles in a row, one large */
-.ribbon { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.ribbon { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.ribbon::-webkit-scrollbar { height: 6px; }
+.ribbon::-webkit-scrollbar-track { background: transparent; }
+.ribbon::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: var(--r-pill); }
 .ribbon-empty { padding: var(--s2) 0; }
 .ph-tile { flex: none; display: grid; gap: 6px; justify-items: start; background: none; border: none; cursor: pointer; padding: 0; text-align: left; }
 .ph-tile .im { width: 96px; height: 124px; border-radius: var(--r); background: var(--surface); display: grid; place-items: center; color: var(--fg-2); overflow: hidden; }

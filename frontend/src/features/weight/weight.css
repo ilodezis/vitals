@@ -5,12 +5,32 @@
 .scan-sub { margin: -4px 0 10px; }
 
 /* Measures styling */
+.meas-charts { display: grid; gap: var(--s4); padding: var(--s4); }
+.meas-chart-block { display: grid; gap: 6px; }
+.meas-chart-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); font-size: var(--t-label); font-weight: 500; color: var(--fg); }
+.meas-chart-h .m { font-size: var(--t-micro); color: var(--muted); }
+.meas-svg { width: 100%; height: 116px; display: block; overflow: visible; }
+.meas-chart-x { display: flex; justify-content: space-between; font-size: var(--t-micro); color: var(--faint); padding-top: var(--s1); border-top: 1px solid var(--line); }
+
 .t-meas { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.t-meas-h { display: none; }
+.meas-ml { font-size: var(--t-micro); font-weight: 400; color: var(--muted); }
 /* On a phone the tape's columns are the line under the date; the table has them from a desktop up. */
 .t-meas .hs { display: none; }
 @container app (min-width: 768px) {
   .t-meas { grid-template-columns: minmax(0, 1fr) 64px 64px 72px 96px 88px; }
+  .t-meas-h {
+    display: grid;
+    min-height: 0;
+    padding: 6px 0 8px;
+    font-size: var(--t-micro);
+    font-weight: 500;
+    color: var(--muted);
+  }
+  .t-meas-h .hs, .t-meas-h > span:nth-last-child(2) { text-align: right; }
+  .t-meas .v { text-align: right; }
   .t-meas .hs { display: block; }
+  .meas-ml { display: none; }
 }
 .cat { font-size: var(--t-micro); color: var(--muted); font-weight: 600; margin: 12px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
 .pv { display: grid; gap: 6px; }
@@ -18,9 +38,11 @@
 .pv-h span { font-size: var(--t-micro); color: var(--muted); }
 .pv-r .ibtn { width: 32px; height: 32px; color: var(--muted); display: grid; place-items: center; border: none; background: none; cursor: pointer; }
 .pv-r .ibtn:hover { color: var(--bad); }
-.figs.six { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.figs.six { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
 @container app (min-width: 768px) {
-  .figs.six { grid-template-columns: repeat(3, 1fr); }
+  .figs.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .figs.six > * { padding: 14px var(--s4); border-left: 1px solid var(--line); }
+  .figs.six > *:nth-child(3n + 1) { padding-left: 0; border-left: 0; }
 }
 .navyfig { color: var(--violet); font-weight: 600; }
 .fld { display: grid; gap: 6px; margin-bottom: 12px; }
