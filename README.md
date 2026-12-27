@@ -19,7 +19,7 @@ Vitals puts those records on the same timeline. Plot resting heart rate against 
 | --- | --- |
 | Training and recovery | Garmin sleep stages, HRV, stress and Body Battery, Hevy sets and reps, meals and macro targets |
 | Weight and body composition | Seven-day trends, progress photos and InBody or MedAss scans. Manual entries and scans take priority over Garmin readings for the same day. |
-| Labs and routines | Blood tests, VCF imports, supplements, skincare photos, GLP-1 injection sites and HRT logs |
+| Labs and routines | Blood tests, doctors' reports with their scans, VCF imports, supplements, skincare photos, GLP-1 injection sites and HRT logs |
 | Daily context | Notes from Telegram and bedroom CO₂, temperature and humidity from an optional [ESP32 station](firmware/environment-station/README.md) |
 
 Turn off unused modules in Settings. To share a subset of your records with a clinician, create a password-protected snapshot or download a standalone HTML report.
@@ -77,7 +77,7 @@ Each [release](https://github.com/ilodezis/vitals/releases/latest) includes the 
 
 Connect a client to `https://<your-host>/mcp/` using the client ID and secret in [the environment template](.env.example). For a local client without OAuth, set `VITALS_MCP_AGENT_TOKEN` to a separate random token of at least 32 characters and send it as a Bearer token.
 
-Try asking “Compare my sleep on training and rest days last month.” The [47 tools](rust/vitals-mcp/src/assets/tools.json) also let clients write records, delete entries and change settings. Only connect clients you trust.
+Try asking “Compare my sleep on training and rest days last month.” The [49 tools](rust/vitals-mcp/src/assets/tools.json) also let clients write records, delete entries and change settings. Only connect clients you trust.
 
 ![Asking an MCP client about health records](gifs/MCP_en.gif)
 

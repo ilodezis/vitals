@@ -168,7 +168,7 @@ fn decode_image(image_base64: &str) -> Result<(Vec<u8>, &'static str), String> {
     Ok((data, ext))
 }
 
-fn scaled_jpeg(path: &Path, max_px: u32) -> Result<Vec<u8>, String> {
+pub(crate) fn scaled_jpeg(path: &Path, max_px: u32) -> Result<Vec<u8>, String> {
     let mut reader = ImageReader::open(path)
         .map_err(|e| e.to_string())?
         .with_guessed_format()

@@ -25,6 +25,7 @@ const DEFAULT_SNAPSHOT_SECTIONS: &[&str] =
     &["weight", "garmin", "nutrition", "hevy", "alerts", "glp1"];
 const ALL_OPTIONAL_SNAPSHOT_SECTIONS: &[&str] = &[
     "labs",
+    "medical",
     "body_comp",
     "genetics",
     "supplements",
@@ -468,6 +469,7 @@ async fn get_data_overview(conn: &mut Conn) -> Result<Value, CoreError> {
         ("garmin_intraday", "garmin_intraday", "date"),
         ("workouts", "hevy_workouts", "date"),
         ("labs", "lab_results", "date"),
+        ("medical_records", "medical_records", "date"),
         ("nutrition", "meal_logs", "date"),
         ("skincare_checks", "skincare_checks", "date"),
         ("skincare_logs", "skincare_logs", "date"),

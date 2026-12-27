@@ -9,6 +9,7 @@ pub mod environment;
 pub mod glp1;
 pub mod hrt;
 pub mod labs;
+pub mod medical;
 pub mod nutrition;
 pub mod overview;
 pub mod photos;
@@ -76,6 +77,7 @@ async fn dispatch_impl(name: &str, args: &Value, state: &Arc<AppState>) -> Optio
         "get_skincare" | "save_skincare" => skincare::dispatch(name, args, state).await,
         "log_body_scan" | "get_body_comp" => body_comp::dispatch(name, args, state).await,
         "get_labs" | "save_lab" => labs::dispatch(name, args, state).await,
+        "get_medical_records" | "save_medical_record" => medical::dispatch(name, args, state).await,
         "add_photo" | "get_photos" => photos::dispatch(name, args, state).await,
         "log_note" | "get_notes" | "delete_record" | "get_timeline" | "get_milestones"
         | "save_event" | "save_milestone" => records::dispatch(name, args, state).await,

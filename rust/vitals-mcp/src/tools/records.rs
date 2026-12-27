@@ -36,6 +36,7 @@ const DELETE_TARGETS: &[(&str, Option<&str>)] = &[
     ("noise_marker", None),
     ("progress_photo", None),
     ("labs", None),
+    ("medical_record", None),
     ("milestones", None),
     ("plan_step", None),
     ("shared_report", None),
@@ -393,6 +394,7 @@ fn delete_table_for(domain: &str) -> Option<&'static str> {
         "noise_marker" => "noise_markers",
         "progress_photo" => "progress_photos",
         "labs" => "lab_results",
+        "medical_record" => "medical_records",
         "milestones" => "milestones",
         "plan_step" => "plan_steps",
         "shared_report" | "shared_report_link" => "shared_reports",
@@ -645,6 +647,16 @@ async fn handle_delete_record(args: &Value, state: &Arc<AppState>) -> ToolOutcom
         }
     }
     let id = int_id.unwrap_or_default();
+    if domain == "medical_record" {
+        return match super::medical::delete_medical_record(state, id).await {
+            Ok(deleted) => ToolOutcome::Value(json!({
+                "deleted": deleted,
+                "domain": domain,
+                "record_id": norm_id_value,
+            })),
+            Err(e) => core_error_outcome(e),
+        };
+    }
     let mut conn = match state.db.acquire().await {
         Ok(c) => c,
         Err(e) => return core_error_outcome(e),
