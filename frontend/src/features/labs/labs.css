@@ -62,7 +62,7 @@
 .mk-value { text-align: right; }
 .mk-name { text-align: left; min-width: 0; width: 100%; border: 0; background: none; padding: 0; color: inherit; font: inherit; cursor: pointer; }
 .mk-name > span { display: block; }
-.mk-name-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; min-width: 0; }
+.mk-name > .mk-name-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; min-width: 0; }
 .mk-name-top .t { min-width: 0; overflow-wrap: anywhere; }
 .mk-chev { flex: none; width: 16px; height: 16px; color: var(--muted); transition: transform var(--d2) var(--ease-out), color var(--d2); }
 .mk.sel .mk-chev { transform: rotate(90deg); color: var(--fg); }

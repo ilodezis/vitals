@@ -866,10 +866,19 @@ fn headline_metric_label(key: &str, lang: &str) -> &'static str {
     }
 }
 
+fn format_headline_number(key: &str, value: f64) -> String {
+    if key == "hrv_avg" {
+        decimal(&util::num_text((value * 10.0).round_ties_even() / 10.0))
+    } else {
+        (value.round_ties_even() as i64).to_string()
+    }
+}
+
 /// Deterministic one-line headline derived from today's metrics vs 60-day norms.
-/// Out-of-corridor metrics come first, followed by metrics that returned into
-/// their corridor after being outside yesterday. Returns `""` when no metric
-/// moved outside or returned, or when no data is recorded.
+/// Out-of-corridor metrics on the worse side come first (higher when
+/// `norm.better < 0`, lower otherwise), followed by metrics that returned into
+/// their norm after being on the worse side yesterday. Returns `""` when no
+/// metric moved worse or returned, or when no data is recorded.
 pub fn computed_headline(
     daily: &[GarminDaily],
     norms: &std::collections::BTreeMap<String, vitals_garmin::models::Norm>,
@@ -893,28 +902,39 @@ pub fn computed_headline(
             continue;
         };
         let label = headline_metric_label(key, &lang);
-        if val < norm.lo || val > norm.hi {
-            let side = if val < norm.lo {
+        let lower_better = norm.better < 0;
+        let worse_now = if lower_better {
+            val > norm.hi
+        } else {
+            val < norm.lo
+        };
+        if worse_now {
+            let side = if lower_better {
                 if lang == "en" {
-                    "below"
+                    "above"
                 } else {
-                    "ниже"
+                    "выше"
                 }
             } else if lang == "en" {
-                "above"
+                "below"
             } else {
-                "выше"
+                "ниже"
             };
-            let v_txt = decimal(&util::num_text(val));
-            let lo_txt = decimal(&util::num_text(norm.lo));
-            let hi_txt = decimal(&util::num_text(norm.hi));
+            let v_txt = format_headline_number(key, val);
+            let lo_txt = format_headline_number(key, norm.lo);
+            let hi_txt = format_headline_number(key, norm.hi);
             out_parts.push(if lang == "en" {
                 format!("{label} {v_txt} ({side} norm {lo_txt}–{hi_txt})")
             } else {
                 format!("{label} {v_txt} ({side} нормы {lo_txt}–{hi_txt})")
             });
         } else if let Some(prev_val) = yesterday_row.and_then(|r| r.metric_value(key)) {
-            if prev_val < norm.lo || prev_val > norm.hi {
+            let worse_prev = if lower_better {
+                prev_val > norm.hi
+            } else {
+                prev_val < norm.lo
+            };
+            if worse_prev {
                 returned_parts.push(if lang == "en" {
                     format!("{label} back in norm")
                 } else {

@@ -224,7 +224,7 @@
   .today-col-weight { grid-column: 3; grid-row: 1; }
 }
 
-.today-wt-link { display: inline-flex; align-items: baseline; gap: 4px; color: var(--fg); }
+.today-wt-link { display: inline-flex; align-items: baseline; gap: 4px; min-height: 44px; color: var(--fg); }
 .today-wt-val { font-family: var(--f-display); font-size: var(--t-lead); font-weight: 500; }
 .today-wt-age { margin: -6px 0 8px; }
 .today-wt-age.stale { color: var(--warn); }

@@ -192,7 +192,7 @@ export function TodayTodo({
             .filter(Boolean)
             .join(' · ')
           return (
-            <div key={item.id} className={cx('row todo-row step', item.done && 'is-done')}>
+            <div key={item.id} className={cx('row todo-row todo-step', item.done && 'is-done')}>
               <button
                 type="button"
                 className={cx('todo-check', item.done && 'on')}

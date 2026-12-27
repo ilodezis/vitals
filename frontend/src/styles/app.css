@@ -773,6 +773,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s4) 0; }
   .seg button, .seg .pill { height: 44px; }
   .filter, .opt { min-height: 44px; }
   .ghost { min-height: 44px; }
+  .chips.sub .chip { height: 44px; min-height: 44px; }
+  .alert-link { min-height: 44px; display: flex; align-items: center; }
   .row .acts .ibtn, .sec-h .acts .ibtn, .tl-ev > .ibtn, .disc-h > .ibtn { width: 44px; height: 44px; }
 }
 .ribbon-empty { padding: var(--s2) 0; }

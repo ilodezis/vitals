@@ -1191,3 +1191,90 @@ async fn today_emits_six_metric_series_unified_todo_and_filters_disabled_modules
         .iter()
         .any(|a| a["domain"] == "skincare"));
 }
+
+#[test]
+fn computed_headline_respects_polarity_and_integer_bounds() {
+    use std::collections::BTreeMap;
+    use vitals_garmin::models::{GarminDaily, Norm};
+
+    let today = today_local();
+    let mut norms = BTreeMap::new();
+    norms.insert(
+        "rhr".to_string(),
+        Norm {
+            mean: 53.5,
+            sd: 1.1,
+            lo: 52.4,
+            hi: 54.6,
+            better: -1,
+            days: 30,
+        },
+    );
+    norms.insert(
+        "stress".to_string(),
+        Norm {
+            mean: 30.2,
+            sd: 4.1,
+            lo: 26.1,
+            hi: 34.3,
+            better: -1,
+            days: 30,
+        },
+    );
+    norms.insert(
+        "steps".to_string(),
+        Norm {
+            mean: 9500.0,
+            sd: 2049.4,
+            lo: 7450.6,
+            hi: 11549.4,
+            better: 1,
+            days: 30,
+        },
+    );
+    norms.insert(
+        "sleep".to_string(),
+        Norm {
+            mean: 80.0,
+            sd: 4.0,
+            lo: 76.0,
+            hi: 84.0,
+            better: 1,
+            days: 30,
+        },
+    );
+
+    // Better-than-norm values (lower RHR, lower stress, higher sleep, higher steps) stay quiet.
+    let mut good_day = GarminDaily::new(today);
+    good_day.resting_hr = Some(51);
+    good_day.avg_stress = Some(22);
+    good_day.sleep_score = Some(90);
+    good_day.steps = Some(13000);
+    assert_eq!(
+        today_service::computed_headline(&[good_day], &norms, today),
+        ""
+    );
+
+    // Worse-than-norm values flag with integer bounds (no fractional .6-.4).
+    let mut bad_day = GarminDaily::new(today);
+    bad_day.resting_hr = Some(58);
+    bad_day.avg_stress = Some(40);
+    bad_day.steps = Some(6500);
+    let headline = today_service::computed_headline(&[bad_day], &norms, today);
+    assert!(
+        headline.contains("58") && headline.contains("52–55"),
+        "{headline}"
+    );
+    assert!(
+        headline.contains("40") && headline.contains("26–34"),
+        "{headline}"
+    );
+    assert!(
+        headline.contains("6500") && headline.contains("7451–11549"),
+        "{headline}"
+    );
+    assert!(
+        !headline.contains("52.4") && !headline.contains("7450.6"),
+        "{headline}"
+    );
+}

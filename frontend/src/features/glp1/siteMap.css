@@ -320,7 +320,7 @@
 
 @media (pointer: coarse) {
   .smap-zbtn {
-    min-block-size: 36px;
+    min-block-size: 44px;
   }
 
   .smap-chip,
