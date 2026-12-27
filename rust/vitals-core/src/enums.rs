@@ -21,6 +21,7 @@ pub const DOMAINS: &[&str] = &[
     "timeline",
     "signals",
     "environment",
+    "medical",
     "system",
 ];
 pub const SOURCES: &[&str] = &[
@@ -30,6 +31,7 @@ pub const SOURCES: &[&str] = &[
     "health_auto_export",
     "hevy_api",
     "lab_parser",
+    "doc_parser",
     "body_scan",
     "vcf_import",
     "telegram",
@@ -76,6 +78,14 @@ pub const ANNOTATION_KINDS: &[&str] =
 pub const MILESTONE_STATUSES: &[&str] = &["active", "achieved", "missed", "paused"];
 pub const SIGNAL_KINDS: &[&str] = &["state", "symptom", "exposure"];
 pub const DIGEST_KINDS: &[&str] = &["weekly", "daily_brief", "evening"];
+pub const MEDICAL_RECORD_KINDS: &[&str] = &[
+    "consultation",
+    "imaging",
+    "prescription",
+    "discharge",
+    "certificate",
+    "other",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -133,6 +143,7 @@ pub enum Domain {
     Timeline,
     Signals,
     Environment,
+    Medical,
     System,
 }
 
@@ -155,6 +166,7 @@ impl Domain {
             Timeline => "timeline",
             Signals => "signals",
             Environment => "environment",
+            Medical => "medical",
             System => "system",
         }
     }
@@ -169,6 +181,7 @@ pub enum Source {
     HealthAutoExport,
     HevyApi,
     LabParser,
+    DocParser,
     BodyScan,
     VcfImport,
     Telegram,
@@ -189,6 +202,7 @@ impl Source {
             HealthAutoExport => "health_auto_export",
             HevyApi => "hevy_api",
             LabParser => "lab_parser",
+            DocParser => "doc_parser",
             BodyScan => "body_scan",
             VcfImport => "vcf_import",
             Telegram => "telegram",
@@ -227,4 +241,42 @@ impl LabFlag {
 
 pub fn is_valid(list: &[&str], value: &str) -> bool {
     list.contains(&value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn medical_domain_source_and_record_kinds_are_registered() {
+        assert!(is_valid(DOMAINS, "medical"));
+        assert_eq!(Domain::Medical.as_str(), "medical");
+        assert_eq!(
+            serde_json::to_string(&Domain::Medical).expect("serialize domain"),
+            "\"medical\""
+        );
+
+        assert!(is_valid(SOURCES, "doc_parser"));
+        assert_eq!(Source::DocParser.as_str(), "doc_parser");
+        assert_eq!(
+            serde_json::to_string(&Source::DocParser).expect("serialize source"),
+            "\"doc_parser\""
+        );
+
+        assert_eq!(
+            MEDICAL_RECORD_KINDS,
+            &[
+                "consultation",
+                "imaging",
+                "prescription",
+                "discharge",
+                "certificate",
+                "other",
+            ]
+        );
+        for kind in MEDICAL_RECORD_KINDS {
+            assert!(is_valid(MEDICAL_RECORD_KINDS, kind));
+        }
+        assert!(!is_valid(MEDICAL_RECORD_KINDS, "unknown"));
+    }
 }

@@ -73,6 +73,86 @@ const PLAN_STEPS_POSTGRES: &str = "CREATE TABLE plan_steps (
 CREATE INDEX ix_plan_steps_domain_date ON plan_steps (domain, date);
 CREATE INDEX ix_plan_steps_status_date ON plan_steps (status, date);";
 
+/// Clinical medical records and their attached source files. Kept as a
+/// constant because full backups parse the table list from DDL.
+pub const MEDICAL_RECORDS_SQLITE: &str = "CREATE TABLE medical_records (
+    id INTEGER NOT NULL,
+    date DATE NOT NULL,
+    kind VARCHAR(24) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    specialty VARCHAR(64),
+    doctor VARCHAR(128),
+    clinic VARCHAR(128),
+    summary TEXT,
+    findings TEXT,
+    recommendations TEXT,
+    body TEXT,
+    follow_up_date DATE,
+    raw_payload_id INTEGER,
+    domain VARCHAR(32) DEFAULT 'medical' NOT NULL,
+    source VARCHAR(32) DEFAULT 'manual' NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY(raw_payload_id) REFERENCES raw_payloads (id) ON DELETE SET NULL
+);
+CREATE INDEX ix_medical_records_domain_date ON medical_records (domain, date);
+CREATE INDEX ix_medical_records_kind_date ON medical_records (kind, date);
+CREATE INDEX ix_medical_records_raw_payload_id ON medical_records (raw_payload_id);
+CREATE TABLE medical_record_files (
+    id INTEGER NOT NULL,
+    record_id INTEGER NOT NULL,
+    file_key VARCHAR(512) NOT NULL,
+    original_name VARCHAR(255),
+    mime_type VARCHAR(96) NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    page_count INTEGER DEFAULT 1 NOT NULL,
+    sort_order INTEGER DEFAULT 0 NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY(record_id) REFERENCES medical_records (id) ON DELETE CASCADE
+);
+CREATE INDEX ix_medical_record_files_record_order ON medical_record_files (record_id, sort_order);";
+
+const MEDICAL_RECORDS_POSTGRES: &str = "CREATE TABLE medical_records (
+    id SERIAL NOT NULL,
+    date DATE NOT NULL,
+    kind VARCHAR(24) NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    specialty VARCHAR(64),
+    doctor VARCHAR(128),
+    clinic VARCHAR(128),
+    summary TEXT,
+    findings TEXT,
+    recommendations TEXT,
+    body TEXT,
+    follow_up_date DATE,
+    raw_payload_id INTEGER,
+    domain VARCHAR(32) DEFAULT 'medical' NOT NULL,
+    source VARCHAR(32) DEFAULT 'manual' NOT NULL,
+    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT now() NOT NULL,
+    updated_at TIMESTAMP WITHOUT TIME ZONE DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY(raw_payload_id) REFERENCES raw_payloads (id) ON DELETE SET NULL
+);
+CREATE INDEX ix_medical_records_domain_date ON medical_records (domain, date);
+CREATE INDEX ix_medical_records_kind_date ON medical_records (kind, date);
+CREATE INDEX ix_medical_records_raw_payload_id ON medical_records (raw_payload_id);
+CREATE TABLE medical_record_files (
+    id SERIAL NOT NULL,
+    record_id INTEGER NOT NULL,
+    file_key VARCHAR(512) NOT NULL,
+    original_name VARCHAR(255),
+    mime_type VARCHAR(96) NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    page_count INTEGER DEFAULT 1 NOT NULL,
+    sort_order INTEGER DEFAULT 0 NOT NULL,
+    created_at TIMESTAMP WITHOUT TIME ZONE DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    FOREIGN KEY(record_id) REFERENCES medical_records (id) ON DELETE CASCADE
+);
+CREATE INDEX ix_medical_record_files_record_order ON medical_record_files (record_id, sort_order);";
+
 /// Migrations that run on top of the Alembic `0041` baseline. Add new entries
 /// in version order; never edit or remove an already released entry.
 pub const RUST_MIGRATIONS: &[RustMigration] = &[RustMigration {
@@ -93,6 +173,10 @@ pub const RUST_MIGRATIONS: &[RustMigration] = &[RustMigration {
     version: "0044_plan_steps",
     sqlite: PLAN_STEPS_SQLITE,
     postgres: PLAN_STEPS_POSTGRES,
+}, RustMigration {
+    version: "0045_medical_records",
+    sqlite: MEDICAL_RECORDS_SQLITE,
+    postgres: MEDICAL_RECORDS_POSTGRES,
 }];
 
 #[cfg(test)]

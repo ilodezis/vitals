@@ -371,3 +371,141 @@ async fn wrong_alembic_revision_has_actionable_error_without_alembic_command() {
         "must not tell operators to run a retired Alembic command: {text}"
     );
 }
+
+#[tokio::test]
+async fn migration_0045_creates_medical_records_and_files_tables() {
+    let db = Db::connect_memory().await.expect("connect");
+    migrate(&db).await.expect("migrate");
+    let mut conn = db.acquire().await.expect("acquire");
+
+    let names = table_names(&mut conn).await;
+    assert!(
+        names.contains(&"medical_records".to_string()),
+        "medical_records missing: {names:?}"
+    );
+    assert!(
+        names.contains(&"medical_record_files".to_string()),
+        "medical_record_files missing: {names:?}"
+    );
+
+    let applied = conn
+        .query_one(
+            "SELECT version FROM rust_migrations WHERE version = ?",
+            params!["0045_medical_records"],
+        )
+        .await
+        .expect("query rust_migrations");
+    assert!(applied.is_some(), "0045_medical_records must be recorded");
+
+    let index_rows = conn
+        .query_all(
+            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('medical_records', 'medical_record_files') ORDER BY name",
+            vec![],
+        )
+        .await
+        .expect("indexes");
+    let index_names: Vec<String> = index_rows.iter().filter_map(|r| r.str("name")).collect();
+    for expected in [
+        "ix_medical_records_domain_date",
+        "ix_medical_records_kind_date",
+        "ix_medical_records_raw_payload_id",
+        "ix_medical_record_files_record_order",
+    ] {
+        assert!(
+            index_names.iter().any(|n| n == expected),
+            "missing index {expected}: {index_names:?}"
+        );
+    }
+
+    // Verify defaults, FK SET NULL on raw_payload_id, and FK CASCADE on files.
+    let now = vitals_core::timeutils::db_now();
+    let raw_id = conn
+        .insert(
+            "INSERT INTO raw_payloads (domain, source, external_id, fetched_at, payload) VALUES (?, ?, ?, ?, ?) RETURNING id",
+            vec![
+                "medical".into(),
+                "doc_parser".into(),
+                "doc-0045".into(),
+                now.into(),
+                json!({"doc_type": "record"}).into(),
+            ],
+        )
+        .await
+        .expect("insert raw payload");
+    let rec_id = conn
+        .insert(
+            "INSERT INTO medical_records (date, kind, title, raw_payload_id) VALUES (?, ?, ?, ?) RETURNING id",
+            vec![
+                jiff::civil::Date::constant(2026, 12, 20).into(),
+                "consultation".into(),
+                "Cardiology follow-up".into(),
+                raw_id.into(),
+            ],
+        )
+        .await
+        .expect("insert medical record");
+    let rec = conn
+        .query_one(
+            "SELECT * FROM medical_records WHERE id = ?",
+            params![rec_id],
+        )
+        .await
+        .expect("select record")
+        .expect("record exists");
+    assert_eq!(rec.str("domain").as_deref(), Some("medical"));
+    assert_eq!(rec.str("source").as_deref(), Some("manual"));
+    assert_eq!(rec.opt_int("raw_payload_id"), Some(raw_id));
+
+    let file_id = conn
+        .insert(
+            "INSERT INTO medical_record_files (record_id, file_key, mime_type, size_bytes) VALUES (?, ?, ?, ?) RETURNING id",
+            vec![
+                rec_id.into(),
+                "medical/abc.pdf".into(),
+                "application/pdf".into(),
+                12345_i64.into(),
+            ],
+        )
+        .await
+        .expect("insert file");
+    let file = conn
+        .query_one(
+            "SELECT * FROM medical_record_files WHERE id = ?",
+            params![file_id],
+        )
+        .await
+        .expect("select file")
+        .expect("file exists");
+    assert_eq!(file.opt_int("page_count"), Some(1));
+    assert_eq!(file.opt_int("sort_order"), Some(0));
+
+    // Deleting raw_payload sets raw_payload_id to NULL without removing the record.
+    conn.execute("DELETE FROM raw_payloads WHERE id = ?", params![raw_id])
+        .await
+        .expect("delete raw payload");
+    let rec_after_raw = conn
+        .query_one(
+            "SELECT raw_payload_id FROM medical_records WHERE id = ?",
+            params![rec_id],
+        )
+        .await
+        .expect("select record after raw delete")
+        .expect("record still exists");
+    assert_eq!(rec_after_raw.opt_int("raw_payload_id"), None);
+
+    // Deleting the medical record cascades to medical_record_files.
+    conn.execute("DELETE FROM medical_records WHERE id = ?", params![rec_id])
+        .await
+        .expect("delete medical record");
+    let file_after_rec = conn
+        .query_one(
+            "SELECT id FROM medical_record_files WHERE id = ?",
+            params![file_id],
+        )
+        .await
+        .expect("select file after record delete");
+    assert!(
+        file_after_rec.is_none(),
+        "medical_record_files row must cascade on record delete"
+    );
+}
