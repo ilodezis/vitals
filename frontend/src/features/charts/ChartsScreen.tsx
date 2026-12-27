@@ -4,13 +4,13 @@ import { api, ok, failText } from '@/api/client'
 import { useTodayIso } from '@/app/session'
 import { ActionMenu, ConfirmButton } from '@/components/controls/ConfirmButton'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
+import { Switch } from '@/components/controls/Switch'
 import { TextButton } from '@/components/controls/Marks'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
 import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
-import { cx } from '@/lib/cx'
 import { emptySeries, MAX_SERIES, metricOf, metricOptionLabel, metricsOf, needsParam, pickDomain, pickMetric, readCatalog, rowReady, seriesBody, type SeriesDraft } from './catalog'
 import { buildPlot } from './plot'
 import { SeriesPlot } from './SeriesPlot'
@@ -227,10 +227,9 @@ export default function ChartsScreen() {
               </button>
             )}
 
-            <button type="button" className={cx('tgl', normalize && 'on')} aria-pressed={normalize} onClick={() => setNormalize(!normalize)}>
-              <i />
+            <Switch checked={normalize} onChange={setNormalize}>
               {t('app.charts.normalize_label')}
-            </button>
+            </Switch>
 
             <div className="form-acts">
               <PrimaryButton

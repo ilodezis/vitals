@@ -6,6 +6,7 @@ import { ConfirmButton } from '@/components/controls/ConfirmButton'
 import { Disclosure } from '@/components/controls/Disclosure'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { Section } from '@/components/controls/Section'
+import { Switch } from '@/components/controls/Switch'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
 import { useT } from '@/i18n/useT'
@@ -306,10 +307,9 @@ function ProductForm({ product, flags, onClose }: { product: SkincareProductItem
           <input className="input" type="text" inputMode="numeric" value={step} onChange={(e) => setStep(e.target.value)} />
           <span className="fhint">{t('app.skincare.step_hint')}</span>
         </label>
-        <button type="button" className={cx('tgl', active && 'on')} aria-pressed={active} onClick={() => setActive(!active)}>
-          <i />
+        <Switch checked={active} onChange={setActive}>
           {t('app.skincare.in_use')}
-        </button>
+        </Switch>
         <div className="form-acts">
           <PrimaryButton className="btn grow" onPress={save}>
             {t('common.save')}

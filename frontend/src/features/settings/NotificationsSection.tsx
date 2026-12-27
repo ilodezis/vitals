@@ -3,10 +3,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api, failText, ok } from '@/api/client'
 import type { components } from '@/api/schema'
 import { Section } from '@/components/controls/Section'
+import { Switch } from '@/components/controls/Switch'
 import { toast } from '@/components/controls/toast'
 import { EnvironmentAlerts } from '@/features/environment/EnvironmentSettings'
 import { useT } from '@/i18n/useT'
-import { cx } from '@/lib/cx'
 import { moduleOn, SaveRow } from './parts'
 import { readProactiveNumbers } from './proactiveBody'
 import type { SettingsView } from './useSettingsView'
@@ -159,24 +159,12 @@ function BotSchedule({ settings }: NotificationsSectionProps) {
         <p className="fhint set-mt1">{t('settings.budget_hint')}</p>
 
         <div className="set-switches set-mt3">
-          <button
-            type="button"
-            className={cx('tgl', botEnabled && 'on')}
-            aria-pressed={botEnabled}
-            onClick={() => setBotEnabled(!botEnabled)}
-          >
-            <i />
+          <Switch checked={botEnabled} onChange={setBotEnabled}>
             {t('settings.bot_enabled')}
-          </button>
-          <button
-            type="button"
-            className={cx('tgl', weeklyDigestEnabled && 'on')}
-            aria-pressed={weeklyDigestEnabled}
-            onClick={() => setWeeklyDigestEnabled(!weeklyDigestEnabled)}
-          >
-            <i />
+          </Switch>
+          <Switch checked={weeklyDigestEnabled} onChange={setWeeklyDigestEnabled}>
             {t('settings.weekly_digest_enabled')}
-          </button>
+          </Switch>
         </div>
         <p className="fhint set-mt1">{t('settings.weekly_digest_enabled_hint')}</p>
 
@@ -214,10 +202,9 @@ function Nudges({ settings }: NotificationsSectionProps) {
       <p className="sub set-d">{t('settings.nudges_hint')}</p>
       <div className="set-switches">
         {shown.map((nudge) => (
-          <button key={nudge} type="button" className={cx('tgl', nudges[nudge] && 'on')} aria-pressed={nudges[nudge]} onClick={() => void flip(nudge)}>
-            <i />
+          <Switch key={nudge} checked={nudges[nudge]} onChange={() => void flip(nudge)}>
             {t(`settings.nudge.${nudge}`)}
-          </button>
+          </Switch>
         ))}
       </div>
     </Section>

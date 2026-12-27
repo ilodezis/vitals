@@ -99,7 +99,7 @@ never flash back over the new one.
 | `Section`, `SectionTabs` | `components/controls` | A screen is sections with a heading row; tabs switch sections in place |
 | `PrimaryButton` | | The one amber button of a screen; shows its own progress and outcome |
 | `Segmented`, `Choices` | | Pills, not radio dots; the chosen one is filled |
-| `.tgl` switch, 1–5 scale group | | The app's own controls; the browser's checkbox and range input are not used (guarded by `noBrowserControls.test.ts`) |
+| `Switch`, 1–5 scale group | | Track-and-thumb toggle (`role="switch"`, `aria-checked`, 44 px target; retires `.tgl`); the browser's checkbox and range input are not used (guarded by `noBrowserControls.test.ts`) |
 | `Stepper` | | Weight and dose entry; holding it repeats |
 | `Disclosure` | | The only collapsible arrow |
 | `Alert`, `DomainAlerts`, `ConflictAlert` | | The alert ladder; a conflict offers "Fix it" and "Save anyway" |

@@ -4,6 +4,7 @@ import { api, failText, ok } from '@/api/client'
 import { Alert, type AlertTone } from '@/components/controls/Alert'
 import { Disclosure } from '@/components/controls/Disclosure'
 import { Section } from '@/components/controls/Section'
+import { Switch } from '@/components/controls/Switch'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
 import { useToday } from '@/app/session'
@@ -183,10 +184,9 @@ function WeightExport({ settings }: ConnectionsSectionProps) {
   return (
     <div className="set-sub-sec">
       <span className="flabel block strong">{t('settings.garmin_weight_export_label')}</span>
-      <button type="button" className={cx('tgl', enabled && 'on')} aria-pressed={enabled} onClick={() => void toggle()}>
-        <i />
+      <Switch checked={enabled} onChange={() => void toggle()}>
         {enabled ? t('common.enabled') : t('common.disabled')}
-      </button>
+      </Switch>
       <p className="fhint set-mt2">{t('settings.garmin_weight_export_hint')}</p>
       {!garmin.garmin_credentials_configured && <p className="fhint set-mt2">{t('settings.garmin_weight_credentials_missing')}</p>}
 

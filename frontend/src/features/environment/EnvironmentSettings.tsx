@@ -5,6 +5,7 @@ import { failText, api, ok } from '@/api/client'
 import { Disclosure } from '@/components/controls/Disclosure'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { Section } from '@/components/controls/Section'
+import { Switch } from '@/components/controls/Switch'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
 import { useT } from '@/i18n/useT'
@@ -50,10 +51,9 @@ export function EnvironmentSettings({ enabled }: EnvironmentSettingsProps) {
     >
       <p className="sub set-d">{t('settings.env.description')}</p>
       <div className="form">
-        <button type="button" className={cx('tgl', enabled && 'on')} aria-pressed={enabled} onClick={() => void toggleModule()}>
-          <i />
+        <Switch checked={enabled} onChange={() => void toggleModule()}>
           {t('settings.env.module')}: {enabled ? t('common.enabled') : t('common.disabled')}
-        </button>
+        </Switch>
         {enabled ? <StationBlock /> : <p className="fhint set-mt2">{t('settings.env.module_off')}</p>}
       </div>
     </Section>
@@ -275,23 +275,15 @@ function AlertSwitches({ settings }: { settings: EnvSettings }) {
   return (
     <div className="set-switches">
       <div className="set-switch">
-        <button type="button" className={cx('tgl', alertsEnabled && 'on')} aria-pressed={alertsEnabled} onClick={() => void flip('alerts_enabled')}>
-          <i />
+        <Switch checked={alertsEnabled} onChange={() => void flip('alerts_enabled')}>
           {t('settings.env.alerts_enabled')}
-        </button>
+        </Switch>
         <p className="fhint">{t('settings.env.alerts_hint')}</p>
       </div>
       <div className="set-switch">
-        <button
-          type="button"
-          className={cx('tgl', alertTelegram && 'on')}
-          aria-pressed={alertTelegram}
-          disabled={!alertsEnabled}
-          onClick={() => void flip('alert_telegram')}
-        >
-          <i />
+        <Switch checked={alertTelegram} disabled={!alertsEnabled} onChange={() => void flip('alert_telegram')}>
           {t('settings.env.alert_telegram')}
-        </button>
+        </Switch>
         <p className="fhint">{t('settings.env.alert_telegram_hint')}</p>
       </div>
     </div>
