@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { adherence, archivedLogs, dayProgress, scheduledIn, withSlotDone, withTick } from './plan'
+import skincareCss from './skincare.css?raw'
+import { adherence, archivedLogs, dayProgress, isUnloggedDay, scheduledIn, withSlotDone, withTick } from './plan'
 import type { SkincareDayPlan, SkincareHistoryDay, SkincareLogItem, SkincarePlanItem, SkincareProductItem } from './types'
 
 const item = (productId: number, done: boolean, planned = true): SkincarePlanItem => ({
@@ -40,6 +41,18 @@ describe('progress', () => {
   it('counts an off-schedule tick as part of the day', () => {
     const plan: SkincareDayPlan = { morning: [item(1, true)], evening: [item(2, false), item(3, true, false)] }
     expect(dayProgress(plan)).toEqual({ done: 2, total: 3 })
+  })
+
+  it('flags days where nothing was checked off as unlogged', () => {
+    expect(isUnloggedDay({ morning: [item(1, false)], evening: [item(2, false)] })).toBe(true)
+    expect(isUnloggedDay({ morning: [], evening: [] })).toBe(true)
+    expect(isUnloggedDay({ morning: [item(1, true)], evening: [item(2, false)] })).toBe(false)
+  })
+})
+
+describe('skincare diary styling', () => {
+  it('never strikes through unchecked or skipped products', () => {
+    expect(skincareCss).not.toContain('line-through')
   })
 })
 

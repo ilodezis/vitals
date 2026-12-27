@@ -765,6 +765,7 @@
   "app.skincare.note_add": "Note",
   "app.skincare.note_edit": "Edit note",
   "app.skincare.note_ph": "Note...",
+  "app.skincare.nothing_logged": "nothing checked",
   "app.skincare.nothing_planned": "Nothing planned",
   "app.skincare.obs_format": "Inflammation {inf}/5 · Pigmentation {pih}/5 · Zone: {zone}",
   "app.skincare.observation_add": "Add a score",

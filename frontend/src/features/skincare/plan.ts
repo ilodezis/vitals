@@ -42,6 +42,11 @@ export function dayProgress(plan: SkincareDayPlan): Progress {
   return progressOf([...plan.morning, ...plan.evening])
 }
 
+/** True when nothing was checked off in either slot for the day. */
+export function isUnloggedDay(plan: SkincareDayPlan): boolean {
+  return dayProgress(plan).done === 0
+}
+
 /** Share of the *planned* items done over the `days` before `today`, as a percentage; null when
  *  nothing was planned in that window (or tracking had not started). Off-schedule ticks are left
  *  out: doing something extra does not make up for something missed. */

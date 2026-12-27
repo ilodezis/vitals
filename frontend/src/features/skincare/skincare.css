@@ -27,7 +27,7 @@
 
 .sk-panes { margin-bottom: 0; }
 
-/* The diary: a day, its progress, and each slot's products — missed ones struck through */
+/* The diary: a day, its progress, and each slot's products — checked vs skipped */
 .sk-day { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .sk-day-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
 .sk-day-h .t { font-weight: 500; }
@@ -36,8 +36,10 @@
 .sk-day-slot { display: flex; align-items: flex-start; gap: var(--s2); }
 .sk-day-slot > svg { width: 16px; height: 16px; margin-top: 3px; color: var(--faint); }
 .sk-pills { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--t-label); }
-.sk-pill.on { color: var(--fg-2); }
-.sk-pill.miss { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--bad-line); }
+.sk-pill { display: inline-flex; align-items: center; gap: 4px; }
+.sk-pill svg { width: 13px; height: 13px; flex: none; color: var(--good); }
+.sk-pill.on { color: var(--fg); }
+.sk-pill.miss { color: var(--muted); }
 .sk-row { grid-template-columns: minmax(0, 1fr) auto; }
 .fpanel.mb-s4 { margin-bottom: var(--s4); }
 .sk-form { display: grid; gap: var(--s3); }

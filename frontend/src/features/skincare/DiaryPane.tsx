@@ -13,7 +13,7 @@ import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { longDate, parseIsoDate, shortDate, weekdayDate } from '@/lib/dates'
 import { buildObservationScores } from './observationBody'
-import { archivedLogs, dayProgress, SLOTS } from './plan'
+import { archivedLogs, dayProgress, isUnloggedDay, SLOTS } from './plan'
 import type { SkincareLogItem, SkincareView } from './types'
 
 const ZONES = ['chin', 'cheeks', 'forehead', 'nose', 'back_shoulders'] as const
@@ -41,6 +41,16 @@ function History({ view }: { view: SkincareView }) {
         <div className="rows">
           {view.history.map((day) => {
             const progress = dayProgress(day)
+            if (isUnloggedDay(day)) {
+              return (
+                <div key={day.date} className="sk-day sk-day-empty">
+                  <div className="sk-day-h">
+                    <span className="t">{weekdayDate(parseIsoDate(day.date), lang)}</span>
+                    <span className="m">{t('app.skincare.nothing_logged')}</span>
+                  </div>
+                </div>
+              )
+            }
             return (
               <div key={day.date} className="sk-day">
                 <div className="sk-day-h">
@@ -60,6 +70,7 @@ function History({ view }: { view: SkincareView }) {
                           title={item.done ? undefined : t('app.skincare.missed')}
                           aria-label={item.done ? undefined : `${item.name}, ${t('app.skincare.missed')}`}
                         >
+                          {item.done && <Icon name="check" />}
                           {item.name}
                         </span>
                       ))}

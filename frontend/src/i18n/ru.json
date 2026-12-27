@@ -765,6 +765,7 @@
   "app.skincare.note_add": "Заметка",
   "app.skincare.note_edit": "Изменить заметку",
   "app.skincare.note_ph": "Заметка...",
+  "app.skincare.nothing_logged": "ничего не отмечено",
   "app.skincare.nothing_planned": "Ничего не запланировано",
   "app.skincare.obs_format": "Воспаление {inf}/5 · Пигментация {pih}/5 · Зона: {zone}",
   "app.skincare.observation_add": "Оценить",
