@@ -489,6 +489,7 @@
   "app.log.weight.range_error": "Введите вес от {min} до {max} кг",
   "app.log.weight.repeat": "Повторить",
   "app.log.weight.save": "Сохранить вес",
+  "app.log.weight.save_value": "Записать {value} кг",
   "app.log.weight.saved": "Вес {value} кг записан",
   "app.log.weight.saved_override": "Вес {value} кг записан · с подтверждением",
   "app.mark_action": "Отметить",

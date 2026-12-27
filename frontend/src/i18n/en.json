@@ -489,6 +489,7 @@
   "app.log.weight.range_error": "Enter a weight between {min} and {max} kg",
   "app.log.weight.repeat": "Repeat",
   "app.log.weight.save": "Save weight",
+  "app.log.weight.save_value": "Log {value} kg",
   "app.log.weight.saved": "Weight {value} kg saved",
   "app.log.weight.saved_override": "Weight {value} kg saved · confirmed",
   "app.mark_action": "Log",

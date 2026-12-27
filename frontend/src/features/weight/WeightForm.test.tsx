@@ -10,7 +10,7 @@ import { I18nProvider } from '@/i18n/I18nProvider'
 import ru from '@/i18n/ru.json'
 import { createConflictMutation } from '@/lib/useConflictMutation'
 import weightFormSrc from './WeightForm.tsx?raw'
-import { applyRepeat, canSubmitWeight, WeightForm } from './WeightForm'
+import { canSubmitWeight, effectiveWeightDraft, WeightForm } from './WeightForm'
 
 function renderForm(options: { latestKg: number | null; detailed?: boolean }): string {
   const client = new QueryClient()
@@ -46,13 +46,12 @@ describe('WeightForm initial empty state and repeat behavior', () => {
     expect(sheetHtml).toContain('disabled=""')
   })
 
-  it('keeps input empty even when history exists, showing last weight and explicit Repeat button in both modes', () => {
+  it('seeds from latest weight without Repeat button and shows the exact value on the action button', () => {
     for (const detailed of [false, true]) {
       const html = renderForm({ latestKg: 86.1, detailed })
-      expect(html).not.toContain('data-odo="86,1"')
-      expect(html).toContain('disabled=""')
-      expect(html).toContain('86,1')
-      expect(html).toContain('weight-repeat')
+      expect(html).toContain('aria-valuetext="86,1 кг"')
+      expect(html).toContain('Записать 86,1 кг')
+      expect(html).not.toContain('weight-repeat')
     }
   })
 })
@@ -74,25 +73,16 @@ describe('weight draft input, late arrival, bounds, and 409 conflict', () => {
     expect(parseWeightInput('85.9abc')).toEqual({ kind: 'invalid', value: null })
   })
 
-  it('does not overwrite typed or empty draft when latest weight arrives late; Repeat applies latest and allows ±0.1 stepping', () => {
-    let draft: number | null = null
-    // Late server data arrives while draft is empty: draft stays null.
-    const lateLatestKg = 86.1
-    expect(canSubmitWeight(draft, null)).toBe(false)
+  it('seeds from late server data before edit, then never overwrites typed or cleared drafts', () => {
+    expect(effectiveWeightDraft(false, null, 86.1)).toBe(86.1)
+    expect(effectiveWeightDraft(false, null, null)).toBeNull()
+    expect(effectiveWeightDraft(true, 85.9, 86.1)).toBe(85.9)
+    expect(effectiveWeightDraft(true, null, 86.1)).toBeNull()
 
-    // User types 85.9 before/after data arrives: draft stays 85.9.
-    const parsed = parseWeightInput('85,9')
-    draft = parsed.value
-    expect(draft).toBe(85.9)
-    expect(lateLatestKg).toBe(86.1)
-    expect(draft).toBe(85.9)
-
-    // Explicit Repeat sets draft to latest.kg and allows ±0.1 steps.
-    draft = applyRepeat(lateLatestKg)
-    expect(draft).toBe(86.1)
-    expect(canSubmitWeight(draft, null)).toBe(true)
-    expect(clampStep(draft! + STEP)).toBe(86.2)
-    expect(clampStep(draft! - STEP)).toBe(86.0)
+    const seeded = effectiveWeightDraft(false, null, 86.1)
+    expect(canSubmitWeight(seeded, null)).toBe(true)
+    expect(clampStep(seeded! + STEP)).toBe(86.2)
+    expect(clampStep(seeded! - STEP)).toBe(86.0)
   })
 
   it('blocks submission when empty or invalid and supports 409 conflict override plus undo', async () => {

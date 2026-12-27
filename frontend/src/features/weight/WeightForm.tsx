@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { InvalidError } from '@/api/client'
 import { Alert } from '@/components/controls/Alert'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
-import { Badge, TextButton } from '@/components/controls/Marks'
+import { Badge } from '@/components/controls/Marks'
 import { PrimaryButton, type PrimaryButtonHandle } from '@/components/controls/PrimaryButton'
 import { Stepper } from '@/components/controls/Stepper'
 import { WEIGHT_MAX, WEIGHT_MIN } from '@/components/controls/stepperMath'
@@ -15,8 +15,13 @@ import { useConflictMutation } from '@/lib/useConflictMutation'
 import { useLastWeighed } from './useLastWeighed'
 import { useLatestWeight, useSaveWeight } from './weightLog'
 
-/** Pure helper: returns the latest measurement only when explicitly requested via Repeat. */
-export function applyRepeat(latestKg: number | null): number | null {
+/** Pure helper: seeds the stepper from the latest recorded weight until the user edits the field. */
+export function effectiveWeightDraft(
+  hasEdited: boolean,
+  draft: number | null,
+  latestKg: number | null,
+): number | null {
+  if (hasEdited) return draft
   return latestKg !== null && Number.isFinite(latestKg) ? latestKg : null
 }
 
@@ -36,25 +41,27 @@ interface WeightFormProps {
   resetMs?: number
 }
 
-/** Weight entry: starts empty so nothing is guessed or fabricated. Users type a value or
- *  explicitly repeat their previous measurement before saving. */
+/** Weight entry: seeds from the latest reading so ± stepping is immediate, without auto-saving
+ *  or overwriting anything once the user edits the input. */
 export function WeightForm({ detailed = false, onDone, resetMs }: WeightFormProps) {
   const { t, lang } = useT()
   const latest = useLatestWeight()
   const lastWeighed = useLastWeighed()
   const saveWeight = useSaveWeight()
   const clock = useClock()
-  // User draft stays null until typed or explicitly repeated; late server updates never overwrite it.
+  const [hasEdited, setHasEdited] = useState(false)
   const [draft, setDraft] = useState<number | null>(null)
   const [inputError, setInputError] = useState<'range' | 'invalid' | null>(null)
   const button = useRef<PrimaryButtonHandle>(null)
-  const canSave = canSubmitWeight(draft, inputError)
+  const value = effectiveWeightDraft(hasEdited, draft, latest.kg)
+  const canSave = canSubmitWeight(value, inputError)
 
   const conflict = useConflictMutation({
     mutationFn: async ({ override }) => {
-      if (!canSubmitWeight(draft, inputError)) throw new InvalidError('')
-      const kg = draft
+      if (!canSubmitWeight(value, inputError)) throw new InvalidError('')
+      const kg = value
       const { undo } = await saveWeight(kg, { override })
+      setHasEdited(true)
       setDraft(kg)
       toast(t(override ? 'app.log.weight.saved_override' : 'app.log.weight.saved', { value: formatNumber(kg, lang) }), {
         undo: undo === undefined ? undefined : () => void undo().catch(() => toast(t('app.log.weight.failed'), { icon: 'warn' })),
@@ -64,15 +71,8 @@ export function WeightForm({ detailed = false, onDone, resetMs }: WeightFormProp
   })
 
   const change = (v: number | null) => {
+    setHasEdited(true)
     setDraft(v)
-    conflict.clearConflict()
-  }
-
-  const handleRepeat = () => {
-    const repeated = applyRepeat(latest.kg)
-    if (repeated === null) return
-    setDraft(repeated)
-    setInputError(null)
     conflict.clearConflict()
   }
 
@@ -91,7 +91,7 @@ export function WeightForm({ detailed = false, onDone, resetMs }: WeightFormProp
     >
       <div className="weight-stepper-block">
         <Stepper
-          value={draft}
+          value={value}
           onChange={change}
           unit={t('app.unit.kg')}
           placeholder={t('app.log.weight.placeholder')}
@@ -100,9 +100,6 @@ export function WeightForm({ detailed = false, onDone, resetMs }: WeightFormProp
         {lastWeighed !== null && latest.kg !== null && (
           <div className="weight-last-row">
             <span>{lastWeighed}</span>
-            <TextButton className="weight-repeat" onClick={handleRepeat}>
-              {t('app.log.weight.repeat')}
-            </TextButton>
           </div>
         )}
         {detailed && (
@@ -139,7 +136,9 @@ export function WeightForm({ detailed = false, onDone, resetMs }: WeightFormProp
         onDone={onDone}
         resetMs={resetMs}
       >
-        {t('app.log.weight.save')}
+        {canSave
+          ? t('app.log.weight.save_value', { value: formatNumber(value, lang) })
+          : t('app.log.weight.save')}
       </PrimaryButton>
     </form>
   )
