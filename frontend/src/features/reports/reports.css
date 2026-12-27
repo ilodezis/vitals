@@ -21,13 +21,13 @@
 .digest h3 { font-family: var(--f-display); font-size: var(--t-lead); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; color: var(--fg); margin: 0 0 10px; }
 .digest h4 { font-family: var(--f-display); font-size: var(--t-ui); font-weight: 600; letter-spacing: -.01em; color: var(--fg); margin: 24px 0 6px; }
 .digest h5 { font-family: var(--f-display); font-size: var(--t-body); font-weight: 600; color: var(--fg); margin: 18px 0 4px; }
-.digest p { margin: 0 0 12px; }
+.digest p { margin: 0 0 12px; max-width: 75ch; }
 .digest b, .digest strong { color: var(--fg); font-weight: 600; }
 .digest em { font-style: italic; }
 .digest ul, .digest ol { margin: 0 0 12px; padding-left: 18px; }
-.digest li { margin: 4px 0; }
+.digest li { margin: 4px 0; max-width: 75ch; }
 .digest li::marker { color: var(--faint); }
-.digest blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 1px solid var(--fg-2); color: var(--fg); font-size: var(--t-ui); }
+.digest blockquote { margin: 18px 0; padding: 2px 0 2px 16px; border-left: 1px solid var(--fg-2); color: var(--fg); font-size: var(--t-ui); max-width: 75ch; }
 .digest code, .digest .md-code { font-family: var(--f-text); font-size: inherit; color: var(--fg); background: var(--surface-2); padding: 1px 6px; border-radius: var(--r-xs); }
 .digest a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
 .digest table { width: 100%; max-width: 100%; border-collapse: collapse; margin: 8px 0 16px; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
@@ -40,7 +40,7 @@
 .brief-sub { margin: -4px 0 var(--s3); }
 .dg-old { color: var(--fg-2); }
 .brief { margin-top: 14px; padding: 16px 18px; border-radius: var(--r-lg); background: var(--surface); }
-.brief p { margin: 0 0 6px; color: var(--fg-2); line-height: 1.5; }
+.brief p { margin: 0 0 6px; color: var(--fg-2); line-height: 1.5; max-width: 75ch; }
 .brief p:last-child { margin: 0; }
 .brief-out:not(:empty) { margin-top: 12px; }
 

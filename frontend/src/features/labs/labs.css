@@ -18,7 +18,7 @@
 .mk-detail { grid-column: 1 / -1; }
 .mk-detail-in { padding: 10px 0 4px; }
 .lab-side { display: none; }
-.mk-note { font-size: var(--t-label); color: var(--muted); margin-top: 10px; line-height: 1.5; }
+.mk-note { font-size: var(--t-label); color: var(--muted); margin-top: 10px; line-height: 1.5; max-width: 75ch; }
 
 .drop .ico { display: grid; place-items: center; color: var(--fg-2); }
 .drop .ico svg { width: 22px; height: 22px; }

@@ -10,7 +10,7 @@
 @keyframes word { from { opacity: 0; transform: translateY(.2em); } }
 .narr em { font-style: normal; color: var(--fg-2); }
 .narr-digest { margin-top: 8px; }
-.narr-digest-body { margin: 0 0 6px; font-size: var(--t-body); line-height: 1.5; color: var(--fg-2); }
+.narr-digest-body { margin: 0 0 6px; font-size: var(--t-body); line-height: 1.5; color: var(--fg-2); max-width: 75ch; }
 .narr-digest .ghost { padding-left: 0; height: 32px; font-size: var(--t-label); }
 .sync { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; font-size: var(--t-micro); color: var(--muted); }
 .sync span { display: inline-flex; align-items: center; gap: 6px; }
