@@ -394,6 +394,7 @@ fn norms_are_mean_plus_minus_one_population_deviation_before_today() {
 fn recovery_advice_flags_low_values_and_breathing() {
     i18n::set_current_lang("ru");
     let mut low = GarminDaily::new(day());
+    low.sleep_seconds = Some(6 * 3600);
     low.sleep_score = Some(50);
     low.body_battery_high = Some(30);
     let advice = recovery_advice(Some(&low)).expect("advice");
@@ -410,12 +411,32 @@ fn recovery_advice_flags_low_values_and_breathing() {
         .contains("дыхания"));
 
     let mut fine = GarminDaily::new(day());
+    fine.sleep_seconds = Some(7 * 3600);
     fine.sleep_score = Some(85);
     fine.body_battery_high = Some(90);
     fine.spo2_lowest = Some(95);
     fine.breathing_disruption = Some("NONE".to_string());
     assert!(recovery_advice(Some(&fine)).is_none());
     assert!(recovery_advice(None).is_none());
+}
+
+#[test]
+fn recovery_advice_ignores_body_battery_before_sleep() {
+    i18n::set_current_lang("ru");
+    let mut no_sleep = GarminDaily::new(day());
+    no_sleep.body_battery_high = Some(30);
+    assert!(recovery_advice(Some(&no_sleep)).is_none());
+
+    let mut zero_sleep = GarminDaily::new(day());
+    zero_sleep.sleep_seconds = Some(0);
+    zero_sleep.body_battery_high = Some(30);
+    assert!(recovery_advice(Some(&zero_sleep)).is_none());
+
+    let mut with_sleep = GarminDaily::new(day());
+    with_sleep.sleep_seconds = Some(5 * 3600);
+    with_sleep.body_battery_high = Some(30);
+    let advice = recovery_advice(Some(&with_sleep)).expect("advice");
+    assert!(advice.contains("Body Battery"));
 }
 
 // ── DB ingestion ─────────────────────────────────────────────────────────────

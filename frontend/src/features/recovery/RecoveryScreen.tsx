@@ -21,7 +21,7 @@ import { cx } from '@/lib/cx'
 import { daysBetween, longDate, parseIsoDate, shortDate, syncedLabel, weekdayShort } from '@/lib/dates'
 import { formatCompact, formatCompactNumber, formatInt } from '@/lib/format'
 import { durationShort, durationText } from '@/lib/units'
-import { isWorse, toneCell } from './tones'
+import { isDayInProgress, isWorse, shouldToneDayCell, toneCell } from './tones'
 import type { Norm, NormKey } from './types'
 import { useRecoveryView } from './useRecoveryView'
 import './recovery.css'
@@ -71,6 +71,7 @@ export default function RecoveryScreen() {
   })
 
   const { headline: h, night, norms, activity: act } = view
+  const dayInProgress = isDayInProgress(view)
   const curves = useMemo<TimeCurveSeries[]>(
     () => [
       { key: 'stress', axis: 'left', label: t('app.recovery.curve.stress'), color: 'var(--bad)', points: view.intraday.stress },
@@ -86,6 +87,7 @@ export default function RecoveryScreen() {
     act.intensityModerate === null && act.intensityVigorous === null ? null : (act.intensityModerate ?? 0) + 2 * (act.intensityVigorous ?? 0)
   const dayMeta = [
     view.isToday ? null : t('app.recovery.day_of', { date: shownDay }),
+    dayInProgress ? t('app.recovery.in_progress') : null,
     view.lastSync === null ? t('app.recovery.never_synced') : t('app.recovery.synced', { when: syncedLabel(view.lastSync, today, lang) }),
   ]
     .filter((x) => x !== null)
@@ -150,7 +152,7 @@ export default function RecoveryScreen() {
                   ? undefined
                   : plural(h.hrvNightsBelow, t('app.recovery.below.one', { n: h.hrvNightsBelow }), t('app.recovery.below.few', { n: h.hrvNightsBelow }), t('app.recovery.below.many', { n: h.hrvNightsBelow }))
               }
-              tone={isWorse(h.hrv, norms.hrv) ? 'bad' : undefined}
+              tone={!dayInProgress && isWorse(h.hrv, norms.hrv) ? 'bad' : undefined}
             />
           </div>
           <div className="f">
@@ -160,7 +162,13 @@ export default function RecoveryScreen() {
             <FigureBody
               value={h.bodyBatteryFrom === null || h.bodyBatteryTo === null ? dash : `${h.bodyBatteryFrom}→${h.bodyBatteryTo}`}
               label={t('today.metric_body_battery_high')}
-              sub={h.bodyBatteryFrom === null || h.bodyBatteryTo === null ? undefined : t('app.recovery.bb_charge')}
+              sub={
+                dayInProgress
+                  ? t('app.recovery.in_progress')
+                  : h.bodyBatteryFrom === null || h.bodyBatteryTo === null
+                    ? undefined
+                    : t('app.recovery.bb_charge')
+              }
             />
           </div>
         </div>
@@ -178,7 +186,7 @@ export default function RecoveryScreen() {
             <FigureBody value={act.steps === null ? dash : formatInt(act.steps, lang)} label={t('app.metric.steps')} />
           </div>
           <div className="f">
-            <FigureBody value={num(act.stress)} label={t('app.recovery.stress_avg')} />
+            <FigureBody value={num(act.stress)} label={t('app.recovery.stress_avg')} sub={dayInProgress ? t('app.recovery.in_progress') : undefined} />
           </div>
           <div className="f">
             <FigureBody
@@ -259,7 +267,7 @@ export default function RecoveryScreen() {
             <div className="rows norms">
               {view.bars.map((bar) => {
                 const norm = norms[bar.key]
-                const bad = isWorse(bar.value, norm)
+                const bad = !dayInProgress && isWorse(bar.value, norm)
                 const unitLabel = unitName(bar.unit, t)
                 return (
                   <div key={bar.key} className="row">
@@ -318,7 +326,9 @@ export default function RecoveryScreen() {
                   </td>
                   {view.days.map((d) => (
                     <td key={d.dateIso}>
-                      <div className={cx('cell', toneCell(d[key], norms[key]))}>{cellText(key, d[key])}</div>
+                      <div className={cx('cell', shouldToneDayCell(d.dateIso, view.dateIso, dayInProgress) ? toneCell(d[key], norms[key]) : '')}>
+                        {cellText(key, d[key])}
+                      </div>
                     </td>
                   ))}
                 </tr>
@@ -355,7 +365,7 @@ export default function RecoveryScreen() {
                     <small>{shortDate(parseIsoDate(d.dateIso), lang)}</small>
                   </div>
                   {(['sleep', 'hrv', 'rhr', 'steps'] as const).map((key) => (
-                    <div key={key} className={cx('cell', toneCell(d[key], norms[key]))}>
+                    <div key={key} className={cx('cell', shouldToneDayCell(d.dateIso, view.dateIso, dayInProgress) ? toneCell(d[key], norms[key]) : '')}>
                       {cellText(key, d[key])}
                     </div>
                   ))}

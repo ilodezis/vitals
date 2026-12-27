@@ -594,6 +594,7 @@
   "app.recovery.days_title": "{n} days",
   "app.recovery.import_invalid": "This file is not a Health Auto Export JSON.",
   "app.recovery.importing": "Importing…",
+  "app.recovery.in_progress": "in progress",
   "app.recovery.intensity": "Intensity minutes",
   "app.recovery.intensity_breakdown": "moderate {mod} · vigorous {vig}",
   "app.recovery.intraday_label": "Stress, Body Battery and heart rate during the day",

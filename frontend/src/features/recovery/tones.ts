@@ -1,4 +1,18 @@
-import type { Norm } from './types'
+import type { Norm, RecoveryView } from './types'
+
+/** True when the viewed day is the current owner day and sleep has not been recorded yet. */
+export function isDayInProgress(view: Pick<RecoveryView, 'isToday' | 'headline'>): boolean {
+  return view.isToday && (view.headline.sleepMinutes === null || view.headline.sleepMinutes <= 0)
+}
+
+/** Whether a day cell in the recovery history table should carry a deviation tone. */
+export function shouldToneDayCell(
+  dateIso: string,
+  currentDateIso: string,
+  dayInProgress: boolean,
+): boolean {
+  return !(dayInProgress && dateIso === currentDateIso)
+}
 
 /** How far outside the user's corridor a value is, in corridor-widths, signed so that positive
  *  is the good side: above the corridor is good when higher is better, below it when lower is. */

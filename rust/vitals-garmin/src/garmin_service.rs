@@ -2402,12 +2402,15 @@ pub fn recovery_advice(daily: Option<&GarminDaily>) -> Option<String> {
             ));
         }
     }
-    if let Some(bb) = daily.body_battery_high {
-        if (bb as f64) < BODY_BATTERY_FLOOR {
-            notes.push(i18n::t(
-                "alert.recovery_battery",
-                &[("value", bb.to_string())],
-            ));
+    let has_sleep = daily.sleep_seconds.is_some_and(|s| s > 0);
+    if has_sleep {
+        if let Some(bb) = daily.body_battery_high {
+            if (bb as f64) < BODY_BATTERY_FLOOR {
+                notes.push(i18n::t(
+                    "alert.recovery_battery",
+                    &[("value", bb.to_string())],
+                ));
+            }
         }
     }
     if let Some(spo2) = daily.spo2_lowest {

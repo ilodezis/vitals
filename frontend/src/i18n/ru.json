@@ -594,6 +594,7 @@
   "app.recovery.days_title": "{n} дней",
   "app.recovery.import_invalid": "Этот файл — не выгрузка Health Auto Export в JSON.",
   "app.recovery.importing": "Импортирую…",
+  "app.recovery.in_progress": "ещё идёт",
   "app.recovery.intensity": "Интенсивные минуты",
   "app.recovery.intensity_breakdown": "умер. {mod} · интенс. {vig}",
   "app.recovery.intraday_label": "Стресс, Body Battery и пульс в течение дня",
