@@ -2,6 +2,9 @@
 .dnav { display: flex; align-items: center; gap: 8px; }
 .dnav .dl { font-family: var(--f-display); font-size: var(--t-ui); font-weight: 500; }
 .intake { display: grid; gap: 16px; padding: 16px; border-radius: var(--r); background: var(--surface); }
+.nutr-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.nutr-empty .m { color: var(--muted); font-size: var(--t-body); }
+.nutr-empty .btn { display: inline-flex; align-items: center; gap: 6px; }
 .mrows { display: grid; gap: 12px; }
 .mrow-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
 .mrow-h .t { font-weight: 600; font-size: var(--t-label); }

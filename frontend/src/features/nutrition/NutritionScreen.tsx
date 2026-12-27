@@ -18,6 +18,7 @@ import { clockLabel, longDate, parseIsoDate } from '@/lib/dates'
 import { formatInt, formatNumber, formatPercent } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
 import { classifyCorridor, corridorGeometry } from './corridor'
+import { hasDayIntake, macroSegmentFlex, visibleMacroSegments } from './intake'
 import { mealsLabel } from './mealsLabel'
 import type { components } from '@/api/schema'
 import './nutrition.css'
@@ -159,6 +160,34 @@ export default function NutritionScreen() {
   const macroSplit = view.macro_split
   const meals = view.meals
   const recentDays = view.recent_days
+  const hasIntake = hasDayIntake({
+    mealCount: meals.length,
+    calories: cal,
+    proteinG: prot,
+    fatG: fat,
+    carbsG: carbs,
+  })
+  const macroSegments = visibleMacroSegments({
+    proteinG: prot,
+    fatG: fat,
+    carbsG: carbs,
+    proteinPct: macroSplit.protein_pct,
+    fatPct: macroSplit.fat_pct,
+    carbsPct: macroSplit.carbs_pct,
+  })
+  const hasMacroPct = macroSegments.some((s) => s.pct > 0)
+  const openAdd = () => {
+    setEditingMealId(null)
+    setMealDate(selectedDate)
+    setMealTime(clockLabel(new Date()))
+    setMealName('')
+    setMealCal('')
+    setMealP('')
+    setMealF('')
+    setMealC('')
+    setMealNote('')
+    setFormOpen(true)
+  }
   /** A figure the meal has no value for is a dash, not a zero. */
   const gramsOf = (v: number | null | undefined): string => (v == null ? '—' : formatNumber(v, lang, 1))
 
@@ -182,43 +211,31 @@ export default function NutritionScreen() {
       <Mast
         screen="nutrition"
         actions={
-          <TextButton
-            icon="plus"
-            onClick={() => {
-              setEditingMealId(null)
-              setMealDate(selectedDate)
-              setMealTime(clockLabel(new Date()))
-              setMealName('')
-              setMealCal('')
-              setMealP('')
-              setMealF('')
-              setMealC('')
-              setMealNote('')
-              setFormOpen(true)
-            }}
-          >
+          <TextButton icon="plus" onClick={openAdd}>
             {t('app.nutrition.add_meal')}
           </TextButton>
         }
       />
       <Headline title={t('nav.nutrition')}>
-        <div className="nutr-hero">
-          <div>
-            <div className="nutr-hero-v">
-              {formatNumber(cal, lang, 0)} <span className="unit">{t('app.unit.kcal')}</span>
+        {hasIntake && (
+          <div className="nutr-hero">
+            <div>
+              <div className="nutr-hero-v">
+                {formatNumber(cal, lang, 0)} <span className="unit">{t('app.unit.kcal')}</span>
+              </div>
+              <div className="sub">
+                {t('app.nutrition.from_range', {
+                  min: formatNumber(calMin, lang, 0),
+                  max: formatNumber(calMax, lang, 0),
+                })}
+              </div>
             </div>
-            <div className="sub">
-              {t('app.nutrition.from_range', {
-                min: formatNumber(calMin, lang, 0),
-                max: formatNumber(calMax, lang, 0),
-              })}
+            <div>
+              <div className="nutr-hero-v">{meals.length}</div>
+              <div className="sub">{t('app.nutrition.meals')}</div>
             </div>
           </div>
-          <div>
-            <div className="nutr-hero-v">{meals.length}</div>
-            <div className="sub">{t('app.nutrition.meals')}</div>
-          </div>
-        </div>
+        )}
       </Headline>
       <DomainAlerts domain="nutrition" />
 
@@ -396,56 +413,81 @@ export default function NutritionScreen() {
         }
       >
         <div className="intake">
-          <div className="mrows">
-            <div className="mrow">
-              <div className="mrow-h">
-                <span className="t">{t('app.nutrition.calories')}</span>
-                <span className="m num">
-                  <b>{formatNumber(cal, lang, 0)}</b> / {formatNumber(calMin, lang, 0)}–{formatNumber(calMax, lang, 0)} {t('app.unit.kcal')}
-                </span>
-              </div>
-              <Meter value={(cal / calMax) * 100} tone={calTone} />
+          {!hasIntake ? (
+            <div className="nutr-empty">
+              <span className="m">{t('app.nutrition.no_meals_day')}</span>
+              <button type="button" className="btn" onClick={openAdd}>
+                <Icon name="plus" />
+                {t('app.nutrition.add_meal')}
+              </button>
             </div>
+          ) : (
+            <>
+              <div className="mrows">
+                {cal > 0 && (
+                  <div className="mrow">
+                    <div className="mrow-h">
+                      <span className="t">{t('app.nutrition.calories')}</span>
+                      <span className="m num">
+                        <b>{formatNumber(cal, lang, 0)}</b> / {formatNumber(calMin, lang, 0)}–{formatNumber(calMax, lang, 0)} {t('app.unit.kcal')}
+                      </span>
+                    </div>
+                    <Meter value={(cal / calMax) * 100} tone={calTone} />
+                  </div>
+                )}
 
-            <div className="mrow">
-              <div className="mrow-h">
-                <span className="t">{t('app.nutrition.protein')}</span>
-                <span className="m num">
-                  <b>{formatNumber(prot, lang, 1)}</b> / {formatNumber(protTarget, lang, 0)} {t('app.unit.g')}
-                </span>
+                <div className="mrow">
+                  <div className="mrow-h">
+                    <span className="t">{t('app.nutrition.protein')}</span>
+                    <span className="m num">
+                      <b>{formatNumber(prot, lang, 1)}</b> / {formatNumber(protTarget, lang, 0)} {t('app.unit.g')}
+                    </span>
+                  </div>
+                  <Meter value={(prot / protTarget) * 100} tone={protTone} />
+                </div>
               </div>
-              <Meter value={(prot / protTarget) * 100} tone={protTone} />
-            </div>
-          </div>
 
-          <div className="mrow">
-            <div className="mrow-h">
-              <span className="t">{t('app.nutrition.macros')}</span>
-              <span className="m">{t('app.nutrition.pct_calories')}</span>
-            </div>
-            <div className="compo">
-              <i className="good" style={{ flex: macroSplit.protein_pct || 1 }} />
-              <i className="violet" style={{ flex: macroSplit.fat_pct || 1 }} />
-              <i className="cool" style={{ flex: macroSplit.carbs_pct || 1 }} />
-            </div>
-            <div className="hyp-legend three">
-              <div>
-                <i className="good" />
-                {t('app.nutrition.protein')}
-                <b>{formatNumber(prot, lang, 1)} {t('app.unit.g')} <em>({formatPercent(macroSplit.protein_pct, lang)})</em></b>
-              </div>
-              <div>
-                <i className="violet" />
-                {t('app.nutrition.fat')}
-                <b>{formatNumber(fat, lang, 1)} {t('app.unit.g')} <em>({formatPercent(macroSplit.fat_pct, lang)})</em></b>
-              </div>
-              <div>
-                <i className="cool" />
-                {t('app.nutrition.carbs')}
-                <b>{formatNumber(carbs, lang, 1)} {t('app.unit.g')} <em>({formatPercent(macroSplit.carbs_pct, lang)})</em></b>
-              </div>
-            </div>
-          </div>
+              {macroSegments.length > 0 && (
+                <div className="mrow">
+                  <div className="mrow-h">
+                    <span className="t">{t('app.nutrition.macros')}</span>
+                    {hasMacroPct && <span className="m">{t('app.nutrition.pct_calories')}</span>}
+                  </div>
+                  <div className="compo">
+                    {macroSegments.map((seg) => (
+                      <i key={seg.key} className={seg.tone} style={{ flex: macroSegmentFlex(seg, macroSegments) }} />
+                    ))}
+                  </div>
+                  <div className="hyp-legend three">
+                    <div>
+                      <i className="good" />
+                      {t('app.nutrition.protein')}
+                      <b>
+                        {formatNumber(prot, lang, 1)} {t('app.unit.g')}
+                        {hasMacroPct && macroSplit.protein_pct > 0 && <em> ({formatPercent(macroSplit.protein_pct, lang)})</em>}
+                      </b>
+                    </div>
+                    <div>
+                      <i className="violet" />
+                      {t('app.nutrition.fat')}
+                      <b>
+                        {formatNumber(fat, lang, 1)} {t('app.unit.g')}
+                        {hasMacroPct && macroSplit.fat_pct > 0 && <em> ({formatPercent(macroSplit.fat_pct, lang)})</em>}
+                      </b>
+                    </div>
+                    <div>
+                      <i className="cool" />
+                      {t('app.nutrition.carbs')}
+                      <b>
+                        {formatNumber(carbs, lang, 1)} {t('app.unit.g')}
+                        {hasMacroPct && macroSplit.carbs_pct > 0 && <em> ({formatPercent(macroSplit.carbs_pct, lang)})</em>}
+                      </b>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </Section>
 
