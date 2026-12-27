@@ -1,3 +1,12 @@
+export interface GeneticRelatedItem {
+  kind: 'supplement' | 'lab' | 'rule'
+  label: string
+  detail: string
+  severity: string
+  screen?: string | null
+  dateIso?: string | null
+}
+
 export interface GeneticVariantItem {
   id: number
   gene: string
@@ -14,6 +23,7 @@ export interface GeneticVariantItem {
   action?: string | null
   source?: string | null
   hasRisk: boolean
+  related?: GeneticRelatedItem[]
 }
 
 export interface GeneticsView {

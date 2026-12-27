@@ -193,3 +193,75 @@ async fn new_genetics_conflict_rules_fire_end_to_end() {
         .iter()
         .any(|v| v.message.to_lowercase().contains("pnpla3")));
 }
+
+#[tokio::test]
+async fn collect_includes_only_explicit_related_links_and_respects_disabled_modules() {
+    let mut t = common::setup().await;
+    conflict_catalog::sync_catalog(&mut t.conn).await.unwrap();
+    let now = vitals_core::timeutils::now_local();
+    // Synthetic variant linked via conflict rule to active iron supplement & lab marker.
+    t.conn
+        .execute(
+            "INSERT INTO genetic_variants (domain, source, gene, rsid, genotype, marker, impact_domain, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            vitals_core::params!["genetics", "manual", "TEST1", "rs100001", "AA", "hemochromatosis_carrier", "health", now, now],
+        )
+        .await
+        .unwrap();
+    t.conn
+        .execute(
+            "INSERT INTO genetic_variants (domain, source, gene, rsid, genotype, marker, impact_domain, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            vitals_core::params!["genetics", "manual", "TEST2", "rs100002", "GG", "", "health", now, now],
+        )
+        .await
+        .unwrap();
+    t.conn
+        .execute(
+            "INSERT INTO supplements (domain, source, name, \"key\", active) VALUES (?, ?, ?, ?, ?)",
+            vitals_core::params!["supplements", "manual", "IronTest", "iron", true],
+        )
+        .await
+        .unwrap();
+    vitals_labs::labs_service::add_result(
+        &mut t.conn,
+        vitals_labs::labs_service::NewLabResult::new(
+            jiff::civil::date(2026, 6, 10),
+            "Ферритин",
+            210.0,
+        )
+        .unit("ng/mL"),
+    )
+    .await
+    .unwrap();
+
+    let view = vitals_labs::genetics_service::collect(&mut t.conn)
+        .await
+        .unwrap();
+    let variants = view["variants"].as_array().unwrap();
+    let v1 = variants.iter().find(|v| v["gene"] == "TEST1").unwrap();
+    let v2 = variants.iter().find(|v| v["gene"] == "TEST2").unwrap();
+    let rel1 = v1["related"].as_array().unwrap();
+    assert!(
+        rel1.iter()
+            .any(|r| r["kind"] == "supplement" && r["label"] == "IronTest"),
+        "expected explicit supplement link, got {rel1:?}"
+    );
+    assert!(v2["related"].as_array().unwrap().is_empty());
+
+    // Disabling supplements removes the supplement link.
+    let mut disabled = std::collections::HashSet::new();
+    disabled.insert("supplements".to_string());
+    let filtered = vitals_labs::genetics_service::collect_with_disabled(&mut t.conn, &disabled)
+        .await
+        .unwrap();
+    let f1 = filtered["variants"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["gene"] == "TEST1")
+        .unwrap();
+    assert!(!f1["related"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["kind"] == "supplement"));
+}

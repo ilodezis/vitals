@@ -3652,6 +3652,19 @@ export interface components {
             interpretation?: string | null;
             /** Marker */
             marker?: string | null;
+            /**
+             * Related
+             * @default []
+             */
+            related: {
+                dateIso?: string | null;
+                detail: string;
+                /** @enum {string} */
+                kind: "supplement" | "lab" | "rule";
+                label: string;
+                screen?: string | null;
+                severity: string;
+            }[];
             /** Rsid */
             rsid?: string | null;
             /** Source */
@@ -15477,4 +15490,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: dbea74828760658847a3623919318a52a4e92b380e2b937b26907868984c642f
+// openapi.json sha256: ead2f1ccf4428c91155b49283604f1643bf21db07848bcb6788415b7e7657257

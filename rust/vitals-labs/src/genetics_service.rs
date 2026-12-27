@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use vitals_core::db::{Conn, SqlVal};
+use vitals_core::db::{Conn, DbRowHelpers, SqlVal};
 use vitals_core::errors::{CoreError, CoreResult};
 use vitals_core::timeutils::db_now;
 
@@ -237,12 +237,172 @@ pub async fn resolve_variants(conn: &mut Conn) -> CoreResult<Vec<Value>> {
     Ok(items)
 }
 
-/// Collect everything needed by the Genetics dashboard in one round-trip.
+/// Collect everything needed by the Genetics dashboard in one round-trip,
+/// including explicit cross-domain links from `conflict_rules`, active
+/// `supplements`, and latest `lab_results`.
 pub async fn collect(conn: &mut Conn) -> CoreResult<Value> {
+    collect_with_disabled(conn, &std::collections::HashSet::new()).await
+}
+
+/// Same as [`collect`], skipping explicit links pointing at disabled modules.
+pub async fn collect_with_disabled(
+    conn: &mut Conn,
+    disabled_domains: &std::collections::HashSet<String>,
+) -> CoreResult<Value> {
     let variants = list_variants(conn).await?;
+    let has_any_marker = variants
+        .iter()
+        .any(|v| v.marker.as_deref().is_some_and(|m| !m.is_empty()));
+
+    let mut rules: Vec<(String, Value, String, Value, String, String)> = Vec::new();
+    let mut active_supps: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
+    let mut latest_labs: std::collections::HashMap<String, crate::models::LabResult> =
+        std::collections::HashMap::new();
+
+    if has_any_marker {
+        let rule_rows = conn
+            .query_all(
+                "SELECT domain_a, condition_a, domain_b, condition_b, severity, message \
+                 FROM conflict_rules WHERE active = ? \
+                 AND (domain_a = 'genetics' OR domain_b = 'genetics')",
+                vitals_core::params![true],
+            )
+            .await?;
+        for r in rule_rows {
+            let (Some(da), Some(ca), Some(db), Some(cb)) = (
+                r.opt_str("domain_a"),
+                r.opt_json("condition_a"),
+                r.opt_str("domain_b"),
+                r.opt_json("condition_b"),
+            ) else {
+                continue;
+            };
+            rules.push((
+                da,
+                ca,
+                db,
+                cb,
+                r.str("severity").unwrap_or_else(|| "info".to_string()),
+                r.str("message").unwrap_or_default(),
+            ));
+        }
+
+        if !disabled_domains.contains("supplements") {
+            let supp_rows = conn
+                .query_all(
+                    "SELECT name, \"key\" FROM supplements WHERE active = ?",
+                    vitals_core::params![true],
+                )
+                .await?;
+            for r in supp_rows {
+                if let (Some(name), Some(key)) = (r.opt_str("name"), r.opt_str("key")) {
+                    if !key.is_empty() {
+                        active_supps.insert(key.to_lowercase(), name);
+                    }
+                }
+            }
+        }
+
+        if !disabled_domains.contains("labs") {
+            let grouping = crate::labs_results::grouping(conn).await?;
+            for item in grouping.items {
+                latest_labs.insert(
+                    crate::labs_logic::normalize_marker(&item.result.marker),
+                    item.result,
+                );
+            }
+        }
+    }
+
     let mut items = Vec::new();
     for v in &variants {
-        let has_risk = v.marker.as_deref().map(|m| !m.is_empty()).unwrap_or(false);
+        let marker_opt = v.marker.as_deref().filter(|m| !m.is_empty());
+        let has_risk = marker_opt.is_some();
+        let mut related: Vec<Value> = Vec::new();
+        let mut seen: std::collections::HashSet<(String, String, String)> =
+            std::collections::HashSet::new();
+
+        if let Some(marker) = marker_opt {
+            for (da, ca, db, cb, severity, message) in &rules {
+                let (gen_cond, other_domain, other_cond) = if da == "genetics" {
+                    (ca, db.as_str(), cb)
+                } else if db == "genetics" {
+                    (cb, da.as_str(), ca)
+                } else {
+                    continue;
+                };
+                if gen_cond.get("marker").and_then(Value::as_str) != Some(marker) {
+                    continue;
+                }
+                if disabled_domains.contains(other_domain) {
+                    continue;
+                }
+                match other_domain {
+                    "supplements" => {
+                        let key = other_cond
+                            .get("key")
+                            .and_then(Value::as_str)
+                            .map(|s| s.to_lowercase());
+                        if let Some(name) = key.and_then(|k| active_supps.get(&k)) {
+                            let dedupe = ("supplement".to_string(), name.clone(), message.clone());
+                            if seen.insert(dedupe) {
+                                related.push(json!({
+                                    "kind": "supplement",
+                                    "label": name,
+                                    "detail": message,
+                                    "severity": severity,
+                                    "screen": "supplements",
+                                    "dateIso": Value::Null,
+                                }));
+                            }
+                        }
+                    }
+                    "labs" => {
+                        let lab_marker = other_cond.get("marker").and_then(Value::as_str);
+                        if let Some(lm) = lab_marker {
+                            let norm = crate::labs_logic::normalize_marker(lm);
+                            if let Some(res) = latest_labs.get(&norm) {
+                                let unit = res.unit.as_deref().unwrap_or("");
+                                let val_txt = crate::labs_logic::format_general(res.value);
+                                let detail = if unit.is_empty() {
+                                    val_txt
+                                } else {
+                                    format!("{val_txt} {unit}")
+                                };
+                                let dedupe =
+                                    ("lab".to_string(), res.marker.clone(), detail.clone());
+                                if seen.insert(dedupe) {
+                                    related.push(json!({
+                                        "kind": "lab",
+                                        "label": res.marker,
+                                        "detail": detail,
+                                        "severity": severity,
+                                        "screen": "labs",
+                                        "dateIso": vitals_core::timeutils::format_date(res.date),
+                                    }));
+                                }
+                            }
+                        }
+                    }
+                    other if !message.is_empty() => {
+                        let dedupe = ("rule".to_string(), other.to_string(), message.clone());
+                        if seen.insert(dedupe) {
+                            related.push(json!({
+                                "kind": "rule",
+                                "label": other,
+                                "detail": message,
+                                "severity": severity,
+                                "screen": Value::Null,
+                                "dateIso": Value::Null,
+                            }));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+
         items.push(json!({
             "id": v.id,
             "gene": v.gene,
@@ -259,6 +419,7 @@ pub async fn collect(conn: &mut Conn) -> CoreResult<Value> {
             "action": v.action_notes,
             "source": v.source,
             "hasRisk": has_risk,
+            "related": related,
         }));
     }
     let count = items.len();

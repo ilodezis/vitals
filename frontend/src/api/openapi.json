@@ -2763,6 +2763,59 @@
             ],
             "title": "Marker"
           },
+          "related": {
+            "default": [],
+            "items": {
+              "properties": {
+                "dateIso": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "detail": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "supplement",
+                    "lab",
+                    "rule"
+                  ],
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "screen": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "severity": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "label",
+                "detail",
+                "severity"
+              ],
+              "type": "object"
+            },
+            "title": "Related",
+            "type": "array"
+          },
           "rsid": {
             "anyOf": [
               {

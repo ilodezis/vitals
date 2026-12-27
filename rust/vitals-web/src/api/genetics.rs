@@ -341,7 +341,13 @@ fn parse_query_bool(params: &HashMap<String, String>, key: &str) -> Result<bool,
 async fn read_genetics(State(state): State<Arc<AppState>>, _auth: Authed) -> ApiResult<Response> {
     let mut conn = state.db.acquire().await.map_err(ApiError::from)?;
     ensure_module(&state, &mut conn, "genetics").await?;
-    let data = genetics_service::collect(&mut conn)
+    let enabled =
+        vitals_settings::modules_service::get_enabled_modules(&mut conn, Some(&state.redis)).await;
+    let disabled: std::collections::HashSet<String> = enabled
+        .into_iter()
+        .filter_map(|(k, on)| (!on).then_some(k))
+        .collect();
+    let data = genetics_service::collect_with_disabled(&mut conn, &disabled)
         .await
         .map_err(ApiError::from)?;
     Ok(json_response(StatusCode::OK, &data))
