@@ -407,6 +407,8 @@
   "app.labs.filter_all": "Все",
   "app.labs.filter_empty": "В этом фильтре нет показателей",
   "app.labs.filter_out": "Вне нормы",
+  "app.labs.freshness.archive": "архив",
+  "app.labs.freshness.retest": "пора пересдать",
   "app.labs.manual_required": "Укажи маркер и значение",
   "app.labs.manual_title": "Записать показатель",
   "app.labs.marker_label": "Биомаркер *",

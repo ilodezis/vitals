@@ -2,11 +2,50 @@
 //! marker normalization and extraction-row normalization. Mirrors
 //! `vitals/services/labs_service.py` (pure sections).
 
+use std::collections::{BTreeMap, HashMap, HashSet};
+
 use crate::labs_data;
 use crate::models::{LabMarker, LabResult};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+/// Results within this many days before the latest collection date (inclusive)
+/// belong to the latest draw.
+pub const LATEST_WINDOW_DAYS: i64 = 7;
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum LabFreshness {
+    Latest,
+    Retest,
+    Archive,
+}
+
+impl LabFreshness {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Latest => "latest",
+            Self::Retest => "retest",
+            Self::Archive => "archive",
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct GroupedLabResult {
+    pub result: LabResult,
+    pub history: Vec<LabResult>,
+    pub flag: Option<String>,
+    pub freshness: LabFreshness,
+}
+
+#[derive(Debug, Clone)]
+pub struct LabsGrouping {
+    pub max_date: Option<Date>,
+    pub items: Vec<GroupedLabResult>,
+    pub out_of_range_count: usize,
+}
 
 /// Classify `value` against its reference range. Returns a `LabFlag` value, or
 /// `None` when no range is known. Either bound may be absent. "Critical" scales
@@ -231,6 +270,148 @@ pub fn normalize_marker(name: &str) -> String {
             out
         }
         None => String::new(),
+    }
+}
+
+/// Fold a unit spelling for suffix comparison, matching `unit_class`.
+fn fold_unit_token(unit: &str) -> String {
+    unit.trim()
+        .to_lowercase()
+        .replace('ё', "е")
+        .replace(' ', "")
+        .replace('*', "^")
+        .replace('×', "")
+        .replace("х10", "10")
+        .replace("x10", "10")
+}
+
+fn looks_like_unit_suffix(inner: &str, row_unit: Option<&str>) -> bool {
+    let trimmed = inner.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let folded = fold_unit_token(trimmed);
+    if labs_data::unit_class_lookup(&folded).is_some() {
+        return true;
+    }
+    if trimmed.contains('/') || trimmed.contains('%') {
+        return true;
+    }
+    if let Some(u) = row_unit {
+        let u_folded = fold_unit_token(u);
+        if !u_folded.is_empty() && u_folded == folded {
+            return true;
+        }
+    }
+    false
+}
+
+/// Normalized base key for detecting the same marker recorded under another unit.
+/// Strips a single trailing parenthetical when it looks like a unit, preserving
+/// non-unit qualifiers such as `(25-OH)`.
+pub fn base_marker_key(name: &str) -> String {
+    base_marker_key_with_unit(name, None)
+}
+
+fn base_marker_key_with_unit(name: &str, row_unit: Option<&str>) -> String {
+    let norm = normalize_marker(name);
+    let stripped = match norm.strip_suffix(')') {
+        Some(without_close) => match without_close.rsplit_once(" (") {
+            Some((prefix, inner)) if looks_like_unit_suffix(inner, row_unit) => prefix.trim_end(),
+            _ => norm.as_str(),
+        },
+        None => norm.as_str(),
+    };
+    stripped.to_lowercase()
+}
+
+/// Group all lab results by canonical marker name, compute effective flags, and
+/// classify each marker's latest result into `latest`, `retest`, or `archive`.
+/// Histories of `normalize_marker`-equivalent names (such as `ё`/`е` spellings)
+/// are merged without mutating stored rows; distinct unit variants stay separate.
+pub fn group_lab_results(
+    all_results: &[LabResult],
+    catalog: &HashMap<String, LabMarker>,
+) -> LabsGrouping {
+    let mut norm_catalog: HashMap<String, &LabMarker> = HashMap::with_capacity(catalog.len());
+    for marker in catalog.values() {
+        norm_catalog
+            .entry(normalize_marker(&marker.name))
+            .or_insert(marker);
+    }
+
+    let mut buckets: BTreeMap<String, Vec<LabResult>> = BTreeMap::new();
+    for row in all_results {
+        buckets
+            .entry(normalize_marker(&row.marker))
+            .or_default()
+            .push(row.clone());
+    }
+
+    let mut raw_items: Vec<(String, LabResult, Vec<LabResult>, Option<String>)> =
+        Vec::with_capacity(buckets.len());
+    for (canonical, mut history) in buckets {
+        history.sort_by_key(|r| (r.date, r.id));
+        let Some(result) = history.last().cloned() else {
+            continue;
+        };
+        let cat = catalog
+            .get(&result.marker)
+            .or_else(|| norm_catalog.get(&canonical).copied());
+        let flag = effective_flag(&result, cat);
+        raw_items.push((canonical, result, history, flag));
+    }
+
+    let max_date = raw_items.iter().map(|(_, r, _, _)| r.date).max();
+    let is_latest = |date: Date| -> bool {
+        match max_date {
+            Some(max_d) => {
+                let days = date.until(max_d).map(|s| s.get_days()).unwrap_or(i32::MAX);
+                i64::from(days) <= LATEST_WINDOW_DAYS
+            }
+            None => false,
+        }
+    };
+
+    let mut fresh_base_keys: HashSet<String> = HashSet::new();
+    for (_, result, _, _) in &raw_items {
+        if is_latest(result.date) {
+            fresh_base_keys.insert(base_marker_key_with_unit(
+                &result.marker,
+                result.unit.as_deref(),
+            ));
+        }
+    }
+
+    let mut out_of_range_count = 0usize;
+    let mut items = Vec::with_capacity(raw_items.len());
+    for (_, result, history, flag) in raw_items {
+        let out = is_out_of_range(flag.as_deref());
+        let freshness = if is_latest(result.date) {
+            if out {
+                out_of_range_count += 1;
+            }
+            LabFreshness::Latest
+        } else {
+            let base = base_marker_key_with_unit(&result.marker, result.unit.as_deref());
+            if out && !fresh_base_keys.contains(&base) {
+                LabFreshness::Retest
+            } else {
+                LabFreshness::Archive
+            }
+        };
+        items.push(GroupedLabResult {
+            result,
+            history,
+            flag,
+            freshness,
+        });
+    }
+
+    LabsGrouping {
+        max_date,
+        items,
+        out_of_range_count,
     }
 }
 

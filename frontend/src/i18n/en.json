@@ -407,6 +407,8 @@
   "app.labs.filter_all": "All",
   "app.labs.filter_empty": "No markers in this filter",
   "app.labs.filter_out": "Out of range",
+  "app.labs.freshness.archive": "archive",
+  "app.labs.freshness.retest": "retest due",
   "app.labs.manual_required": "Enter the marker and its value",
   "app.labs.manual_title": "Record Biomarker",
   "app.labs.marker_label": "Biomarker *",

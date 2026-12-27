@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deriveLabGroups, filterLabMarkers, normalizeGroupKey, pickSelectedMarker } from './LabsScreen'
-import type { LabMarker } from './types'
+import { countLatestMarkers, countLatestOutOfRange, effectiveStatusOf, type LabMarker } from './types'
 
 describe('normalizeGroupKey', () => {
   it('normalizes Russian and English aliases', () => {
@@ -159,5 +159,49 @@ describe('out-of-range ordering and selection sync', () => {
     expect(pickSelectedMarker(visible, null, true)).toBe('m2_high')
     expect(pickSelectedMarker(visible, 'm4_low', false)).toBeNull()
     expect(pickSelectedMarker([], 'm2_high', true)).toBeNull()
+  })
+})
+
+describe('freshness counts and effective server flags', () => {
+  const mixed: LabMarker[] = [
+    { ...marker('latest_ok', 'metabolic', 15), dateIso: '2026-06-10', freshness: 'latest', flag: 'normal' },
+    { ...marker('latest_high', 'lipids', 25), dateIso: '2026-06-08', freshness: 'latest', flag: 'high' },
+    { ...marker('retest_low', 'vitamins', 5), dateIso: '2026-03-01', freshness: 'retest', flag: 'low' },
+    { ...marker('archive_ok', 'thyroid', 12), dateIso: '2026-01-15', freshness: 'archive', flag: 'normal' },
+    { ...marker('archive_old_out', 'hormones', 30), dateIso: '2025-12-01', freshness: 'archive', flag: 'high' },
+    // Catalog-overridden flag: numeric value is inside [10, 20], but server flag marks it low.
+    { ...marker('latest_flag_low', 'metabolic', 12), dateIso: '2026-06-10', freshness: 'latest', flag: 'low' },
+  ]
+
+  it('counts only latest markers and latest out-of-range markers for header figures', () => {
+    expect(countLatestMarkers(mixed)).toBe(3)
+    expect(countLatestOutOfRange(mixed)).toBe(2)
+    expect(countLatestOutOfRange(mixed, 0)).toBe(0)
+  })
+
+  it('filters "out" to latest out-of-range markers so the pill matches the header count', () => {
+    expect(filterLabMarkers(mixed, 'out', true).map((m) => m.id)).toEqual([
+      'latest_high',
+      'latest_flag_low',
+    ])
+  })
+
+  it('orders latest out-of-range markers before retest and in-range markers', () => {
+    expect(filterLabMarkers(mixed, 'all', true).map((m) => m.id)).toEqual([
+      'latest_high',
+      'latest_flag_low',
+      'retest_low',
+      'archive_old_out',
+      'latest_ok',
+      'archive_ok',
+    ])
+  })
+
+  it('prefers the server flag over local range comparison when present', () => {
+    expect(effectiveStatusOf({ value: 15, lo: 10, hi: 20, flag: 'critical_low' })).toBe('low')
+    expect(effectiveStatusOf({ value: 15, lo: 10, hi: 20, flag: 'critical_high' })).toBe('high')
+    expect(effectiveStatusOf({ value: 25, lo: 10, hi: 20, flag: 'normal' })).toBe('ok')
+    expect(effectiveStatusOf({ value: 25, lo: 10, hi: 20, flag: null })).toBe('high')
+    expect(effectiveStatusOf({ value: 5, lo: 10, hi: 20 })).toBe('low')
   })
 })

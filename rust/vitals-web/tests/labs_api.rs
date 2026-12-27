@@ -128,6 +128,7 @@ async fn labs_unauthenticated_and_empty() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(data["markers"], json!([]));
     assert_eq!(data["catalog"], json!([]));
+    assert_eq!(data["outOfRangeCount"], 0);
     assert!(data["collectedIso"].is_string());
     assert!(data["lab"].is_string());
     assert!(data["source"].is_string());
@@ -170,6 +171,10 @@ async fn labs_results_crud_markers_catalog_and_camel_case() {
     assert!(m["min"].is_number());
     assert!(m["max"].is_number());
     assert!(m["decimals"].is_i64());
+    assert_eq!(m["dateIso"], today);
+    assert_eq!(m["freshness"], "latest");
+    assert_eq!(m["flag"], "high");
+    assert_eq!(data["outOfRangeCount"], 1);
     assert_eq!(m["history"][0]["dateIso"], today);
     assert_eq!(m["history"][0]["value"], 5.5);
 

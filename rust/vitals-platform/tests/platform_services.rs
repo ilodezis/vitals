@@ -973,3 +973,91 @@ async fn more_stats_carry_module_numbers() {
         modules_service::MODULE_REGISTRY.len() as u64
     );
 }
+
+#[tokio::test]
+async fn more_stats_labs_out_of_range_matches_labs_grouping() {
+    let mut env = common::setup().await;
+    let now = vitals_core::timeutils::now_local();
+    // Catalog sets a tighter range than the stale stored flag.
+    vitals_labs::labs_service::create_marker(
+        &mut env.conn,
+        vitals_labs::labs_types::MarkerInput {
+            name: "CatalogUpdated".to_string(),
+            unit: Some("u1".to_string()),
+            ref_low: Some(1.0),
+            ref_high: Some(10.0),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    // Max date (day 0): normal stored flag, but effective flag is high via catalog.
+    env.conn
+        .execute(
+            "INSERT INTO lab_results (date, domain, source, marker, value, unit, ref_low, ref_high, flag, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            params![
+                jiff::civil::date(2026, 6, 10),
+                "labs",
+                "manual",
+                "CatalogUpdated",
+                15.0,
+                "u1",
+                vitals_core::db::SqlVal::NullFloat,
+                vitals_core::db::SqlVal::NullFloat,
+                "normal",
+                now,
+                now
+            ],
+        )
+        .await
+        .unwrap();
+    // 2 days earlier (inside the 7-day latest window): also high.
+    env.conn
+        .execute(
+            "INSERT INTO lab_results (date, domain, source, marker, value, unit, ref_low, ref_high, flag, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            params![
+                jiff::civil::date(2026, 6, 8),
+                "labs",
+                "manual",
+                "WindowHigh",
+                20.0,
+                "u1",
+                1.0,
+                10.0,
+                "high",
+                now,
+                now
+            ],
+        )
+        .await
+        .unwrap();
+    // Older than 7 days: high, must not inflate latest out_of_range count.
+    env.conn
+        .execute(
+            "INSERT INTO lab_results (date, domain, source, marker, value, unit, ref_low, ref_high, flag, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            params![
+                jiff::civil::date(2026, 3, 1),
+                "labs",
+                "manual",
+                "OldHigh",
+                30.0,
+                "u1",
+                1.0,
+                10.0,
+                "high",
+                now,
+                now
+            ],
+        )
+        .await
+        .unwrap();
+
+    let view = vitals_labs::labs_service::collect(&mut env.conn)
+        .await
+        .unwrap();
+    let stats = nav_status_service::more_stats_raw(&mut env.conn, Some(&common::all_on()))
+        .await
+        .unwrap();
+    assert_eq!(view["outOfRangeCount"], 2);
+    assert_eq!(stats["labs"]["out_of_range"], view["outOfRangeCount"]);
+}

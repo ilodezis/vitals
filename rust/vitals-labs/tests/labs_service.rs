@@ -1007,3 +1007,223 @@ fn inverted_ref_range_does_not_force_critical_low() {
         Some("low")
     );
 }
+
+#[tokio::test]
+async fn collect_uses_max_date_metadata_and_marks_older_out_of_range_as_retest() {
+    let mut t = common::setup().await;
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 3, 1), "MarkerOld", 120.0)
+            .unit("u1")
+            .range(Some(10.0), Some(100.0))
+            .lab_name("OlderLab")
+            .source("manual"),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 10), "MarkerFresh", 50.0)
+            .unit("u1")
+            .range(Some(10.0), Some(100.0))
+            .lab_name("LatestLab")
+            .source("lab_parser"),
+    )
+    .await
+    .unwrap();
+
+    let view = labs_service::collect(&mut t.conn).await.unwrap();
+    assert_eq!(view["collectedIso"], "2026-06-10");
+    assert_eq!(view["lab"], "LatestLab");
+    assert_eq!(view["source"], "lab_parser");
+    assert_eq!(view["outOfRangeCount"], 0);
+
+    let markers = view["markers"].as_array().unwrap();
+    let old = markers.iter().find(|m| m["name"] == "MarkerOld").unwrap();
+    let fresh = markers.iter().find(|m| m["name"] == "MarkerFresh").unwrap();
+    assert_eq!(old["dateIso"], "2026-03-01");
+    assert_eq!(old["freshness"], "retest");
+    assert_eq!(old["flag"], "high");
+    assert_eq!(fresh["dateIso"], "2026-06-10");
+    assert_eq!(fresh["freshness"], "latest");
+    assert_eq!(fresh["flag"], "normal");
+}
+
+#[tokio::test]
+async fn collect_applies_seven_day_latest_window_inclusively() {
+    let mut t = common::setup().await;
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 10), "DayZero", 50.0)
+            .unit("u1")
+            .range(Some(10.0), Some(100.0)),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 3), "DaySeven", 110.0)
+            .unit("u1")
+            .range(Some(10.0), Some(100.0)),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 2), "DayEightHigh", 110.0)
+            .unit("u1")
+            .range(Some(10.0), Some(100.0)),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 2), "DayEightNormal", 50.0)
+            .unit("u1")
+            .range(Some(10.0), Some(100.0)),
+    )
+    .await
+    .unwrap();
+
+    let view = labs_service::collect(&mut t.conn).await.unwrap();
+    assert_eq!(view["outOfRangeCount"], 1);
+    let markers = view["markers"].as_array().unwrap();
+    let find = |name: &str| markers.iter().find(|m| m["name"] == name).unwrap();
+    assert_eq!(find("DayZero")["freshness"], "latest");
+    assert_eq!(find("DaySeven")["freshness"], "latest");
+    assert_eq!(find("DayEightHigh")["freshness"], "retest");
+    assert_eq!(find("DayEightNormal")["freshness"], "archive");
+}
+
+#[tokio::test]
+async fn collect_marks_old_out_of_range_with_fresh_unit_analog_as_archive() {
+    let mut t = common::setup().await;
+    // Different unit variant gets separate marker name and history.
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 1, 10), "MarkerA", 15.0)
+            .unit("u1")
+            .range(Some(2.0), Some(10.0)),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 10), "MarkerA", 5.0)
+            .unit("u2")
+            .range(Some(1.0), Some(10.0)),
+    )
+    .await
+    .unwrap();
+    // Non-unit parenthetical must not be treated as an analog of the base name.
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 1, 10), "MarkerB", 15.0)
+            .unit("u1")
+            .range(Some(2.0), Some(10.0)),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 10), "MarkerB (25-OH)", 5.0)
+            .unit("u1")
+            .range(Some(1.0), Some(10.0)),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        labs_service::base_marker_key("MarkerX (пмоль/л)"),
+        labs_service::base_marker_key("MarkerX")
+    );
+    assert_ne!(
+        labs_service::base_marker_key("MarkerB (25-OH)"),
+        labs_service::base_marker_key("MarkerB")
+    );
+
+    let view = labs_service::collect(&mut t.conn).await.unwrap();
+    let markers = view["markers"].as_array().unwrap();
+    let a_old = markers.iter().find(|m| m["name"] == "MarkerA").unwrap();
+    let a_new = markers
+        .iter()
+        .find(|m| m["name"] == "MarkerA (u2)")
+        .unwrap();
+    let b_old = markers.iter().find(|m| m["name"] == "MarkerB").unwrap();
+    assert_eq!(a_old["freshness"], "archive");
+    assert_eq!(a_new["freshness"], "latest");
+    assert_eq!(a_old["history"].as_array().unwrap().len(), 1);
+    assert_eq!(a_new["history"].as_array().unwrap().len(), 1);
+    assert_eq!(b_old["freshness"], "retest");
+}
+
+#[tokio::test]
+async fn collect_merges_yo_and_e_marker_histories_without_mutating_db() {
+    let mut t = common::setup().await;
+    let now = vitals_core::timeutils::now_local();
+    t.conn
+        .execute(
+            "INSERT INTO lab_results (date, domain, source, marker, value, unit, ref_low, ref_high, flag, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            vitals_core::params![
+                jiff::civil::date(2026, 1, 10),
+                "labs",
+                "manual",
+                "Тест объём",
+                40.0,
+                "u1",
+                10.0,
+                50.0,
+                "normal",
+                now,
+                now
+            ],
+        )
+        .await
+        .unwrap();
+    t.conn
+        .execute(
+            "INSERT INTO lab_results (date, domain, source, marker, value, unit, ref_low, ref_high, flag, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            vitals_core::params![
+                jiff::civil::date(2026, 6, 10),
+                "labs",
+                "manual",
+                "Тест объем",
+                45.0,
+                "u1",
+                10.0,
+                50.0,
+                "normal",
+                now,
+                now
+            ],
+        )
+        .await
+        .unwrap();
+
+    let view = labs_service::collect(&mut t.conn).await.unwrap();
+    let markers = view["markers"].as_array().unwrap();
+    assert_eq!(markers.len(), 1);
+    let hist = markers[0]["history"].as_array().unwrap();
+    assert_eq!(hist.len(), 2);
+    assert_eq!(hist[0]["dateIso"], "2026-01-10");
+    assert_eq!(hist[0]["value"], 40.0);
+    assert_eq!(hist[1]["dateIso"], "2026-06-10");
+    assert_eq!(hist[1]["value"], 45.0);
+
+    // Detail history helper matches the merged series.
+    let detail_hist = labs_service::marker_history(&mut t.conn, "Тест объём")
+        .await
+        .unwrap();
+    assert_eq!(detail_hist.len(), 2);
+
+    // Stored DB rows keep their original spelling.
+    let raw_names: Vec<String> = t
+        .conn
+        .query_all("SELECT marker FROM lab_results ORDER BY date", vec![])
+        .await
+        .unwrap()
+        .into_iter()
+        .filter_map(|r| r.opt_str("marker"))
+        .collect();
+    assert_eq!(raw_names, vec!["Тест объём", "Тест объем"]);
+}

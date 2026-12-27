@@ -6,9 +6,11 @@ pub use crate::labs_data::{
     RETEST_DUE_KEY, VALUE_ABS_MAX,
 };
 pub use crate::labs_logic::{
-    compute_flag, compute_flag_with, convertible, effective_flag, effective_range, format_general,
-    is_critical, is_implausible, is_out_of_range, lab_flag, normalize_extracted, normalize_marker,
-    parse_date_value, parse_num_value, rule_value, unit_class, units_compatible, ExtractedRow,
+    base_marker_key, compute_flag, compute_flag_with, convertible, effective_flag, effective_range,
+    format_general, group_lab_results, is_critical, is_implausible, is_out_of_range, lab_flag,
+    normalize_extracted, normalize_marker, parse_date_value, parse_num_value, rule_value,
+    unit_class, units_compatible, ExtractedRow, GroupedLabResult, LabFreshness, LabsGrouping,
+    LATEST_WINDOW_DAYS,
 };
 
 pub use crate::labs_alerts::refresh_alerts;
@@ -23,7 +25,7 @@ pub use crate::labs_extract::{
 };
 pub use crate::labs_ingest::ingest_extracted;
 pub use crate::labs_results::{
-    add_result, bulk_add_results, bulk_delete_results, delete_result, get_result,
+    add_result, bulk_add_results, bulk_delete_results, delete_result, get_result, grouping,
     latest_per_marker, list_markers_for_view, list_results, list_results_range, marker_history,
     resolve_latest, update_result, update_result_with_override,
 };

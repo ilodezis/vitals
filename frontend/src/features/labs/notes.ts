@@ -1,6 +1,6 @@
 import { longDate, monthLong, parseIsoDate } from '@/lib/dates'
 import type { Lang } from '@/lib/format'
-import { statusOf, type LabMarker, type LabStatus } from './types'
+import { effectiveStatusOf, type LabMarker, type LabStatus } from './types'
 
 export type MarkerDirection = 'single' | 'flat' | 'up' | 'down'
 
@@ -15,19 +15,19 @@ export interface MarkerTrend {
   improving: boolean
 }
 
-export function markerTrend(m: Pick<LabMarker, 'history' | 'value' | 'lo' | 'hi'>): MarkerTrend {
+export function markerTrend(m: Pick<LabMarker, 'history' | 'value' | 'lo' | 'hi' | 'flag'>): MarkerTrend {
   const first = m.history[0]?.value ?? m.value
   const last = m.history[m.history.length - 1]?.value ?? m.value
   const direction: MarkerDirection =
     m.history.length <= 1 ? 'single' : last === first ? 'flat' : last > first ? 'up' : 'down'
-  const status = statusOf(m)
+  const status = effectiveStatusOf(m)
   const improving = (status === 'low' && direction === 'up') || (status === 'high' && direction === 'down')
   return { first, last, direction, status, improving }
 }
 
 /** Build an honest, localized note for single, flat, rising, or falling marker history. */
 export function buildMarkerNote(
-  m: Pick<LabMarker, 'history' | 'value' | 'lo' | 'hi' | 'unit' | 'decimals'>,
+  m: Pick<LabMarker, 'history' | 'value' | 'lo' | 'hi' | 'unit' | 'decimals' | 'flag'>,
   opts: {
     collectedIso: string
     lang: Lang

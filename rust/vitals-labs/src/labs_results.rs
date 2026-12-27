@@ -9,10 +9,11 @@ use vitals_core::errors::{CoreError, CoreResult};
 use vitals_core::timeutils::{db_now, format_date};
 
 use crate::labs_alerts::refresh_alerts;
-use crate::labs_catalog::{ensure_marker, get_marker, list_markers, marker_for_unit, markers_map};
+use crate::labs_catalog::{ensure_marker, list_markers, marker_for_unit, markers_map};
 use crate::labs_data::VALUE_ABS_MAX;
 use crate::labs_logic::{
-    effective_flag, effective_range, lab_flag, normalize_marker, rule_value, units_compatible,
+    effective_flag, effective_range, group_lab_results, lab_flag, normalize_marker, rule_value,
+    units_compatible, LabsGrouping,
 };
 use crate::labs_types::{HistoryPoint, NewLabResult, UpdateLabResult};
 use crate::models::{lab_result_from_row, LabMarker, LabResult};
@@ -325,28 +326,51 @@ pub async fn list_results_range(
 }
 
 /// Chronological series for one marker with flags/ranges as they read now.
+/// Merges rows whose names normalize to the same marker (e.g. `ё`/`е` spellings).
 pub async fn marker_history(conn: &mut Conn, marker: &str) -> CoreResult<Vec<HistoryPoint>> {
-    let marker = normalize_marker(marker);
+    let target = normalize_marker(marker);
     let rows = conn
-        .query_all(
-            "SELECT * FROM lab_results WHERE marker = ? ORDER BY date",
-            vitals_core::params![marker.as_str()],
-        )
+        .query_all("SELECT * FROM lab_results ORDER BY date, id", vec![])
         .await?;
-    let catalog = get_marker(conn, &marker).await?;
-    let mut out = Vec::with_capacity(rows.len());
+    let catalog_map = markers_map(conn).await?;
+    let norm_catalog: std::collections::HashMap<String, &LabMarker> = catalog_map
+        .values()
+        .map(|m| (normalize_marker(&m.name), m))
+        .collect();
+    let catalog = catalog_map
+        .get(&target)
+        .or_else(|| norm_catalog.get(&target).copied());
+    let mut out = Vec::new();
     for row in rows {
         let r = lab_result_from_row(&row)?;
-        let (ref_low, ref_high) = effective_range(&r, catalog.as_ref());
+        if normalize_marker(&r.marker) != target {
+            continue;
+        }
+        let cat = catalog_map.get(&r.marker).or(catalog);
+        let (ref_low, ref_high) = effective_range(&r, cat);
         out.push(HistoryPoint {
             date: format_date(r.date),
             value: r.value,
-            flag: effective_flag(&r, catalog.as_ref()),
+            flag: effective_flag(&r, cat),
             ref_low,
             ref_high,
         });
     }
     Ok(out)
+}
+
+/// Group all stored lab results into freshness buckets (`latest`, `retest`,
+/// `archive`) using effective flags against the marker catalog.
+pub async fn grouping(conn: &mut Conn) -> CoreResult<LabsGrouping> {
+    let rows = conn
+        .query_all("SELECT * FROM lab_results ORDER BY date, id", vec![])
+        .await?;
+    let all_results: Vec<LabResult> = rows
+        .iter()
+        .map(lab_result_from_row)
+        .collect::<CoreResult<Vec<_>>>()?;
+    let catalog = markers_map(conn).await?;
+    Ok(group_lab_results(&all_results, &catalog))
 }
 
 /// The most recent result for each marker (table + alert source).

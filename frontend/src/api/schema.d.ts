@@ -4574,8 +4574,20 @@ export interface components {
         };
         /** LabMarker */
         LabMarker: {
+            /**
+             * Dateiso
+             * Format: date
+             */
+            dateIso: string;
             /** Decimals */
             decimals: number;
+            /** Flag */
+            flag: string | null;
+            /**
+             * Freshness
+             * @enum {string}
+             */
+            freshness: "latest" | "retest" | "archive";
             /** Group */
             group: string;
             /** Groupkey */
@@ -4722,6 +4734,11 @@ export interface components {
             lab: string;
             /** Markers */
             markers: components["schemas"]["LabMarker"][];
+            /**
+             * Outofrangecount
+             * @default 0
+             */
+            outOfRangeCount: number;
             /** Source */
             source: string;
         };
@@ -15399,4 +15416,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: 676b9951058b51afba8737b74d6d4c9a6d011c68e036c6ca638af174b78cc3b2
+// openapi.json sha256: dd0aeca7e71cd8f29c6cb71943b187e019369fb322a9513508f8c75873fd28a0

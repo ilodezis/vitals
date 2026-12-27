@@ -463,18 +463,11 @@ pub async fn more_stats_raw_with_deps(
     }
 
     if on.contains("labs") {
-        let latest_labs = labs_service::latest_per_marker(conn).await?;
-        let out_of_range = if latest_labs.is_empty() {
-            0
-        } else {
-            let latest_lab_date = latest_labs.iter().map(|r| r.date).max();
-            latest_labs
-                .iter()
-                .filter(|r| Some(r.date) == latest_lab_date)
-                .filter(|r| labs_service::is_out_of_range(r.flag.as_deref()))
-                .count()
-        };
-        out.insert("labs".to_string(), json!({"out_of_range": out_of_range}));
+        let g = labs_service::grouping(conn).await?;
+        out.insert(
+            "labs".to_string(),
+            json!({"out_of_range": g.out_of_range_count}),
+        );
     }
 
     if on.contains("supplements") {

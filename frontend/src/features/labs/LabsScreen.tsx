@@ -22,7 +22,14 @@ import { longDate, parseIsoDate, shortDate, toIsoDate } from '@/lib/dates'
 import { formatNumber } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
 import { buildMarkerNote, rangeText } from './notes'
-import { statusOf, type LabMarker } from './types'
+import {
+  countLatestMarkers,
+  countLatestOutOfRange,
+  effectiveStatusOf,
+  isLatestMarker,
+  isOutOfRangeMarker,
+  type LabMarker,
+} from './types'
 import { failureLine, hasSummary, uploadLabFile, type QueueTally } from './uploadQueue'
 import { useLabsView } from './useLabsView'
 import './labs.css'
@@ -71,16 +78,18 @@ export function filterLabMarkers(
   const activeFilter = !hrtEnabled && filter === 'hrt_panel' ? 'all' : filter
   const matched = markers.filter((m) => {
     if (activeFilter === 'all') return true
-    if (activeFilter === 'out') return statusOf(m) !== 'ok'
+    if (activeFilter === 'out') return isLatestMarker(m) && isOutOfRangeMarker(m)
     return normalizeGroupKey(m.groupKey) === activeFilter
   })
-  const outOfRange: LabMarker[] = []
+  const latestOut: LabMarker[] = []
+  const olderOut: LabMarker[] = []
   const inRange: LabMarker[] = []
   for (const m of matched) {
-    if (statusOf(m) !== 'ok') outOfRange.push(m)
-    else inRange.push(m)
+    if (!isOutOfRangeMarker(m)) inRange.push(m)
+    else if (isLatestMarker(m)) latestOut.push(m)
+    else olderOut.push(m)
   }
-  return [...outOfRange, ...inRange]
+  return [...latestOut, ...olderOut, ...inRange]
 }
 
 /** Keeps the selected marker synced with the filtered list on desktop, or leaves mobile collapsed when filtered out. */
@@ -323,7 +332,15 @@ export default function LabsScreen() {
   const session = useQuery({ ...sessionQuery, retry: false }).data
   const hrtEnabled = session?.enabled_modules?.hrt === true
 
-  const out = view.markers.filter((m) => statusOf(m) !== 'ok')
+  const latestCount = useMemo(() => countLatestMarkers(view.markers), [view.markers])
+  const latestOut = useMemo(
+    () => view.markers.filter((m) => isLatestMarker(m) && isOutOfRangeMarker(m)),
+    [view.markers],
+  )
+  const outCount = useMemo(
+    () => countLatestOutOfRange(view.markers, view.outOfRangeCount),
+    [view.markers, view.outOfRangeCount],
+  )
   const groups = useMemo(() => deriveLabGroups(view.markers, hrtEnabled, tOr), [view.markers, hrtEnabled, tOr])
   const visible = useMemo(() => filterLabMarkers(view.markers, filter, hrtEnabled), [view.markers, filter, hrtEnabled])
   const activeSelected = useMemo(() => pickSelectedMarker(visible, selected, desktop), [visible, selected, desktop])
@@ -333,10 +350,10 @@ export default function LabsScreen() {
   const collected = parseIsoDate(view.collectedIso)
 
   const pick = (id: string) => setSelected((prev) => (desktop ? id : prev === id ? null : id))
-  const statusText = (m: LabMarker) => t(`app.labs.status.${statusOf(m)}`)
+  const statusText = (m: LabMarker) => t(`app.labs.status.${effectiveStatusOf(m)}`)
   const noteFor = (m: LabMarker) =>
     buildMarkerNote(m, {
-      collectedIso: view.collectedIso,
+      collectedIso: m.dateIso ?? view.collectedIso,
       lang,
       t,
       formatVal: (v) => num(m, v),
@@ -344,7 +361,7 @@ export default function LabsScreen() {
   const historyOf = (m: LabMarker) => m.history.map((h) => ({ date: parseIsoDate(h.dateIso), value: h.value }))
 
   const deleteConfirmText = (m: LabMarker) => {
-    const latestIso = m.history[m.history.length - 1]?.dateIso ?? view.collectedIso
+    const latestIso = m.history[m.history.length - 1]?.dateIso ?? m.dateIso ?? view.collectedIso
     const date = shortDate(parseIsoDate(latestIso), lang)
     const val = `${num(m, m.value)}${m.unit ? ` ${m.unit}` : ''}`
     return t('app.labs.confirm_delete', { name: m.name, date, value: val })
@@ -420,14 +437,14 @@ export default function LabsScreen() {
       <Headline title={t('nav.labs')}>
         <div className="figs inline n3 labs-figs">
           <div className="f">
-            <FigureBody value={view.markers.length} label={t('app.labs.fig_markers')} sub={t('app.labs.fig_markers_sub')} />
+            <FigureBody value={latestCount} label={t('app.labs.fig_markers')} sub={t('app.labs.fig_markers_sub')} />
           </div>
           <div className="f">
             <FigureBody
-              value={out.length}
+              value={outCount}
               label={t('app.labs.fig_out')}
-              sub={out.map((m) => m.name.replace(/\s*\(.*\)$/, '')).join(', ') || undefined}
-              tone={out.length > 0 ? 'bad' : undefined}
+              sub={latestOut.map((m) => m.name.replace(/\s*\(.*\)$/, '')).join(', ') || undefined}
+              tone={outCount > 0 ? 'bad' : undefined}
               subBad={false}
             />
           </div>
@@ -473,7 +490,7 @@ export default function LabsScreen() {
           }}
           options={[
             { id: 'all', label: `${t('app.labs.filter_all')} ${view.markers.length}` },
-            { id: 'out', label: t('app.labs.filter_out'), count: out.length },
+            { id: 'out', label: t('app.labs.filter_out'), count: outCount },
             ...groups.map(([id, label]) => ({ id, label })),
           ]}
         />
@@ -490,11 +507,21 @@ export default function LabsScreen() {
           ) : (
             <div className="rows mk-list">
               {visible.map((m, i) => {
-                const status = statusOf(m)
+                const status = effectiveStatusOf(m)
                 const bad = status !== 'ok'
                 const open = activeSelected === m.id
                 const normKey = normalizeGroupKey(m.groupKey)
                 const groupDisplay = tOr(`app.lab_cat.${normKey}`, m.group)
+                const rowDateIso = m.dateIso ?? view.collectedIso
+                const freshnessLabel =
+                  m.freshness === 'retest'
+                    ? t('app.labs.freshness.retest')
+                    : m.freshness === 'archive'
+                      ? t('app.labs.freshness.archive')
+                      : null
+                const rowMeta = [groupDisplay, hasResults ? shortDate(parseIsoDate(rowDateIso), lang) : null, freshnessLabel]
+                  .filter((part): part is string => part !== null && part !== '')
+                  .join(' · ')
                 return (
                   <div
                     key={m.id}
@@ -511,7 +538,7 @@ export default function LabsScreen() {
                         <span className="t">{m.name}</span>
                         {!desktop && <Icon name="chevR" className="mk-chev" />}
                       </span>
-                      <span className="m">{groupDisplay}</span>
+                      <span className="m">{rowMeta}</span>
                     </button>
                     <div className="mk-value">
                       <div className={cx('v', bad && 'bad')}>
@@ -559,15 +586,15 @@ export default function LabsScreen() {
               <div className="panel" key={shown.id}>
                 <div className="panel-h">
                   <h3>{shown.name}</h3>
-                  <span className="sub">{longDate(collected, lang)}</span>
+                  <span className="sub">{longDate(parseIsoDate(shown.dateIso ?? view.collectedIso), lang)}</span>
                 </div>
                 <div className="fig-hero lab-hero">
-                  <div className={cx('big', statusOf(shown) !== 'ok' && 'bad')}>
+                  <div className={cx('big', effectiveStatusOf(shown) !== 'ok' && 'bad')}>
                     {num(shown, shown.value)}
                     <span className="unit">{shown.unit}</span>
                   </div>
                   <div className="side">
-                    <Delta tone={statusOf(shown) !== 'ok' ? 'bad' : undefined}>{statusText(shown)}</Delta>
+                    <Delta tone={effectiveStatusOf(shown) !== 'ok' ? 'bad' : undefined}>{statusText(shown)}</Delta>
                     <span className="sub">{t('app.labs.norm', { range: rangeText(shown, (v, d) => formatNumber(v, lang, d)) })}</span>
                   </div>
                 </div>

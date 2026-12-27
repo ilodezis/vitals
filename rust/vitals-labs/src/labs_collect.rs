@@ -10,7 +10,7 @@ use vitals_core::timeutils::{format_date, today_local};
 
 use crate::labs_alerts::refresh_alerts;
 use crate::labs_catalog::list_markers;
-use crate::labs_logic::{effective_flag, is_out_of_range, round_decimals};
+use crate::labs_logic::{group_lab_results, is_out_of_range, normalize_marker, round_decimals};
 use crate::models::{lab_result_from_row, LabMarker, LabResult};
 
 async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
@@ -22,70 +22,78 @@ async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
         .iter()
         .map(lab_result_from_row)
         .collect::<CoreResult<Vec<_>>>()?;
-    let mut history_by_marker: HashMap<String, Vec<LabResult>> = HashMap::new();
-    for row in &all_results {
-        history_by_marker
-            .entry(row.marker.clone())
-            .or_default()
-            .push(row.clone());
-    }
-    let mut latest_results: Vec<LabResult> = history_by_marker
-        .values()
-        .filter_map(|rows| rows.last().cloned())
-        .collect();
-    latest_results.sort_by_key(|r| std::cmp::Reverse((r.date, r.id)));
 
     let catalog_list = list_markers(conn).await?;
     let markers_catalog: HashMap<String, LabMarker> = catalog_list
         .iter()
         .map(|m| (m.name.clone(), m.clone()))
         .collect();
+    let norm_catalog: HashMap<String, &LabMarker> = catalog_list
+        .iter()
+        .map(|m| (normalize_marker(&m.name), m))
+        .collect();
+
+    let mut grouping = group_lab_results(&all_results, &markers_catalog);
+    let latest_results: Vec<LabResult> = grouping.items.iter().map(|i| i.result.clone()).collect();
     refresh_alerts(
         conn,
         None,
-        Some(latest_results.clone()),
+        Some(latest_results),
         Some(markers_catalog.clone()),
     )
     .await?;
 
-    let mut latest_sorted = latest_results;
-    latest_sorted.sort_by(|a, b| {
-        let fa = effective_flag(a, markers_catalog.get(&a.marker));
-        let fb = effective_flag(b, markers_catalog.get(&b.marker));
-        let ka = (is_out_of_range(fa.as_deref()), a.date);
-        let kb = (is_out_of_range(fb.as_deref()), b.date);
+    grouping.items.sort_by(|a, b| {
+        let ka = (
+            is_out_of_range(a.flag.as_deref()),
+            a.result.date,
+            a.result.id,
+        );
+        let kb = (
+            is_out_of_range(b.flag.as_deref()),
+            b.result.date,
+            b.result.id,
+        );
         kb.cmp(&ka)
     });
 
-    let latest_date = latest_sorted
-        .first()
-        .map(|r| format_date(r.date))
+    let max_date = grouping.max_date;
+    let latest_date = max_date
+        .map(format_date)
         .unwrap_or_else(|| format_date(today));
-    let latest_lab = match latest_sorted.first() {
-        Some(r) => match r.lab_name.as_deref() {
-            Some(name) if !name.is_empty() => name.to_string(),
-            _ => "Инвитро".to_string(),
-        },
-        None => "—".to_string(),
-    };
-    let latest_source = match latest_sorted.first() {
-        Some(r) => {
-            if r.source.is_empty() {
-                "PDF".to_string()
-            } else {
-                r.source.clone()
-            }
+    let newest_rows: Vec<&LabResult> = match max_date {
+        Some(d) => {
+            let mut rows: Vec<&LabResult> = all_results.iter().filter(|r| r.date == d).collect();
+            rows.sort_by_key(|r| std::cmp::Reverse(r.id));
+            rows
         }
-        None => "PDF".to_string(),
+        None => Vec::new(),
+    };
+    let latest_lab = if newest_rows.is_empty() {
+        "—".to_string()
+    } else {
+        newest_rows
+            .iter()
+            .find_map(|r| r.lab_name.as_deref().filter(|s| !s.is_empty()))
+            .unwrap_or("Инвитро")
+            .to_string()
+    };
+    let latest_source = if newest_rows.is_empty() {
+        "PDF".to_string()
+    } else {
+        newest_rows
+            .iter()
+            .find_map(|r| (!r.source.is_empty()).then_some(r.source.as_str()))
+            .unwrap_or("PDF")
+            .to_string()
     };
 
-    let mut markers_out = Vec::new();
-    for r in &latest_sorted {
-        let m_cat = markers_catalog.get(&r.marker);
-        let history_rows = history_by_marker
+    let mut markers_out = Vec::with_capacity(grouping.items.len());
+    for item in &grouping.items {
+        let r = &item.result;
+        let m_cat = markers_catalog
             .get(&r.marker)
-            .cloned()
-            .unwrap_or_default();
+            .or_else(|| norm_catalog.get(&normalize_marker(&r.marker)).copied());
 
         let cat_key_raw = m_cat
             .and_then(|m| m.category.clone())
@@ -146,7 +154,8 @@ async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
             0
         };
 
-        let mut hist_list: Vec<Value> = history_rows
+        let mut hist_list: Vec<Value> = item
+            .history
             .iter()
             .map(|h| json!({"dateIso": format_date(h.date), "value": h.value}))
             .collect();
@@ -166,6 +175,9 @@ async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
             "min": round_decimals(min_val, 2),
             "max": round_decimals(max_val, 2),
             "decimals": decimals,
+            "dateIso": format_date(r.date),
+            "freshness": item.freshness.as_str(),
+            "flag": item.flag,
             "history": hist_list,
         }));
     }
@@ -174,6 +186,7 @@ async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
         "collectedIso": latest_date,
         "lab": latest_lab,
         "source": latest_source,
+        "outOfRangeCount": grouping.out_of_range_count,
         "markers": markers_out,
     });
     Ok((data, catalog_list))

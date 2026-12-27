@@ -5519,9 +5519,34 @@
       },
       "LabMarker": {
         "properties": {
+          "dateIso": {
+            "format": "date",
+            "title": "Dateiso",
+            "type": "string"
+          },
           "decimals": {
             "title": "Decimals",
             "type": "integer"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flag"
+          },
+          "freshness": {
+            "enum": [
+              "latest",
+              "retest",
+              "archive"
+            ],
+            "title": "Freshness",
+            "type": "string"
           },
           "group": {
             "title": "Group",
@@ -5583,7 +5608,10 @@
           "min",
           "max",
           "decimals",
-          "history"
+          "history",
+          "dateIso",
+          "freshness",
+          "flag"
         ],
         "title": "LabMarker",
         "type": "object"
@@ -5983,6 +6011,11 @@
             "title": "Markers",
             "type": "array"
           },
+          "outOfRangeCount": {
+            "default": 0,
+            "title": "Outofrangecount",
+            "type": "integer"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -5992,7 +6025,8 @@
           "collectedIso",
           "lab",
           "source",
-          "markers"
+          "markers",
+          "outOfRangeCount"
         ],
         "title": "LabsView",
         "type": "object"
