@@ -13,6 +13,7 @@ use vitals_core::enums::MILESTONE_STATUSES;
 use vitals_core::timeutils::{db_now, today_local};
 use vitals_core::{params, CoreError, CoreResult};
 use vitals_settings::modules_service;
+use vitals_settings::weight_phase::{self, WeightPhase};
 use vitals_weight::body_scan_service;
 use vitals_weight::weight_service;
 
@@ -337,11 +338,13 @@ pub async fn progress(conn: &mut Conn, milestone: &mut Milestone) -> CoreResult<
         .as_ref()
         .and_then(|rows| Some((rows.first()?.weight_kg, rows.last()?.weight_kg)));
     let bf_reading = bf.flatten();
+    let phase = weight_phase::get(conn).await?;
     Ok(compute_progress_card(
         milestone,
         weights_pair,
         bf_reading,
         &bf_method,
+        &phase,
     ))
 }
 
@@ -350,17 +353,25 @@ fn compute_progress_card(
     weights_pair: Option<(f64, f64)>,
     bf_reading: Option<(f64, Date, &'static str)>,
     bf_method: &str,
+    phase: &WeightPhase,
 ) -> Value {
     let today = today_local();
     let days_left = milestone
         .deadline
         .map(|d| i64::from((d - today).get_days()));
+    let paused = phase.is_maintain()
+        && milestone.status == "active"
+        && milestone.domain == "weight"
+        && milestone
+            .target_value
+            .is_some_and(|target| !weights_pair.is_some_and(|(start, _)| start < target));
 
     let mut out = json!({
         "id": milestone.id,
         "name": milestone.name,
         "domain": milestone.domain,
         "status": milestone.status,
+        "paused": paused,
         "target_value": milestone.target_value,
         "target_unit": milestone.target_unit,
         "deadline": milestone.deadline.map(util::date_str),
@@ -519,6 +530,7 @@ pub async fn dashboard_cards(conn: &mut Conn) -> CoreResult<Vec<Value>> {
     } else {
         String::new()
     };
+    let phase = weight_phase::get(conn).await?;
     let mut cards = Vec::with_capacity(rows.len());
     for row in &rows {
         cards.push(compute_progress_card(
@@ -526,6 +538,7 @@ pub async fn dashboard_cards(conn: &mut Conn) -> CoreResult<Vec<Value>> {
             weights_pair,
             bf_reading,
             &bf_method,
+            &phase,
         ));
     }
     Ok(cards)

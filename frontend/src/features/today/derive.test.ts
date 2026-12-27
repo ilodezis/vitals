@@ -8,6 +8,7 @@ import {
   partitionAttention,
   pickTodayHeadline,
   splitNarrative,
+  weightTrendTone,
 } from './derive'
 
 describe('holding the weight', () => {
@@ -204,5 +205,22 @@ describe('isEmptyToday', () => {
       latest_weight: { kg: 86.1, date: '2026-09-20' },
     }
     expect(isEmptyToday(weightOnlyHistory)).toBe(false)
+  })
+})
+
+describe('weightTrendTone', () => {
+  it('colors loss good in goal mode and stays neutral on flat or positive trend', () => {
+    expect(weightTrendTone(null, -0.4)).toBe('good')
+    expect(weightTrendTone(null, 0.02)).toBeUndefined()
+    expect(weightTrendTone(null, 0.4)).toBeUndefined()
+    expect(weightTrendTone(null, null)).toBeUndefined()
+  })
+
+  it('uses corridor status in maintain mode regardless of delta sign', () => {
+    expect(weightTrendTone({ status: 'in' }, -0.5)).toBeUndefined()
+    expect(weightTrendTone({ status: 'in' }, 0.5)).toBeUndefined()
+    expect(weightTrendTone({ status: 'above' }, -0.2)).toBe('bad')
+    expect(weightTrendTone({ status: 'below' }, 0.2)).toBe('bad')
+    expect(weightTrendTone({ status: null }, -0.5)).toBeUndefined()
   })
 })

@@ -1,4 +1,4 @@
-import type { AttentionItem, Corridor, Goal, GoalForecast, TodayView, WeekChange } from './types'
+import type { AttentionItem, Corridor, Goal, GoalForecast, TodayPhase, TodayView, WeekChange } from './types'
 
 // A sentence ends at ".", "!", "?" or "…" followed by whitespace. A decimal point is followed by
 // a digit and never by whitespace, so "86.1" stays in one piece.
@@ -134,4 +134,16 @@ export function forecastPhrase(forecast: GoalForecast): { key: string; days: num
   if (ahead > 0) return { key: 'app.today.forecast_early', days: ahead }
   if (ahead < 0) return { key: 'app.today.forecast_late', days: -ahead }
   return { key: 'app.today.forecast_on_time', days: 0 }
+}
+
+/** Tone for the weekly weight trend delta: corridor-driven in maintain mode, loss-driven in goal mode. */
+export function weightTrendTone(
+  phase: Pick<TodayPhase, 'status'> | null | undefined,
+  trend: number | null,
+): 'good' | 'bad' | undefined {
+  if (phase !== null && phase !== undefined) {
+    return phase.status === 'above' || phase.status === 'below' ? 'bad' : undefined
+  }
+  if (trend === null || Math.abs(trend) < 0.05) return undefined
+  return trend < 0 ? 'good' : undefined
 }

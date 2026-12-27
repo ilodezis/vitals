@@ -15,6 +15,18 @@ export function toWeightView(data: RawWeightView): WeightView {
     kg: data.latest_kg ?? null,
     average7: data.average7 ?? null,
     weekDeltaKg: data.week_delta_kg ?? null,
+    weekDeltaTone:
+      data.week_delta_tone === 'good' || data.week_delta_tone === 'bad'
+        ? data.week_delta_tone
+        : '',
+    weightPhase:
+      data.weight_phase == null
+        ? null
+        : {
+            mode: data.weight_phase.mode === 'maintain' ? 'maintain' : 'goal',
+            minKg: data.weight_phase.min_kg ?? null,
+            maxKg: data.weight_phase.max_kg ?? null,
+          },
     bodyFatPct: data.body_fat_pct ?? null,
     bodyFatSource: data.body_fat_source ?? null,
     bodyFatDate: data.body_fat_date ?? null,

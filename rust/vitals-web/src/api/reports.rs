@@ -117,6 +117,7 @@ fn project_milestone(value: &Value) -> Value {
         "name": opt_value(map, "name"),
         "domain": opt_value(map, "domain"),
         "status": opt_value(map, "status"),
+        "paused": map.get("paused").and_then(Value::as_bool).unwrap_or(false),
         "targetValue": num_float("target_value"),
         "targetUnit": opt_value(map, "target_unit"),
         "deadline": opt_value(map, "deadline"),

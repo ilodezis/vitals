@@ -636,6 +636,7 @@
   "app.reports.generate_now": "Собрать сейчас",
   "app.reports.generating": "Генерация...",
   "app.reports.goal_name_ph": "Дойти до 82 кг",
+  "app.reports.goal_paused": "на паузе",
   "app.reports.goals_title": "Цели",
   "app.reports.latest_digest": "Последний дайджест",
   "app.reports.lede": "ИИ-дайджесты по неделям и отслеживание долгосрочных целей по всем доменам.",

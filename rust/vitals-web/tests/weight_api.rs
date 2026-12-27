@@ -263,6 +263,8 @@ async fn weight_dashboard_empty_shape_and_history() {
         "latest_date",
         "average7",
         "week_delta_kg",
+        "week_delta_tone",
+        "weight_phase",
         "body_fat_pct",
         "body_fat_source",
         "body_fat_date",

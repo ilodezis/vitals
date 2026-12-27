@@ -667,6 +667,7 @@ async fn reports_milestones_crud_and_digest_brief_unconfigured() {
             "domain",
             "id",
             "name",
+            "paused",
             "pct",
             "remaining",
             "source",

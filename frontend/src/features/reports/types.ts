@@ -12,6 +12,7 @@ export interface MilestoneItem {
   pct?: number | null
   closedOn?: string | null
   deadlineMarginDays?: number | null
+  paused?: boolean
 }
 
 export interface DigestItem {

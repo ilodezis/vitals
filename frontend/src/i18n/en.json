@@ -636,6 +636,7 @@
   "app.reports.generate_now": "Generate now",
   "app.reports.generating": "Generating...",
   "app.reports.goal_name_ph": "Reach 82 kg",
+  "app.reports.goal_paused": "on pause",
   "app.reports.goals_title": "Goals",
   "app.reports.latest_digest": "Latest digest",
   "app.reports.lede": "Weekly AI digests and long-term goal tracking across all domains.",

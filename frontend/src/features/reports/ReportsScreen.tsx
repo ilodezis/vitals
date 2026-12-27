@@ -13,6 +13,7 @@ import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
 import { formatCompact, formatNumber, formatPercent } from '@/lib/format'
 import { Markdown } from '@/lib/markdown'
+import { goalDisplay } from './goals'
 import type { MilestoneItem } from './types'
 import { useReportsView } from './useReportsView'
 import './reports.css'
@@ -299,7 +300,7 @@ export default function ReportsScreen() {
             {view.activeGoals.length > 0 ? (
               <div className="goals">
                 {view.activeGoals.map((g: MilestoneItem) => {
-                  const pct = g.pct != null ? Math.min(Math.max(g.pct, 0), 100) : null
+                  const display = goalDisplay(g)
                   const tone = DOM_TONE[g.domain] || 'good'
                   return (
                     <div key={g.id} className="goal" data-item>
@@ -308,11 +309,17 @@ export default function ReportsScreen() {
                           <div className="t">{g.name}</div>
                           <div className="m">
                             <Badge tone={tone}>{getDomainLabel(g.domain)}</Badge>
+                            {display.paused && (
+                              <>
+                                {' '}
+                                <Badge tone="plain">{t('app.reports.goal_paused')}</Badge>
+                              </>
+                            )}
                             {g.deadline && (
                               <span className="num"> · {t('app.reports.deadline_at', { date: shortDate(parseIsoDate(g.deadline), lang) })}</span>
                             )}
-                            {g.daysLeft != null && (
-                              <span className="num"> · {t('app.reports.days_left_n', { days: formatNumber(g.daysLeft, lang, 0) })}</span>
+                            {display.daysLeft != null && (
+                              <span className="num"> · {t('app.reports.days_left_n', { days: formatNumber(display.daysLeft, lang, 0) })}</span>
                             )}
                           </div>
                         </div>
@@ -348,11 +355,11 @@ export default function ReportsScreen() {
                           </ActionMenu>
                         </span>
                       </div>
-                      {pct != null && (
+                      {display.pct != null && (
                         <>
-                          <Meter value={pct} ticks={[25, 50, 75]} />
+                          <Meter value={display.pct} ticks={[25, 50, 75]} />
                           <div className="goal-scale">
-                            <span>{formatPercent(pct, lang)}</span>
+                            <span>{formatPercent(display.pct, lang)}</span>
                             <span>
                               {g.remaining != null ? t('app.reports.remaining_val', { rem: formatNumber(g.remaining, lang), unit: g.targetUnit || '' }) : ''}
                             </span>

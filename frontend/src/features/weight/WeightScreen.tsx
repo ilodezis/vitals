@@ -42,6 +42,7 @@ export default function WeightScreen() {
     [view, today, lang, t, tOr],
   )
   const drop = view.weekDeltaKg !== null && view.weekDeltaKg <= 0
+  const deltaTone = view.weekDeltaTone === '' ? undefined : view.weekDeltaTone
   const visibleHistory = view.history.slice(0, historyLimit)
   const remainingHistory = view.history.length - historyLimit
   const doseSince = dose === null ? null : { date: longDate(parseIsoDate(dose.sinceIso), lang), n: dose.days }
@@ -72,7 +73,7 @@ export default function WeightScreen() {
           </div>
           <div className="side">
             {view.weekDeltaKg !== null && (
-              <Delta tone={drop ? 'good' : undefined} icon={drop ? 'down' : 'up'}>
+              <Delta tone={deltaTone} icon={drop ? 'down' : 'up'}>
                 {t('app.weight.week_delta', { value: formatNumber(Math.abs(view.weekDeltaKg), lang) })}
               </Delta>
             )}

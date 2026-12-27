@@ -1,4 +1,5 @@
 export type WeightSource = 'manual' | 'bia' | 'garmin'
+export type WeightDeltaTone = '' | 'good' | 'bad'
 
 /** `GET /api/v1/weight`: one request, everything the Weight screen draws. A value the server
  *  does not have is `null`, never a stand-in. */
@@ -7,6 +8,8 @@ export interface WeightView {
   /** The 7-day average, and the change against a week earlier. */
   average7: number | null
   weekDeltaKg: number | null
+  weekDeltaTone: WeightDeltaTone
+  weightPhase: { mode: 'goal' | 'maintain'; minKg: number | null; maxKg: number | null } | null
   bodyFatPct: number | null
   /** Where the body-fat figure comes from: the scan's device, or "Navy" for the tape formula. */
   bodyFatSource: string | null

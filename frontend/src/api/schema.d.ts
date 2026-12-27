@@ -4997,6 +4997,11 @@ export interface components {
             name: string;
             /** Pct */
             pct?: number | null;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
             /** Remaining */
             remaining?: number | null;
             /** Source */
@@ -7516,10 +7521,16 @@ export interface components {
             /** Week Delta Kg */
             week_delta_kg?: number | null;
             /**
+             * Week Delta Tone
+             * @default
+             */
+            week_delta_tone: string;
+            /**
              * Weighings
              * @default []
              */
             weighings: components["schemas"]["WeightPoint"][];
+            weight_phase?: components["schemas"]["WeightPhase"];
         };
         /** Window */
         Window: {
@@ -15433,4 +15444,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: da6163d6ac1953a71a554e8abe7551d5afd483eb4a71a523ac296b14aebd05f8
+// openapi.json sha256: 4c5ac9771ef6ecda058a32ca04a4403573009df0b472365812aa6563bbbc336b

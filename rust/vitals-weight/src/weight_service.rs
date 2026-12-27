@@ -1543,6 +1543,37 @@ pub async fn weekly_trend_delta(
     Ok(round_opt_f64(trend.map(|t| t.slope_per_week()), 3))
 }
 
+/// Latest noise-excluded 7-day rolling mean weight, or `None` when empty.
+pub fn latest_ma7(logs: &[WeightLog], ranges: &[DateRange]) -> CoreResult<Option<f64>> {
+    let raw_points: Vec<Point> = logs.iter().map(|w| (w.date, w.weight_kg)).collect();
+    let clean_points = exclude_ranges(&raw_points, ranges);
+    let ma = rolling_mean_by_date(&clean_points, 7)?;
+    Ok(ma.last().map(|(_, v)| *v))
+}
+
+/// Display tone for a weekly weight delta or trend under the active phase.
+/// In `Maintain`, tone depends on where the 7-day moving average sits against
+/// the corridor (`""` inside, `"bad"` outside); in `Goal`, losing is `"good"`
+/// and gaining is `"bad"`.
+pub fn weight_change_tone(
+    phase: &vitals_settings::weight_phase::WeightPhase,
+    ma7_kg: Option<f64>,
+    delta_kg: Option<f64>,
+) -> &'static str {
+    if phase.is_maintain() {
+        return match ma7_kg.and_then(|kg| phase.status(kg)) {
+            Some("in") => "",
+            Some(_) => "bad",
+            None => "",
+        };
+    }
+    match delta_kg {
+        Some(d) if d < 0.0 => "good",
+        Some(d) if d > 0.0 => "bad",
+        _ => "",
+    }
+}
+
 /// A dose-phase window input: a bare date, a dict-like JSON object with
 /// `start_date`/`from_date`/`start` and `end_date`/`to_date`/`end`, or an
 /// explicit [`PhaseWindow`].
@@ -1997,11 +2028,16 @@ pub async fn collect(
         None => Value::Null,
     };
 
+    let phase = vitals_settings::weight_phase::get(conn).await?;
+    let week_delta_tone = weight_change_tone(&phase, average7, week_delta_kg.as_f64());
+
     Ok(json!({
         "latest_kg": latest_kg,
         "latest_date": latest_date,
         "average7": average7,
         "week_delta_kg": week_delta_kg,
+        "week_delta_tone": week_delta_tone,
+        "weight_phase": phase.to_json(),
         "body_fat_pct": body_fat_pct,
         "body_fat_source": body_fat_source,
         "body_fat_date": body_fat_date,

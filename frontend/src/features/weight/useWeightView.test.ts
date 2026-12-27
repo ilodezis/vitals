@@ -11,6 +11,7 @@ const bare = (over: Partial<RawWeightView> = {}): RawWeightView => ({
   history: [],
   pace: { dose: null, goal: null, per_week_kg: null },
   trend: [],
+  week_delta_tone: '',
   weighings: [],
   ...over,
 })
@@ -62,5 +63,26 @@ describe('toWeightView', () => {
     expect(view.bodyFatSource).toBe('InBody 770')
     expect(view.bodyFatDate).toBe('2026-09-12')
     expect(view.lastScan).toEqual({ device: 'InBody 770', dateIso: '2026-09-12', rows: [{ label: 'Body fat', value: 18.4, unit: '%' }] })
+  })
+
+  it('passes server week_delta_tone and weight_phase through for maintain mode', () => {
+    const inside = toWeightView(
+      bare({
+        week_delta_kg: 0.4,
+        week_delta_tone: '',
+        weight_phase: { mode: 'maintain', min_kg: 82, max_kg: 85 },
+      }),
+    )
+    expect(inside.weekDeltaTone).toBe('')
+    expect(inside.weightPhase).toEqual({ mode: 'maintain', minKg: 82, maxKg: 85 })
+
+    const outside = toWeightView(
+      bare({
+        week_delta_kg: -0.6,
+        week_delta_tone: 'bad',
+        weight_phase: { mode: 'maintain', min_kg: 82, max_kg: 85 },
+      }),
+    )
+    expect(outside.weekDeltaTone).toBe('bad')
   })
 })

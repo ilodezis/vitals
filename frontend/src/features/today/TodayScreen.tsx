@@ -24,7 +24,7 @@ import { formatCompact, formatInt, formatNumber, formatPercent, formatSigned, pr
 import { prefersReducedMotion, useReducedMotion } from '@/lib/motion'
 import { durationText } from '@/lib/units'
 import { useClock } from '@/lib/useClock'
-import { corridorStatus, forecastPhrase, goalProgress, isEmptyToday, partitionAttention, pickTodayHeadline } from './derive'
+import { corridorStatus, forecastPhrase, goalProgress, isEmptyToday, partitionAttention, pickTodayHeadline, weightTrendTone } from './derive'
 import { feedLine } from './feedLine'
 import type { AttentionItem, TodayFigure, TodayPhase, TodayView, WeekChange } from './types'
 import { PlanSteps } from './PlanSteps'
@@ -287,7 +287,7 @@ export default function TodayScreen() {
                     <>
                       {' '}
                       <Delta
-                        tone={trend < 0 && !flat ? 'good' : undefined}
+                        tone={weightTrendTone(phase, trend)}
                         icon={flat ? undefined : trend < 0 ? 'down' : 'up'}
                         className="today-delta"
                       >
@@ -535,7 +535,7 @@ function HoldCard({ phase }: { phase: TodayPhase }) {
         </span>
         <span className="sub">{t(`app.today.hold_${phase.status ?? 'in'}`)}</span>
       </div>
-      <RangeBar value={phase.average_kg} lo={phase.min_kg} hi={phase.max_kg} min={axis.min} max={axis.max} tone={phase.status === 'in' ? 'good' : 'warn'} />
+      <RangeBar value={phase.average_kg} lo={phase.min_kg} hi={phase.max_kg} min={axis.min} max={axis.max} tone={phase.status === 'in' ? '' : 'bad'} />
     </>
   )
 }

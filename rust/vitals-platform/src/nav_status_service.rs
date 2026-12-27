@@ -125,11 +125,14 @@ async fn weight_stat(conn: &mut Conn) -> CoreResult<Option<RailStat>> {
         return Ok(None);
     };
     let delta = weight_service::weekly_trend_delta(conn, Some(&logs), None).await?;
-    let tone = match delta {
-        Some(d) if d < 0.0 => "good",
-        Some(d) if d > 0.0 => "bad",
-        _ => "",
+    let phase = vitals_settings::weight_phase::get(conn).await?;
+    let ma7 = if phase.is_maintain() {
+        let ranges = weight_service::noise_ranges(conn).await?;
+        weight_service::latest_ma7(&logs, &ranges)?
+    } else {
+        None
     };
+    let tone = weight_service::weight_change_tone(&phase, ma7, delta);
     Ok(Some(RailStat {
         key: "weight".to_string(),
         tone: tone.to_string(),

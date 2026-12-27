@@ -1061,3 +1061,108 @@ async fn more_stats_labs_out_of_range_matches_labs_grouping() {
     assert_eq!(view["outOfRangeCount"], 2);
     assert_eq!(stats["labs"]["out_of_range"], view["outOfRangeCount"]);
 }
+
+#[tokio::test]
+async fn maintain_phase_controls_weight_tone_and_pauses_weight_loss_goals() {
+    use vitals_settings::weight_phase::{self, WeightPhase};
+    use vitals_weight::weight_service;
+
+    let mut env = common::setup().await;
+    let today = today_local();
+    // Rising slightly from 80.6 to 81.4 over 10 days (ma7 around 81.0, delta positive).
+    for i in (0..=10i64).rev() {
+        let kg = 80.6 + (10 - i) as f64 * 0.08;
+        common::seed_weight(&mut env.conn, today - i.days(), kg).await;
+    }
+
+    // Active weight-loss goal (start 80.6, target 75.0) and gain goal (target 85.0).
+    let loss_goal = milestones_service::create_milestone(
+        &mut env.conn,
+        &MilestoneInput::new("Cut target")
+            .domain("weight")
+            .target(75.0, "kg")
+            .deadline(Some(today + 60.days())),
+    )
+    .await
+    .unwrap();
+    let gain_goal = milestones_service::create_milestone(
+        &mut env.conn,
+        &MilestoneInput::new("Gain target")
+            .domain("weight")
+            .target(85.0, "kg")
+            .deadline(Some(today + 60.days())),
+    )
+    .await
+    .unwrap();
+
+    // In goal mode: positive delta is bad, neither goal is paused.
+    let rail_goal =
+        nav_status_service::rail_stats_raw(&mut env.conn, Some(&common::all_on())).await;
+    let w_goal = rail_goal.iter().find(|s| s.key == "weight").unwrap();
+    assert_eq!(w_goal.tone, "bad");
+    let dash_goal = weight_service::collect(&mut env.conn, false, false, false, "en")
+        .await
+        .unwrap();
+    assert_eq!(dash_goal["week_delta_tone"], "bad");
+    let cards_goal = milestones_service::dashboard_cards(&mut env.conn)
+        .await
+        .unwrap();
+    assert_eq!(
+        cards_goal.iter().find(|c| c["id"] == loss_goal.id).unwrap()["paused"],
+        false
+    );
+
+    // Maintain mode with ma7 inside 80.0..=82.0: tone is neutral even with positive delta;
+    // weight-loss goal is paused without mutating DB status; gain goal is not paused.
+    let inside = WeightPhase::new("maintain", Some(80.0), Some(82.0)).unwrap();
+    weight_phase::set(&mut env.conn, &inside).await.unwrap();
+    let rail_in = nav_status_service::rail_stats_raw(&mut env.conn, Some(&common::all_on())).await;
+    let w_in = rail_in.iter().find(|s| s.key == "weight").unwrap();
+    assert_eq!(w_in.tone, "");
+    let dash_in = weight_service::collect(&mut env.conn, false, false, false, "en")
+        .await
+        .unwrap();
+    assert_eq!(dash_in["week_delta_tone"], "");
+    assert_eq!(dash_in["weight_phase"]["mode"], "maintain");
+    let cards_in = milestones_service::dashboard_cards(&mut env.conn)
+        .await
+        .unwrap();
+    assert_eq!(
+        cards_in.iter().find(|c| c["id"] == loss_goal.id).unwrap()["paused"],
+        true
+    );
+    assert_eq!(
+        cards_in.iter().find(|c| c["id"] == gain_goal.id).unwrap()["paused"],
+        false
+    );
+    let stored = milestones_service::get_milestone(&mut env.conn, loss_goal.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.status, "active");
+
+    // Maintain mode with ma7 above 78.0..=79.5: tone is bad regardless of delta sign.
+    let outside = WeightPhase::new("maintain", Some(78.0), Some(79.5)).unwrap();
+    weight_phase::set(&mut env.conn, &outside).await.unwrap();
+    let rail_out = nav_status_service::rail_stats_raw(&mut env.conn, Some(&common::all_on())).await;
+    let w_out = rail_out.iter().find(|s| s.key == "weight").unwrap();
+    assert_eq!(w_out.tone, "bad");
+    let dash_out = weight_service::collect(&mut env.conn, false, false, false, "en")
+        .await
+        .unwrap();
+    assert_eq!(dash_out["week_delta_tone"], "bad");
+
+    // Pure helper check: negative delta inside corridor is neutral, not good.
+    assert_eq!(
+        weight_service::weight_change_tone(&inside, Some(81.0), Some(-0.5)),
+        ""
+    );
+    assert_eq!(
+        weight_service::weight_change_tone(&outside, Some(81.0), Some(-0.5)),
+        "bad"
+    );
+    assert_eq!(
+        weight_service::weight_change_tone(&WeightPhase::Goal, Some(81.0), Some(-0.5)),
+        "good"
+    );
+}

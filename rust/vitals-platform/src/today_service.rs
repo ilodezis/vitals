@@ -531,8 +531,14 @@ pub async fn collect(
             ma7,
             None,
         ));
-        if let (Some(status), Some(row)) = (phase.status(ma7), changes.last_mut()) {
-            row["tone"] = json!(if status == "in" { "" } else { "bad" });
+        if phase.is_maintain() {
+            if let Some(row) = changes.last_mut() {
+                row["tone"] = json!(weight_service::weight_change_tone(
+                    &phase,
+                    Some(ma7),
+                    Some(weekly_delta),
+                ));
+            }
         }
     }
 

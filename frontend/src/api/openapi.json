@@ -6852,6 +6852,11 @@
             ],
             "title": "Pct"
           },
+          "paused": {
+            "default": false,
+            "title": "Paused",
+            "type": "boolean"
+          },
           "remaining": {
             "anyOf": [
               {
@@ -13470,6 +13475,11 @@
             ],
             "title": "Week Delta Kg"
           },
+          "week_delta_tone": {
+            "default": "",
+            "title": "Week Delta Tone",
+            "type": "string"
+          },
           "weighings": {
             "default": [],
             "items": {
@@ -13477,6 +13487,9 @@
             },
             "title": "Weighings",
             "type": "array"
+          },
+          "weight_phase": {
+            "$ref": "#/components/schemas/WeightPhase"
           }
         },
         "required": [
