@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ok, failText } from '@/api/client'
+import { Disclosure } from '@/components/controls/Disclosure'
 import { Badge } from '@/components/controls/Marks'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
@@ -8,7 +9,7 @@ import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
 import { formatInt } from '@/lib/format'
-import { signalTime, signalValue } from './signalText'
+import { resolveSignalUnit, signalTime, signalValue } from './signalText'
 import type { SignalItem } from './types'
 import { useSignalsView } from './useSignalsView'
 import './signals.css'
@@ -20,9 +21,10 @@ const KIND_META: Record<string, [string, 'plain' | 'bad' | 'cool' | 'violet']> =
 }
 
 export default function SignalsScreen() {
-  const { t, tOr, lang } = useT()
+  const { t, tOr, lang, plural } = useT()
   const view = useSignalsView()
   const queryClient = useQueryClient()
+  const [freqOpen, setFreqOpen] = useState(false)
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['signals'] })
@@ -92,49 +94,6 @@ export default function SignalsScreen() {
 
       <p className="sub lede">{t('app.signals.lede')}</p>
 
-      {/* Key frequency section */}
-      {view.frequency.length > 0 && (
-        <section className="sec">
-          <div className="sec-h">
-            <h2>{t('app.signals.key_frequency')}</h2>
-          </div>
-          <p className="sub sig-desc">
-            {t('app.signals.key_frequency_desc')}
-          </p>
-          <div className="rows">
-            {view.frequency.map((f) => {
-              const count = f.count ?? f.n ?? 0
-              const aliases = f.variants?.length ? f.variants : f.alias || []
-              const examples = f.examples?.length ? f.examples : f.ex || []
-              const pct = (count / maxFreq) * 100
-              return (
-                <div key={f.key} className="row freq">
-                  <div>
-                    <div className="t sig-key">{formatSignalKey(f.key)}</div>
-                    {aliases.length > 0 && (
-                      <div className="m sig-key" title={t('app.signals.saved_under_key')}>
-                        ← {aliases.map((a) => formatSignalKey(a)).join(', ')}
-                      </div>
-                    )}
-                  </div>
-                  <div className="fbar">
-                    <i style={{ width: `${pct}%` }} />
-                  </div>
-                  <span className="v num">{formatInt(count, lang)}</span>
-                  <div className="fex m">
-                    {examples.length > 0 ? (
-                      examples.map((e, idx) => <div key={idx}>{e}</div>)
-                    ) : (
-                      <span>—</span>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </section>
-      )}
-
       {/* Feed Section */}
       <section className="sec">
         <div className="sec-h">
@@ -159,7 +118,9 @@ export default function SignalsScreen() {
                               <span className="m sig-key">← {s.rawKey.replaceAll('_', ' ')}</span>
                             )}
                             {s.value != null && (
-                              <span className="m num">{signalValue(s.value, s.unit, lang)}</span>
+                              <span className="m num">
+                                {signalValue(s.value, s.unit, lang, (u, v) => resolveSignalUnit(u, v, t, plural))}
+                              </span>
                             )}
                             {s.time && <span className="m num">{signalTime(s.time)}</span>}
                             {s.misparse && <Badge tone="bad">{t('app.signals.misparse_badge')}</Badge>}
@@ -201,6 +162,52 @@ export default function SignalsScreen() {
           </div>
         )}
       </section>
+
+      {/* What repeats (collapsed by default) */}
+      {view.frequency.length > 0 && (
+        <section className="sec">
+          <Disclosure
+            open={freqOpen}
+            onToggle={() => setFreqOpen((prev) => !prev)}
+            title={t('app.signals.key_frequency')}
+            count={view.frequency.length}
+          >
+            <div className="disc-body">
+              <div className="rows">
+                {view.frequency.map((f) => {
+                  const count = f.count ?? f.n ?? 0
+                  const aliases = f.variants?.length ? f.variants : f.alias || []
+                  const examples = f.examples?.length ? f.examples : f.ex || []
+                  const pct = (count / maxFreq) * 100
+                  return (
+                    <div key={f.key} className="row freq">
+                      <div>
+                        <div className="t sig-key">{formatSignalKey(f.key)}</div>
+                        {aliases.length > 0 && (
+                          <div className="m sig-key" title={t('app.signals.saved_under_key')}>
+                            ← {aliases.map((a) => formatSignalKey(a)).join(', ')}
+                          </div>
+                        )}
+                      </div>
+                      <div className="fbar">
+                        <i style={{ width: `${pct}%` }} />
+                      </div>
+                      <span className="v num">{formatInt(count, lang)}</span>
+                      <div className="fex m">
+                        {examples.length > 0 ? (
+                          examples.map((e, idx) => <div key={idx}>{e}</div>)
+                        ) : (
+                          <span>—</span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </Disclosure>
+        </section>
+      )}
     </>
   )
 }
