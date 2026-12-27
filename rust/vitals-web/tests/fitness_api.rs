@@ -413,6 +413,7 @@ async fn nights_and_activities_lists() {
     let (status, nights) = get_authed(&app, &state, "/api/v1/recovery/nights").await;
     assert_eq!(status, 200);
     assert_eq!(nights["total"], 1);
+    assert!(nights["sleep_norm"].is_null());
     let night = &nights["nights"][0];
     assert_eq!(night["start_time"], "23:10");
     assert_eq!(night["end_time"], "06:40");

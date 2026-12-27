@@ -216,58 +216,141 @@ export default function RecoveryScreen() {
       {hasCurves && (
         <Section title={t('app.recovery.intraday_title')} meta={shownDay}>
           <div className="panel bare">
-            <TimeCurves series={curves} leftRange={DAY_SCALE} label={t('app.recovery.intraday_label')} />
+            <TimeCurves series={curves} leftRange={DAY_SCALE} minuteRange={[0, 1440]} label={t('app.recovery.intraday_label')} />
+          </div>
+        </Section>
+      )}
+
+      {night !== null && (
+        <Section
+          title={t('app.recovery.night_of', { date: longDate(parseIsoDate(night.dateIso), lang) })}
+          meta={night.start !== null && night.end !== null ? <span className="meta num">{`${night.start} → ${night.end}`}</span> : undefined}
+        >
+          <div className="panel bare">
+            {night.start !== null && night.stages.length > 0 && <Hypnogram stages={night.stages} startMinutes={minutesOf(night.start)} />}
+            {night.stageMinutes !== null && (
+              <>
+                <div className="compo intro">
+                  <i style={{ flex: night.stageMinutes[3], background: STAGE_COLOR[3] }} />
+                  <i style={{ flex: night.stageMinutes[2], background: STAGE_COLOR[2] }} />
+                  <i style={{ flex: night.stageMinutes[1], background: STAGE_COLOR[1] }} />
+                  <i style={{ flex: night.stageMinutes[0], background: STAGE_COLOR[0] }} />
+                </div>
+                <div className="hyp-legend">
+                  <div>
+                    <i style={{ background: STAGE_COLOR[3] }} />
+                    {t('app.stage.deep')}
+                    <b>{durationShort(night.stageMinutes[3], t)}</b>
+                  </div>
+                  <div>
+                    <i style={{ background: STAGE_COLOR[2] }} />
+                    {t('app.stage.light')}
+                    <b>{durationShort(night.stageMinutes[2], t)}</b>
+                  </div>
+                  <div>
+                    <i style={{ background: STAGE_COLOR[1] }} />
+                    {t('app.stage.rem')}
+                    <b>{durationShort(night.stageMinutes[1], t)}</b>
+                  </div>
+                  <div>
+                    <i style={{ background: STAGE_COLOR[0] }} />
+                    {t('app.stage.awake')}
+                    <b>{t('app.duration.min', { m: night.stageMinutes[0] })}</b>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </Section>
       )}
 
       <div className="grid recovery-grid">
-        {night !== null && (
-          <div className="c7">
-            <Section
-              title={t('app.recovery.night_of', { date: longDate(parseIsoDate(night.dateIso), lang) })}
-              meta={night.start !== null && night.end !== null ? <span className="meta num">{`${night.start} → ${night.end}`}</span> : undefined}
-            >
-              <div className="panel bare">
-                {night.start !== null && night.stages.length > 0 && <Hypnogram stages={night.stages} startMinutes={minutesOf(night.start)} />}
-                {night.stageMinutes !== null && (
-                  <>
-                    <div className="compo intro">
-                      <i style={{ flex: night.stageMinutes[3], background: STAGE_COLOR[3] }} />
-                      <i style={{ flex: night.stageMinutes[2], background: STAGE_COLOR[2] }} />
-                      <i style={{ flex: night.stageMinutes[1], background: STAGE_COLOR[1] }} />
-                      <i style={{ flex: night.stageMinutes[0], background: STAGE_COLOR[0] }} />
-                    </div>
-                    <div className="hyp-legend">
-                      <div>
-                        <i style={{ background: STAGE_COLOR[3] }} />
-                        {t('app.stage.deep')}
-                        <b>{durationShort(night.stageMinutes[3], t)}</b>
-                      </div>
-                      <div>
-                        <i style={{ background: STAGE_COLOR[2] }} />
-                        {t('app.stage.light')}
-                        <b>{durationShort(night.stageMinutes[2], t)}</b>
-                      </div>
-                      <div>
-                        <i style={{ background: STAGE_COLOR[1] }} />
-                        {t('app.stage.rem')}
-                        <b>{durationShort(night.stageMinutes[1], t)}</b>
-                      </div>
-                      <div>
-                        <i style={{ background: STAGE_COLOR[0] }} />
-                        {t('app.stage.awake')}
-                        <b>{t('app.duration.min', { m: night.stageMinutes[0] })}</b>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-            </Section>
-          </div>
-        )}
+        <div className="c8">
+          <Section title={t('app.recovery.days_title', { n: view.days.length })} meta={t('app.recovery.days_meta')}>
+            <div className="heat">
+              <table>
+                <colgroup>
+                  <col className="lblc" />
+                  {view.days.map((d) => (
+                    <col key={d.dateIso} />
+                  ))}
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th />
+                    {view.days.map((d, i) => {
+                      const date = parseIsoDate(d.dateIso)
+                      return (
+                        <th key={d.dateIso} className={i === view.days.length - 1 ? 'now' : undefined}>
+                          {weekdayShort(date, lang)}
+                          <br />
+                          {date.getDate()}
+                        </th>
+                      )
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {HEAT_ROWS.map((key) => (
+                    <tr key={key}>
+                      <td className="lbl">
+                        {t(`app.metric.${key}`)}
+                        {norms[key] !== undefined && <small>{rangeText(norms[key])}</small>}
+                      </td>
+                      {view.days.map((d) => (
+                        <td key={d.dateIso}>
+                          <div className={cx('cell', shouldToneDayCell(d.dateIso, view.dateIso, dayInProgress) ? toneCell(d[key], norms[key]) : '')}>
+                            {cellText(key, d[key])}
+                          </div>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                  <tr>
+                    <td className="lbl">{t('app.metric.awake')}</td>
+                    {view.days.map((d) => (
+                      <td key={d.dateIso}>
+                        <div className="cell">{d.awake === null ? dash : formatInt(d.awake, lang)}</div>
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-        <div className="c5">
+            <div className="days-m">
+              <div className="days-head">
+                <span>{t('app.recovery.col_day')}</span>
+                <span>{t('app.recovery.col_sleep')}</span>
+                <span>{t('app.recovery.col_hrv')}</span>
+                <span>{t('app.recovery.col_rhr')}</span>
+                <span>{t('app.recovery.col_steps')}</span>
+                <span>{t('app.recovery.col_awake')}</span>
+              </div>
+              <div className="days">
+                {[...view.days]
+                  .reverse()
+                  .slice(0, 10)
+                  .map((d) => (
+                    <div key={d.dateIso} className="day">
+                      <div className="d">
+                        {relative(d.dateIso)}
+                        <small>{shortDate(parseIsoDate(d.dateIso), lang)}</small>
+                      </div>
+                      {(['sleep', 'hrv', 'rhr', 'steps'] as const).map((key) => (
+                        <div key={key} className={cx('cell', shouldToneDayCell(d.dateIso, view.dateIso, dayInProgress) ? toneCell(d[key], norms[key]) : '')}>
+                          {cellText(key, d[key])}
+                        </div>
+                      ))}
+                      <div className="cell">{d.awake === null ? dash : formatInt(d.awake, lang)}</div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </Section>
+        </div>
+
+        <div className="c4">
           <Section
             title={t('app.recovery.norms_title')}
             meta={view.normsDays > 0 ? t('app.recovery.norms_meta', { days: view.normsDays }) : t('app.recovery.norms_pending', { days: view.normsMinDays })}
@@ -301,89 +384,6 @@ export default function RecoveryScreen() {
           </Section>
         </div>
       </div>
-
-      <Section title={t('app.recovery.days_title', { n: view.days.length })} meta={t('app.recovery.days_meta')}>
-        <div className="heat">
-          <table>
-            <colgroup>
-              <col className="lblc" />
-              {view.days.map((d) => (
-                <col key={d.dateIso} />
-              ))}
-            </colgroup>
-            <thead>
-              <tr>
-                <th />
-                {view.days.map((d, i) => {
-                  const date = parseIsoDate(d.dateIso)
-                  return (
-                    <th key={d.dateIso} className={i === view.days.length - 1 ? 'now' : undefined}>
-                      {weekdayShort(date, lang)}
-                      <br />
-                      {date.getDate()}
-                    </th>
-                  )
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {HEAT_ROWS.map((key) => (
-                <tr key={key}>
-                  <td className="lbl">
-                    {t(`app.metric.${key}`)}
-                    {norms[key] !== undefined && <small>{rangeText(norms[key])}</small>}
-                  </td>
-                  {view.days.map((d) => (
-                    <td key={d.dateIso}>
-                      <div className={cx('cell', shouldToneDayCell(d.dateIso, view.dateIso, dayInProgress) ? toneCell(d[key], norms[key]) : '')}>
-                        {cellText(key, d[key])}
-                      </div>
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              <tr>
-                <td className="lbl">{t('app.metric.awake')}</td>
-                {view.days.map((d) => (
-                  <td key={d.dateIso}>
-                    <div className="cell">{d.awake === null ? dash : formatInt(d.awake, lang)}</div>
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div className="days-m">
-          <div className="days-head">
-            <span>{t('app.recovery.col_day')}</span>
-            <span>{t('app.recovery.col_sleep')}</span>
-            <span>{t('app.recovery.col_hrv')}</span>
-            <span>{t('app.recovery.col_rhr')}</span>
-            <span>{t('app.recovery.col_steps')}</span>
-            <span>{t('app.recovery.col_awake')}</span>
-          </div>
-          <div className="days">
-            {[...view.days]
-              .reverse()
-              .slice(0, 10)
-              .map((d) => (
-                <div key={d.dateIso} className="day">
-                  <div className="d">
-                    {relative(d.dateIso)}
-                    <small>{shortDate(parseIsoDate(d.dateIso), lang)}</small>
-                  </div>
-                  {(['sleep', 'hrv', 'rhr', 'steps'] as const).map((key) => (
-                    <div key={key} className={cx('cell', shouldToneDayCell(d.dateIso, view.dateIso, dayInProgress) ? toneCell(d[key], norms[key]) : '')}>
-                      {cellText(key, d[key])}
-                    </div>
-                  ))}
-                  <div className="cell">{d.awake === null ? dash : formatInt(d.awake, lang)}</div>
-                </div>
-              ))}
-          </div>
-        </div>
-      </Section>
     </>
   )
 }

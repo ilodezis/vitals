@@ -22,6 +22,8 @@ export interface CurvesInput {
   series: readonly CurveSeriesIn[]
   /** A fixed left scale (stress and Body Battery are both 0–100); otherwise it fits the data. */
   leftRange?: readonly [number, number]
+  /** Fixed minute range from the base day's midnight (e.g. [0, 1440] for a full 00:00–24:00 day). */
+  minuteRange?: readonly [number, number]
   /** A pause longer than this many minutes breaks the line. */
   gapMinutes?: number
 }
@@ -79,6 +81,11 @@ export function clockOf(minute: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
+function tickLabel(minute: number, fullDay: boolean): string {
+  if (fullDay && Math.round(minute) === 1440) return '24:00'
+  return clockOf(minute)
+}
+
 function range(values: readonly number[]): [number, number] {
   let lo = Math.min(...values)
   let hi = Math.max(...values)
@@ -90,7 +97,7 @@ function range(values: readonly number[]): [number, number] {
   return [lo - pad, hi + pad]
 }
 
-export function curvesGeometry({ width, height = 200, series, leftRange, gapMinutes = 20 }: CurvesInput): CurvesGeometry {
+export function curvesGeometry({ width, height = 200, series, leftRange, minuteRange, gapMinutes = 20 }: CurvesInput): CurvesGeometry {
   const present = series.filter((s) => s.points.length > 0)
   const base = present.flatMap((s) => s.points.map((p) => p.ts)).sort()[0] ?? ''
   const timed = present.map((s) => ({
@@ -107,8 +114,8 @@ export function curvesGeometry({ width, height = 200, series, leftRange, gapMinu
   const empty: CurvesGeometry = { height, left, right, paths: {}, xTicks: [], leftTicks: [], rightTicks: [], readings: [], dotY: [], empty: true }
   if (all.length === 0 || width <= 0) return empty
 
-  const t0 = Math.min(...all.map((p) => p.t))
-  const t1 = Math.max(...all.map((p) => p.t))
+  const t0 = minuteRange !== undefined ? minuteRange[0] : Math.min(...all.map((p) => p.t))
+  const t1 = minuteRange !== undefined ? minuteRange[1] : Math.max(...all.map((p) => p.t))
   const span = Math.max(t1 - t0, 1)
   const x = (t: number) => left + ((t - t0) / span) * (right - left)
   const plotBottom = height - PAD_BOTTOM
@@ -145,9 +152,10 @@ export function curvesGeometry({ width, height = 200, series, leftRange, gapMinu
   }
 
   // Whole hours, about six across whatever the span is.
-  const step = Math.max(60, Math.ceil(span / 6 / 60) * 60)
+  const fullDay = minuteRange !== undefined && minuteRange[0] === 0 && minuteRange[1] === 1440
+  const step = fullDay ? 240 : Math.max(60, Math.ceil(span / 6 / 60) * 60)
   const xTicks: CurveTick[] = []
-  for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) xTicks.push({ x: x(t), label: clockOf(t) })
+  for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) xTicks.push({ x: x(t), label: tickLabel(t, fullDay) })
 
   const axisTicks = (axis: 'left' | 'right'): CurveAxisTick[] => {
     const sc = scales[axis]

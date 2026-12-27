@@ -14,17 +14,19 @@ export interface TimeCurveSeries extends CurveSeriesIn {
 interface TimeCurvesProps {
   series: readonly TimeCurveSeries[]
   leftRange?: readonly [number, number]
+  /** Fixed minute span from base day midnight (e.g. [0, 1440] for a full day). */
+  minuteRange?: readonly [number, number]
   /** What the chart shows, for a screen reader. */
   label: string
 }
 
 /** Curves on a clock axis — a day's stress and Body Battery, a night's pulse — with their legend.
  *  Hold a finger on it for every series' reading at that minute. */
-export function TimeCurves({ series, leftRange, label }: TimeCurvesProps) {
+export function TimeCurves({ series, leftRange, minuteRange, label }: TimeCurvesProps) {
   const { lang } = useT()
   const box = useRef<HTMLDivElement>(null)
   const width = useElementWidth(box)
-  const g = useMemo(() => curvesGeometry({ width, series, leftRange }), [width, series, leftRange])
+  const g = useMemo(() => curvesGeometry({ width, series, leftRange, minuteRange }), [width, series, leftRange, minuteRange])
   const present = series.filter((s) => s.points.length > 0)
   const scrub: ScrubPoint[] = g.readings.map((r, i) => ({ x: r.x, y: g.dotY[i] ?? 0, value: i, date: new Date(0) }))
   const readout = (p: ScrubPoint) => {

@@ -646,10 +646,28 @@ async fn read_nights_list_inner(
             })
         })
         .collect();
+    let anchor = match nights.first() {
+        Some(n) => n.date,
+        None => owner_today(&mut conn).await.map_err(ApiError::from)?,
+    };
+    let norms = garmin_service::personal_norms(
+        &mut conn,
+        anchor,
+        garmin_service::NORM_WINDOW_DAYS,
+        garmin_service::NORM_MIN_DAYS,
+    )
+    .await
+    .map_err(ApiError::from)?;
+    let sleep_norm = norms
+        .get("sleep")
+        .map(|n| json!({"lo": n.lo, "hi": n.hi}))
+        .unwrap_or(Value::Null);
     let total = items.len();
-    Ok(http_util::json_ok(
-        &json!({"nights": items, "total": total}),
-    ))
+    Ok(http_util::json_ok(&json!({
+        "nights": items,
+        "total": total,
+        "sleep_norm": sleep_norm,
+    })))
 }
 
 // ── GET /api/v1/recovery/activities ─────────────────────────────────────────

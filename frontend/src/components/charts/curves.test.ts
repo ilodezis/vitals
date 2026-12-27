@@ -55,4 +55,20 @@ describe('curvesGeometry', () => {
     const r = g.readings.find((x) => clockOf(x.minute) === '08:05')
     expect(r?.values).toEqual({ a: 2, b: 7 })
   })
+
+  it('keeps a fixed 00:00-24:00 axis when few intraday points exist', () => {
+    const g = curvesGeometry({
+      width: 480,
+      series: [{ key: 'stress', axis: 'left', points: [at(6, 0, 25), at(6, 5, 30)] }],
+      leftRange: [0, 100],
+      minuteRange: [0, 1440],
+    })
+    expect(g.xTicks.map((tick) => tick.label)).toEqual(['00:00', '04:00', '08:00', '12:00', '16:00', '20:00', '24:00'])
+    const plotWidth = g.right - g.left
+    const first = g.readings[0]
+    expect(first).toBeDefined()
+    const frac = ((first?.x ?? 0) - g.left) / plotWidth
+    expect(frac).toBeGreaterThan(0.24)
+    expect(frac).toBeLessThan(0.26)
+  })
 })

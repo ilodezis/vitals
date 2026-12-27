@@ -7360,6 +7360,16 @@
             "title": "Nights",
             "type": "array"
           },
+          "sleep_norm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Corridor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "total": {
             "title": "Total",
             "type": "integer"

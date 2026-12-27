@@ -5166,6 +5166,7 @@ export interface components {
         NightsListView: {
             /** Nights */
             nights: components["schemas"]["NightListItem"][];
+            sleep_norm?: components["schemas"]["Corridor"] | null;
             /** Total */
             total: number;
         };
@@ -15490,4 +15491,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: ead2f1ccf4428c91155b49283604f1643bf21db07848bcb6788415b7e7657257
+// openapi.json sha256: 7f4a4fd87810f4623346f23e854257cb29e51329b6eeb2283985003c58d681ae
