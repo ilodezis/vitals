@@ -57,6 +57,16 @@
    The same markup is ordered editorially on the desktop (tabs above the title). */
 .page > * { order: 10; }
 .page > .topbar { order: 0; }
+.page > .stale-bar { order: 1; }
+.stale-bar {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: var(--s2); padding: 6px 12px;
+  border-radius: var(--r-sm); border: 1px solid var(--warn-line); background: var(--warn-soft);
+  color: var(--fg-2); font-size: var(--t-label);
+}
+.stale-bar svg { width: 16px; height: 16px; color: var(--warn); flex: none; }
+.stale-bar-t { flex: 1; min-width: 0; }
+.stale-bar .ghost { flex: none; min-height: 44px; padding: 0 12px; font-size: var(--t-label); }
 .mast, .headline { display: contents; }
 .mast > .kicker { order: 1; }
 .headline > .h1 { order: 2; }

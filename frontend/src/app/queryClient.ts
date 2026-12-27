@@ -10,6 +10,12 @@ export const queryClient = new QueryClient({
     queries: {
       gcTime: CACHE_MAX_AGE_MS,
       networkMode: 'offlineFirst',
+      retryDelay: 1000,
+      retry: (failureCount, error) => {
+        if (error instanceof TypeError) return false
+        if (error instanceof DOMException && error.name === 'AbortError') return false
+        return failureCount < 1
+      },
     },
     mutations: {
       networkMode: 'offlineFirst',

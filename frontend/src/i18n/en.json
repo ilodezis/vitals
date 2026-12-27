@@ -874,6 +874,8 @@
   "app.stage.deep": "Deep",
   "app.stage.light": "Light",
   "app.stage.rem": "REM",
+  "app.stale.date_time": "data from {date}, {time}",
+  "app.stale.time_only": "data from {time}",
   "app.stepper.empty": "Empty",
   "app.stepper.label": "Weight",
   "app.stepper.minus": "minus {value} {unit}",

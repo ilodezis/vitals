@@ -1,5 +1,6 @@
 import { createContext, use, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { ScreenId } from './nav'
+import { StaleBanner } from './StaleBanner'
 
 /** What a screen needs to know about where it sits in the stack. */
 export interface ScreenInfo {
@@ -72,7 +73,10 @@ export function ScreenFrame({ id, hidden, register, children }: ScreenFrameProps
         }
       }}
     >
-      <div className="page">{children}</div>
+      <div className="page">
+        <StaleBanner />
+        {children}
+      </div>
     </section>
   )
 }

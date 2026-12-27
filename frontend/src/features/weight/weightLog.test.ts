@@ -49,6 +49,7 @@ describe('saveWeight', () => {
 
       expect(POST).toHaveBeenCalledExactlyOnceWith('/api/v1/weight/logs', {
         body: { date: '2026-09-29', weight_kg: 85.5, override: true },
+        signal: expect.any(AbortSignal),
       })
     } finally {
       vi.useRealTimers()
@@ -66,6 +67,7 @@ describe('saveWeight', () => {
 
       expect(POST).toHaveBeenCalledExactlyOnceWith('/api/v1/weight/logs', {
         body: { date: '2026-09-30', weight_kg: 85.5, override: false },
+        signal: expect.any(AbortSignal),
       })
     } finally {
       vi.useRealTimers()
@@ -106,13 +108,15 @@ describe('saveWeight', () => {
     expect(weightOf(client)).toBe(86.1)
   })
 
-  it('takes the number back when the network fails', async () => {
+  it('takes the number back when the network fails without stalling on refetches', async () => {
     const client = clientWithToday()
     POST.mockRejectedValue(new TypeError('Failed to fetch'))
 
     await expect(saveWeight(client, 85.5, { override: false })).rejects.toThrow('Failed to fetch')
 
     expect(weightOf(client)).toBe(86.1)
+    expect(client.getQueryState(todayQuery.queryKey)?.isInvalidated).toBe(false)
+    expect(client.getQueryState(['session'])?.isInvalidated).toBe(false)
   })
 
   it('takes it back too when the answer is an error body instead of a row', async () => {

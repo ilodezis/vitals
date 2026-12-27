@@ -37,12 +37,24 @@ export const refetchAfterWeight = (queryClient: QueryClient) =>
     queryClient.invalidateQueries({ queryKey: ['session'] }),
   ])
 
+/** Timeout for saving a single weigh-in so an unreachable server fails promptly. */
+export const WEIGHT_SAVE_TIMEOUT_MS = 2500
+
 function logWeightMutation(queryClient: QueryClient): MutationOptions<Saved, Error, Vars, Context> {
   return {
     mutationFn: async ({ kg, date, override }) => {
-      const { data } = await api.POST('/api/v1/weight/logs', { body: { date, weight_kg: kg, override } })
-      if (data === undefined) throw new Error('The weight was not saved')
-      return data
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), WEIGHT_SAVE_TIMEOUT_MS)
+      try {
+        const { data } = await api.POST('/api/v1/weight/logs', {
+          body: { date, weight_kg: kg, override },
+          signal: controller.signal,
+        })
+        if (data === undefined) throw new Error('The weight was not saved')
+        return data
+      } finally {
+        clearTimeout(timer)
+      }
     },
     onMutate: async ({ kg }) => {
       // A refetch already on its way would land on top of the number just drawn.
@@ -54,7 +66,10 @@ function logWeightMutation(queryClient: QueryClient): MutationOptions<Saved, Err
     onError: (_error, _vars, context) => {
       if (context?.before !== undefined) queryClient.setQueryData(todayQuery.queryKey, context.before)
     },
-    onSettled: () => refetchAfterWeight(queryClient),
+    // Fire-and-forget on success only: awaiting refetch in onSettled stalls error reporting behind GET retries.
+    onSuccess: () => {
+      void refetchAfterWeight(queryClient)
+    },
   }
 }
 

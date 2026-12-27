@@ -874,6 +874,8 @@
   "app.stage.deep": "Глубокий",
   "app.stage.light": "Лёгкий",
   "app.stage.rem": "REM",
+  "app.stale.date_time": "данные на {date}, {time}",
+  "app.stale.time_only": "данные на {time}",
   "app.stepper.empty": "Не задано",
   "app.stepper.label": "Вес",
   "app.stepper.minus": "минус {value} {unit}",
