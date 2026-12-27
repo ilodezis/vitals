@@ -1,21 +1,79 @@
 /* Workouts styling */
+.wk-gap-note { display: inline-flex; align-items: center; margin-top: var(--s2); }
+.wk-split { margin-top: var(--s2); }
+.wk-catalog { max-height: 540px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+
 .ex { margin-bottom: 12px; }
 .ex-t { font-weight: 600; font-size: var(--t-label); color: var(--fg); background: none; border: none; padding: 0; cursor: pointer; text-align: left; }
 .ex-t:hover { color: var(--violet); }
 .sets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .set { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: var(--r-xs); background: var(--surface); font-size: var(--t-micro); color: var(--fg-2); }
 .set i { font-style: normal; font-weight: 600; color: var(--muted); }
-.pick { width: 100%; text-align: left; border-bottom: 1px solid var(--line); padding: var(--s2) 0; display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
-.pick .t { font-weight: 500; }
+
+.pick {
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  padding: var(--s2) var(--s2);
+  border-radius: var(--r-xs);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  transition: background var(--d1) var(--ease-out), color var(--d1) var(--ease-out);
+}
+.pick-main { min-width: 0; }
+.pick .t { font-weight: 500; color: var(--fg); }
 .pick .m { font-size: var(--t-micro); color: var(--muted); }
-.pick:hover, .pick.sel { color: var(--violet); }
-.tech { margin-top: 12px; padding: 10px 14px; border-radius: var(--r); background: var(--surface); font-size: var(--t-label); color: var(--fg-2); }
+.pick-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.pick-wt { font-size: var(--t-body); font-weight: 600; color: var(--fg-2); white-space: nowrap; }
+.pick-dir { font-size: var(--t-micro); font-weight: 500; white-space: nowrap; color: var(--muted); }
+.pick-dir.up { color: var(--good); }
+.pick-dir.down { color: var(--bad-strong); }
+.pick:hover { background: rgba(255, 255, 255, .02); }
+.pick.sel { background: var(--surface); border-bottom-color: transparent; }
+.pick.sel .t { color: var(--violet); }
+
+.tech { margin-top: 12px; padding: 10px 14px; border-radius: var(--r); background: var(--bg-deep); font-size: var(--t-label); color: var(--fg-2); max-width: 75ch; }
 .tech b { display: block; font-size: var(--t-micro); color: var(--muted); margin-bottom: 4px; }
 
 /* Working weight over time */
-.wk-chart { padding: var(--s4) 0; }
-.wk-plot { display: flex; gap: var(--s2); align-items: stretch; height: 160px; }
+.wk-chart { padding: var(--s4); }
+.wk-chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); }
+.wk-chart-head h3 { margin: 0; font-family: var(--f-display); font-size: var(--t-heading); font-weight: 600; }
+.wk-plot { display: flex; gap: var(--s2); align-items: stretch; height: 180px; }
 .wk-y { display: flex; flex-direction: column; justify-content: space-between; min-width: 40px; text-align: right; font-size: var(--t-micro); color: var(--muted); }
 .wk-svg { flex: 1; position: relative; }
 .wk-x { display: flex; justify-content: space-between; margin-top: var(--s2); padding-left: var(--s12); font-size: var(--t-micro); color: var(--muted); }
 .wk-none { margin: 0; padding: var(--s6) 0; }
+
+/* Unified workout & Garmin activity log */
+.wk-log { display: grid; gap: var(--s2); }
+.wk-log .disc { padding: 0 var(--s1); }
+.wk-hevy-stats { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); font-size: var(--t-micro); color: var(--muted); margin-bottom: var(--s3); }
+.wk-hevy-stats b { color: var(--fg-2); font-weight: 500; }
+
+.act { padding: var(--s4); }
+.act-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
+.act-t { font-weight: 600; }
+.act-h .m { font-size: var(--t-micro); color: var(--muted); }
+.act-s { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; padding: 12px 0 0; border-top: 1px solid var(--line); margin-top: 8px; }
+.act-s > div { min-width: 0; }
+.act-s > div b { display: block; font-family: var(--f-display); font-size: var(--t-ui); }
+.act-s > div small { display: block; font-size: var(--t-micro); color: var(--muted); overflow-wrap: anywhere; }
+@container app (min-width: 768px) {
+  .act-s { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+}
+.zone-row { display: grid; grid-template-columns: 28px 1fr 64px; align-items: center; gap: 8px; margin: 4px 0; }
+.zbar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.zbar i { display: block; height: 100%; border-radius: 4px; }
+.spl { margin-top: 8px; }
+.spl-r { display: grid; grid-template-columns: 32px 1fr 1fr 1fr; padding: 4px 0; font-size: var(--t-label); border-bottom: 1px solid var(--line); }
+.spl-h { font-size: var(--t-micro); color: var(--muted); }
+.disc.act-more { margin: 12px 0 calc(-1 * var(--s2)); border-top: 1px solid var(--line); border-bottom: 0; }
+.act-d { display: grid; gap: var(--s3); padding: var(--s2) 0 var(--s1); }
+.act-chips { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--t-micro); color: var(--muted); }
+.act-chips b { color: var(--fg-2); font-weight: 500; }
+.act-cap { font-size: var(--t-micro); color: var(--muted); margin-bottom: 4px; }
+.zone-min { text-align: right; }

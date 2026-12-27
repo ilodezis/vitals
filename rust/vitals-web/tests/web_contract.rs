@@ -628,6 +628,7 @@ async fn spa_shell_auth_module_gates_and_legacy_redirects() {
         ("/garmin", "/recovery"),
         ("/garmin/sleep/2026-09-28", "/recovery/sleep/2026-09-28"),
         ("/garmin/activities", "/recovery/activities"),
+        ("/recovery/activities", "/workouts"),
         ("/hevy", "/workouts"),
         ("/app//evil.example", "/evil.example"),
     ] {

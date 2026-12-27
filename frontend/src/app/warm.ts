@@ -6,7 +6,7 @@ import { hrtQuery } from '@/features/hrt/useHrtView'
 import { interactionsQuery } from '@/features/interactions/useInteractionsView'
 import { labsQuery } from '@/features/labs/useLabsView'
 import { moreQuery } from '@/features/more/useMoreView'
-import { activitiesQuery, nightsQuery } from '@/features/recovery/listQueries'
+import { nightsQuery } from '@/features/recovery/listQueries'
 import { recoveryQuery } from '@/features/recovery/useRecoveryView'
 import { reportsQuery } from '@/features/reports/useReportsView'
 import { settingsQuery } from '@/features/settings/useSettingsView'
@@ -46,7 +46,6 @@ export function screenReads(
     jobs.push(
       () => client.prefetchQuery(recoveryQuery),
       () => client.prefetchQuery(nightsQuery),
-      () => client.prefetchQuery(activitiesQuery),
     )
   }
   if (isOn('hevy')) jobs.push(() => client.prefetchQuery(workoutsQuery))

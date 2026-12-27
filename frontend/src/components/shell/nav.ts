@@ -10,7 +10,7 @@ export type SessionView = components['schemas']['SessionView']
 export type NavItem = components['schemas']['NavItem']
 
 export type ScreenId =
-  | 'today' | 'weight' | 'measures' | 'recovery' | 'sleep' | 'nights' | 'activities'
+  | 'today' | 'weight' | 'measures' | 'recovery' | 'sleep' | 'nights'
   | 'workouts' | 'nutrition' | 'glp1' | 'hrt' | 'labs' | 'genetics'
   | 'supplements' | 'skincare' | 'interactions' | 'signals' | 'environment'
   | 'timeline' | 'reports' | 'charts' | 'share' | 'more' | 'settings'
@@ -23,7 +23,6 @@ export const SCREEN_PATH: Record<ScreenId, string> = {
   recovery: '/recovery',
   sleep: '/recovery/sleep',
   nights: '/recovery/nights',
-  activities: '/recovery/activities',
   workouts: '/workouts',
   nutrition: '/nutrition',
   glp1: '/glp1',
@@ -51,7 +50,6 @@ export const SCREEN_TITLE_KEY: Record<ScreenId, string> = {
   recovery: 'nav.garmin',
   sleep: 'app.title.sleep',
   nights: 'app.title.nights',
-  activities: 'app.title.activities',
   workouts: 'nav.hevy',
   nutrition: 'nav.nutrition',
   glp1: 'nav.glp1',
@@ -76,7 +74,6 @@ const PARENT: Partial<Record<ScreenId, ScreenId>> = {
   measures: 'weight',
   sleep: 'recovery',
   nights: 'recovery',
-  activities: 'recovery',
 }
 
 /** A module key from the server → the screen it opens and the icon it wears. */
@@ -101,7 +98,7 @@ export const MODULE_SCREEN: Record<string, { screen: ScreenId; icon: IconName }>
 
 /** Screens that are built. The rest open a placeholder until their run lands. */
 export const BUILT_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>([
-  'today', 'weight', 'measures', 'recovery', 'sleep', 'nights', 'activities',
+  'today', 'weight', 'measures', 'recovery', 'sleep', 'nights',
   'workouts', 'nutrition', 'glp1', 'hrt', 'labs', 'genetics',
   'supplements', 'skincare', 'interactions', 'signals', 'environment',
   'timeline', 'reports', 'charts', 'share',
@@ -210,7 +207,6 @@ export const SCREEN_MODULE: Partial<Record<ScreenId, string>> = {
   recovery: 'garmin',
   sleep: 'garmin',
   nights: 'garmin',
-  activities: 'garmin',
   workouts: 'hevy',
   nutrition: 'nutrition',
   glp1: 'glp1',

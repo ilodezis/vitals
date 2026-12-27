@@ -3852,6 +3852,28 @@
       },
       "HevyWorkoutItem": {
         "properties": {
+          "avg_hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Hr"
+          },
+          "calories": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calories"
+          },
           "date": {
             "format": "date",
             "title": "Date",
@@ -3876,9 +3898,31 @@
             "title": "Exercises",
             "type": "array"
           },
+          "garmin_activity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Garmin Activity Id"
+          },
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "max_hr": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Hr"
           },
           "program": {
             "anyOf": [
@@ -13798,6 +13842,14 @@
       },
       "WorkoutsView": {
         "properties": {
+          "activities": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ActivityItem"
+            },
+            "title": "Activities",
+            "type": "array"
+          },
           "catalog": {
             "default": [],
             "items": {
@@ -13805,6 +13857,17 @@
             },
             "title": "Catalog",
             "type": "array"
+          },
+          "days_since_last_workout": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Since Last Workout"
           },
           "exercise_count": {
             "title": "Exercise Count",

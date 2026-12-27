@@ -26,7 +26,6 @@ import './recovery.css'
 const GARMIN_TABS: readonly { id: ScreenId; key: string }[] = [
   { id: 'recovery', key: 'app.garmin.tab.overview' },
   { id: 'nights', key: 'app.garmin.tab.sleep' },
-  { id: 'activities', key: 'app.garmin.tab.workouts' },
 ]
 
 const Y_TICKS = [100, 75, 50, 25, 0] as const

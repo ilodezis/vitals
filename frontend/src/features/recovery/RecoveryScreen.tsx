@@ -32,7 +32,6 @@ const DAY_SCALE = [0, 100] as const
 const GARMIN_TABS: readonly { id: ScreenId; key: string }[] = [
   { id: 'recovery', key: 'app.garmin.tab.overview' },
   { id: 'nights', key: 'app.garmin.tab.sleep' },
-  { id: 'activities', key: 'app.garmin.tab.workouts' },
 ]
 
 const minutesOf = (hhmm: string): number => {

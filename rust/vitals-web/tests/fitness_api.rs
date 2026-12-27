@@ -659,19 +659,23 @@ async fn workouts_module_gate_view_and_sync() {
         [
             "workout_count",
             "last_workout_date",
+            "days_since_last_workout",
             "exercise_count",
             "is_configured",
             "last_sync",
             "workouts",
             "catalog",
+            "activities",
         ]
         .into_iter()
         .map(str::to_string)
         .collect::<BTreeSet<_>>()
     );
     assert_eq!(data["workout_count"], 0);
+    assert!(data["days_since_last_workout"].is_null());
     assert_eq!(data["workouts"], json!([]));
     assert_eq!(data["catalog"], json!([]));
+    assert_eq!(data["activities"], json!([]));
 
     let today = today_local();
     seed_workout(&state, today).await;
@@ -712,6 +716,196 @@ async fn workouts_module_gate_view_and_sync() {
         body,
         json!({"ok": false, "synced": 0, "deleted": 0, "error": "not_configured"})
     );
+}
+
+#[tokio::test]
+async fn workouts_dedupes_exercise_titles_merges_strength_and_keeps_other_activities() {
+    let state = test_state().await;
+    let app = fitness_app(state.clone());
+    set_module(&state, "hevy", true).await;
+
+    let today = today_local();
+    let older = today - 20.days();
+    let newer = today - 16.days();
+    let mut conn = state.db.acquire().await.expect("conn");
+    conn.begin().await.expect("begin");
+
+    // Same exercise_template_id recorded under different language titles; latest wins.
+    let w_old = conn
+        .insert(
+            "INSERT INTO hevy_workouts (external_id, title, duration_seconds, start_time, date, domain, source, created_at, updated_at) \
+             VALUES (?,?,?,?,?,?,?,?,?) RETURNING id",
+            vec![
+                "hevy_old".into(),
+                "Upper A".into(),
+                3600.into(),
+                SqlVal::DateTime(older.at(18, 0, 0, 0)),
+                older.into(),
+                "workouts".into(),
+                "hevy_api".into(),
+                SqlVal::DateTime(older.at(19, 0, 0, 0)),
+                SqlVal::DateTime(older.at(19, 0, 0, 0)),
+            ],
+        )
+        .await
+        .expect("insert older workout");
+    conn.execute(
+        "INSERT INTO hevy_exercises (workout_id, exercise_index, title, exercise_template_id, created_at, updated_at) \
+         VALUES (?,?,?,?,?,?)",
+        vec![
+            w_old.into(),
+            0.into(),
+            "Жим лёжа".into(),
+            "tpl_bench".into(),
+            SqlVal::DateTime(older.at(19, 0, 0, 0)),
+            SqlVal::DateTime(older.at(19, 0, 0, 0)),
+        ],
+    )
+    .await
+    .expect("insert older exercise");
+
+    let w_new = conn
+        .insert(
+            "INSERT INTO hevy_workouts (external_id, title, duration_seconds, start_time, date, domain, source, created_at, updated_at) \
+             VALUES (?,?,?,?,?,?,?,?,?) RETURNING id",
+            vec![
+                "hevy_new".into(),
+                "Upper B".into(),
+                3600.into(),
+                SqlVal::DateTime(newer.at(18, 0, 0, 0)),
+                newer.into(),
+                "workouts".into(),
+                "hevy_api".into(),
+                SqlVal::DateTime(newer.at(19, 0, 0, 0)),
+                SqlVal::DateTime(newer.at(19, 0, 0, 0)),
+            ],
+        )
+        .await
+        .expect("insert newer workout");
+    let e_new = conn
+        .insert(
+            "INSERT INTO hevy_exercises (workout_id, exercise_index, title, exercise_template_id, created_at, updated_at) \
+             VALUES (?,?,?,?,?,?) RETURNING id",
+            vec![
+                w_new.into(),
+                0.into(),
+                "Bench Press (Barbell)".into(),
+                "tpl_bench".into(),
+                SqlVal::DateTime(newer.at(19, 0, 0, 0)),
+                SqlVal::DateTime(newer.at(19, 0, 0, 0)),
+            ],
+        )
+        .await
+        .expect("insert newer exercise");
+    conn.execute(
+        "INSERT INTO hevy_sets (exercise_id, set_index, set_type, weight_kg, reps, rpe, created_at, updated_at) \
+         VALUES (?,?,?,?,?,?,?,?)",
+        vec![
+            e_new.into(),
+            0.into(),
+            "normal".into(),
+            SqlVal::Float(85.0),
+            8.into(),
+            SqlVal::Float(8.0),
+            SqlVal::DateTime(newer.at(19, 0, 0, 0)),
+            SqlVal::DateTime(newer.at(19, 0, 0, 0)),
+        ],
+    )
+    .await
+    .expect("insert set");
+
+    // Overlapping Garmin strength activity -> merges into hevy_new.
+    conn.execute(
+        "INSERT INTO garmin_activities (external_id, activity_type, name, start_time, duration_seconds, \
+         calories, avg_hr, max_hr, date, domain, source, created_at, updated_at) \
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        vec![
+            "garmin_strength_1".into(),
+            "strength_training".into(),
+            "Strength".into(),
+            SqlVal::DateTime(newer.at(18, 5, 0, 0)),
+            3300.into(),
+            310.into(),
+            118.into(),
+            149.into(),
+            newer.into(),
+            "garmin".into(),
+            "garmin_api".into(),
+            SqlVal::DateTime(newer.at(19, 0, 0, 0)),
+            SqlVal::DateTime(newer.at(19, 0, 0, 0)),
+        ],
+    )
+    .await
+    .expect("insert strength activity");
+
+    // Non-overlapping Garmin run -> stays in activities with full details.
+    conn.execute(
+        "INSERT INTO garmin_activities (external_id, activity_type, name, start_time, duration_seconds, \
+         distance_m, calories, avg_hr, max_hr, elevation_gain_m, date, domain, source, created_at, updated_at) \
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        vec![
+            "garmin_run_1".into(),
+            "running".into(),
+            "Easy run".into(),
+            SqlVal::DateTime(newer.at(8, 0, 0, 0)),
+            1800.into(),
+            SqlVal::Float(4200.0),
+            295.into(),
+            142.into(),
+            162.into(),
+            SqlVal::Float(24.0),
+            newer.into(),
+            "garmin".into(),
+            "garmin_api".into(),
+            SqlVal::DateTime(newer.at(8, 30, 0, 0)),
+            SqlVal::DateTime(newer.at(8, 30, 0, 0)),
+        ],
+    )
+    .await
+    .expect("insert run activity");
+
+    conn.commit().await.expect("commit");
+    drop(conn);
+
+    let (status, data) = get_authed(&app, &state, "/api/v1/workouts").await;
+    assert_eq!(status, 200);
+    assert_eq!(data["days_since_last_workout"], 16);
+
+    // Duplicate template ID collapsed to one row with latest workout's title.
+    assert_eq!(data["exercise_count"], 1);
+    let catalog = data["catalog"].as_array().expect("catalog array");
+    assert_eq!(catalog.len(), 1);
+    assert_eq!(catalog[0]["exercise_template_id"], "tpl_bench");
+    assert_eq!(catalog[0]["title"], "Bench Press (Barbell)");
+    assert_eq!(catalog[0]["sessions_count"], 2);
+
+    // Matched workout carries HR + calories + garmin_activity_id.
+    let workouts = data["workouts"].as_array().expect("workouts array");
+    let matched = workouts
+        .iter()
+        .find(|w| w["id"] == "hevy_new")
+        .expect("hevy_new");
+    assert_eq!(matched["avg_hr"], 118);
+    assert_eq!(matched["max_hr"], 149);
+    assert_eq!(matched["calories"], 310);
+    assert_eq!(matched["garmin_activity_id"], "garmin_strength_1");
+
+    let unmatched_w = workouts
+        .iter()
+        .find(|w| w["id"] == "hevy_old")
+        .expect("hevy_old");
+    assert!(unmatched_w["avg_hr"].is_null());
+    assert!(unmatched_w["calories"].is_null());
+    assert!(unmatched_w["garmin_activity_id"].is_null());
+
+    // Only the unmatched run remains in activities with full details.
+    let activities = data["activities"].as_array().expect("activities array");
+    assert_eq!(activities.len(), 1);
+    assert_eq!(activities[0]["id"], "garmin_run_1");
+    assert_eq!(activities[0]["activity_type"], "running");
+    assert_eq!(activities[0]["distance_meters"], 4200.0);
+    assert_eq!(activities[0]["elevation_gain_meters"], 24.0);
+    assert_eq!(activities[0]["avg_hr"], 142);
 }
 
 #[tokio::test]

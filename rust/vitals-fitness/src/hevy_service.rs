@@ -20,7 +20,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use vitals_core::config::CoreConfig;
 use vitals_core::db::{Conn, Db, DbRow, DbRowHelpers, SqlVal};
 use vitals_core::enums::Source;
@@ -1156,25 +1156,177 @@ pub async fn exercise_catalog(conn: &mut Conn) -> CoreResult<Vec<Value>> {
     let rows = conn
         .query_all(
             "SELECT e.exercise_template_id AS exercise_template_id, e.title AS title, \
-             COUNT(DISTINCT e.workout_id) AS sessions, MAX(w.date) AS last_date \
+             e.workout_id AS workout_id, w.date AS workout_date, \
+             w.start_time AS workout_start_time, w.id AS wid, e.id AS eid \
              FROM hevy_exercises e JOIN hevy_workouts w ON e.workout_id = w.id \
-             WHERE e.exercise_template_id IS NOT NULL \
-             GROUP BY e.exercise_template_id, e.title \
-             ORDER BY last_date DESC",
+             WHERE e.exercise_template_id IS NOT NULL",
             vec![],
         )
         .await?;
-    Ok(rows
-        .iter()
-        .map(|row| {
+
+    struct CatalogEntry {
+        title: String,
+        sessions: HashSet<i64>,
+        last_date: Option<Date>,
+        latest_key: (Option<Date>, Option<DateTime>, i64, i64),
+    }
+
+    let mut by_template: HashMap<String, CatalogEntry> = HashMap::new();
+    for row in &rows {
+        let Some(tid) = row.opt_str("exercise_template_id") else {
+            continue;
+        };
+        let title = row.opt_str("title").unwrap_or_default();
+        let workout_id = row.int("workout_id").unwrap_or(0);
+        let workout_date = row.date("workout_date");
+        let workout_start = row.opt_datetime("workout_start_time");
+        let wid = row.int("wid").unwrap_or(workout_id);
+        let eid = row.int("eid").unwrap_or(0);
+        let key = (workout_date, workout_start, wid, eid);
+
+        match by_template.get_mut(&tid) {
+            Some(entry) => {
+                entry.sessions.insert(workout_id);
+                if workout_date > entry.last_date {
+                    entry.last_date = workout_date;
+                }
+                if key > entry.latest_key {
+                    entry.latest_key = key;
+                    entry.title = title;
+                }
+            }
+            None => {
+                let mut sessions = HashSet::new();
+                sessions.insert(workout_id);
+                by_template.insert(
+                    tid,
+                    CatalogEntry {
+                        title,
+                        sessions,
+                        last_date: workout_date,
+                        latest_key: key,
+                    },
+                );
+            }
+        }
+    }
+
+    let mut items: Vec<(String, CatalogEntry)> = by_template.into_iter().collect();
+    items.sort_by(|(tid_a, a), (tid_b, b)| {
+        b.last_date.cmp(&a.last_date).then_with(|| tid_a.cmp(tid_b))
+    });
+
+    Ok(items
+        .into_iter()
+        .map(|(tid, entry)| {
             json!({
-                "exercise_template_id": row.opt_str("exercise_template_id"),
-                "title": row.opt_str("title").unwrap_or_default(),
-                "sessions": row.int("sessions").unwrap_or(0),
-                "last_date": row.date("last_date").map(|d| d.to_string()),
+                "exercise_template_id": tid,
+                "title": entry.title,
+                "sessions": entry.sessions.len() as i64,
+                "last_date": entry.last_date.map(|d| d.to_string()),
             })
         })
         .collect())
+}
+
+/// Activity timing metadata used to match Garmin strength sessions to Hevy workouts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ActivityTiming {
+    pub index: usize,
+    pub activity_type: String,
+    pub start_time: Option<DateTime>,
+    pub duration_seconds: Option<i64>,
+}
+
+/// Strength activity types eligible to merge into a Hevy workout row.
+pub fn is_strength_activity_type(activity_type: &str) -> bool {
+    let normalized = activity_type.trim().to_ascii_lowercase();
+    normalized == "strength_training" || normalized.contains("strength")
+}
+
+fn interval_seconds(
+    start_time: Option<DateTime>,
+    end_time: Option<DateTime>,
+    duration_seconds: Option<i64>,
+) -> Option<(i64, i64)> {
+    let start = TimeZone::UTC.to_timestamp(start_time?).ok()?.as_second();
+    let end = if let Some(e) = end_time {
+        let e_sec = TimeZone::UTC.to_timestamp(e).ok()?.as_second();
+        if e_sec > start {
+            e_sec
+        } else if let Some(d) = duration_seconds.filter(|d| *d > 0) {
+            start.saturating_add(d)
+        } else {
+            start
+        }
+    } else if let Some(d) = duration_seconds.filter(|d| *d > 0) {
+        start.saturating_add(d)
+    } else {
+        start
+    };
+    Some((start, end))
+}
+
+fn overlap_score(w: (i64, i64), a: (i64, i64)) -> Option<(i64, i64)> {
+    let (ws, we) = w;
+    let (as_, ae) = a;
+    let distance = -(ws - as_).abs();
+    if we > ws && ae > as_ {
+        let overlap = we.min(ae) - ws.max(as_);
+        (overlap > 0).then_some((overlap, distance))
+    } else if we == ws && ae > as_ {
+        (as_ <= ws && ws <= ae).then_some((1, distance))
+    } else if ae == as_ && we > ws {
+        (ws <= as_ && as_ <= we).then_some((1, distance))
+    } else {
+        (ws == as_).then_some((1, 0))
+    }
+}
+
+/// Match Hevy workouts to Garmin strength activities one-to-one by time overlap.
+///
+/// Returns a map from `workout_index` (in `workouts`) to `activity.index`.
+/// Pairs are chosen greedily in descending order of overlap seconds, breaking
+/// ties by smallest start-time delta.
+pub fn match_workouts_with_activities(
+    workouts: &[HevyWorkout],
+    activities: &[ActivityTiming],
+) -> HashMap<usize, usize> {
+    let mut candidates: Vec<((i64, i64), usize, usize)> = Vec::new();
+    for (wi, w) in workouts.iter().enumerate() {
+        let Some(w_interval) = interval_seconds(w.start_time, w.end_time, w.duration_seconds)
+        else {
+            continue;
+        };
+        for a in activities {
+            if !is_strength_activity_type(&a.activity_type) {
+                continue;
+            }
+            let Some(a_interval) = interval_seconds(a.start_time, None, a.duration_seconds) else {
+                continue;
+            };
+            if let Some(score) = overlap_score(w_interval, a_interval) {
+                candidates.push((score, wi, a.index));
+            }
+        }
+    }
+
+    candidates.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| a.1.cmp(&b.1))
+            .then_with(|| a.2.cmp(&b.2))
+    });
+
+    let mut matched: HashMap<usize, usize> = HashMap::new();
+    let mut used_activities: HashSet<usize> = HashSet::new();
+    for (_, wi, ai) in candidates {
+        if matched.contains_key(&wi) || used_activities.contains(&ai) {
+            continue;
+        }
+        matched.insert(wi, ai);
+        used_activities.insert(ai);
+    }
+    matched
 }
 
 pub async fn exercise_sessions_by_template(
@@ -1513,5 +1665,112 @@ mod tests {
         assert_eq!(parse_iso_utc("2026-06-10"), Some(midnight));
         assert_eq!(parse_iso_utc(""), None);
         assert_eq!(parse_iso_utc("not-a-timestamp"), None);
+    }
+
+    fn workout_at(
+        id: i64,
+        start: Option<DateTime>,
+        end: Option<DateTime>,
+        dur: Option<i64>,
+    ) -> HevyWorkout {
+        HevyWorkout {
+            id,
+            external_id: format!("w-{id}"),
+            raw_payload_id: None,
+            title: Some(format!("Session {id}")),
+            description: None,
+            start_time: start,
+            end_time: end,
+            duration_seconds: dur,
+            hevy_updated_at: None,
+            program: None,
+            date: jiff::civil::date(2026, 6, 10),
+            domain: DOMAIN.to_string(),
+            source: "hevy_api".to_string(),
+            exercises: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn match_workouts_merges_overlapping_strength_and_skips_cardio_or_disjoint() {
+        let day = jiff::civil::date(2026, 6, 10);
+        let workouts = vec![
+            workout_at(1, Some(day.at(18, 0, 0, 0)), None, Some(3600)),
+            workout_at(2, Some(day.at(20, 0, 0, 0)), None, Some(1800)),
+        ];
+        let activities = vec![
+            // Cardio overlaps workout 1 completely — must NOT match.
+            ActivityTiming {
+                index: 0,
+                activity_type: "running".to_string(),
+                start_time: Some(day.at(18, 0, 0, 0)),
+                duration_seconds: Some(3600),
+            },
+            // Strength overlaps workout 1 by 45 min — matches workout 1.
+            ActivityTiming {
+                index: 1,
+                activity_type: "strength_training".to_string(),
+                start_time: Some(day.at(18, 10, 0, 0)),
+                duration_seconds: Some(2700),
+            },
+            // Strength earlier in the day with no overlap — must NOT match.
+            ActivityTiming {
+                index: 2,
+                activity_type: "strength_training".to_string(),
+                start_time: Some(day.at(9, 0, 0, 0)),
+                duration_seconds: Some(3600),
+            },
+        ];
+        let matched = match_workouts_with_activities(&workouts, &activities);
+        assert_eq!(matched.len(), 1);
+        assert_eq!(matched.get(&0), Some(&1));
+    }
+
+    #[test]
+    fn match_workouts_picks_largest_overlap_one_to_one() {
+        let day = jiff::civil::date(2026, 6, 10);
+        let workouts = vec![
+            workout_at(1, Some(day.at(18, 0, 0, 0)), None, Some(3600)),
+            workout_at(2, Some(day.at(18, 50, 0, 0)), None, Some(3600)),
+        ];
+        let activities = vec![
+            ActivityTiming {
+                index: 0,
+                activity_type: "strength_training".to_string(),
+                start_time: Some(day.at(18, 5, 0, 0)),
+                duration_seconds: Some(3300), // 18:05..19:00 -> 55m overlap w0, 10m overlap w1
+            },
+            ActivityTiming {
+                index: 1,
+                activity_type: "strength_training".to_string(),
+                start_time: Some(day.at(19, 0, 0, 0)),
+                duration_seconds: Some(2400), // 19:00..19:40 -> 0m w0, 40m w1
+            },
+        ];
+        let matched = match_workouts_with_activities(&workouts, &activities);
+        assert_eq!(matched.get(&0), Some(&0));
+        assert_eq!(matched.get(&1), Some(&1));
+    }
+
+    #[test]
+    fn match_workouts_handles_missing_duration_and_non_matching_points() {
+        let day = jiff::civil::date(2026, 6, 10);
+        let workouts = vec![workout_at(1, Some(day.at(18, 30, 0, 0)), None, None)];
+        let activities = vec![
+            ActivityTiming {
+                index: 0,
+                activity_type: "strength_training".to_string(),
+                start_time: Some(day.at(18, 0, 0, 0)),
+                duration_seconds: Some(3600),
+            },
+            ActivityTiming {
+                index: 1,
+                activity_type: "strength_training".to_string(),
+                start_time: Some(day.at(12, 0, 0, 0)),
+                duration_seconds: None,
+            },
+        ];
+        let matched = match_workouts_with_activities(&workouts, &activities);
+        assert_eq!(matched.get(&0), Some(&0));
     }
 }

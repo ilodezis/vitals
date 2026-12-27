@@ -23,7 +23,7 @@ describe('isScreenEnabled', () => {
     expect(isScreenEnabled('weight', { weight: true })).toBe(true)
     expect(isScreenEnabled('measures', { weight: true })).toBe(true)
     expect(isScreenEnabled('measures', { weight: false })).toBe(false)
-    for (const id of ['recovery', 'sleep', 'nights', 'activities'] as ScreenId[]) {
+    for (const id of ['recovery', 'sleep', 'nights'] as ScreenId[]) {
       expect(isScreenEnabled(id, { garmin: true }), `${id} enabled`).toBe(true)
       expect(isScreenEnabled(id, { garmin: false }), `${id} disabled`).toBe(false)
     }

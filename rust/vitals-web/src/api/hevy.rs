@@ -8,10 +8,12 @@ use axum::Router;
 use jiff::civil::DateTime;
 use jiff::Timestamp;
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::sync::Arc;
 use vitals_core::errors::CoreError;
-use vitals_core::timeutils::to_local_naive;
-use vitals_fitness::hevy_service::{self, ExerciseSessions};
+use vitals_core::timeutils::{to_local_naive, today_local};
+use vitals_fitness::hevy_service::{self, ActivityTiming, ExerciseSessions};
+use vitals_garmin::garmin_service;
 use vitals_integrations::HevyClient;
 use vitals_runtime::AppState;
 
@@ -43,7 +45,32 @@ async fn read_workouts_inner(state: Arc<AppState>) -> ApiResult<Response> {
     let workouts = map_result(hevy_service::list_workouts(&mut conn, 50).await)?;
     let count = map_result(hevy_service::workout_count(&mut conn, None).await)?;
     let last_date = map_result(hevy_service::latest_workout_date(&mut conn).await)?;
+    let days_since_last_workout = last_date.and_then(|d| {
+        d.until(today_local())
+            .ok()
+            .map(|span| span.get_days() as i64)
+    });
     let catalog = map_result(hevy_service::exercise_catalog(&mut conn).await)?;
+
+    let garmin_activities = map_result(garmin_service::list_activities(&mut conn, 200).await)?;
+    let timings: Vec<ActivityTiming> = garmin_activities
+        .iter()
+        .enumerate()
+        .map(|(index, a)| ActivityTiming {
+            index,
+            activity_type: a.activity_type.clone().unwrap_or_default(),
+            start_time: a.start_time,
+            duration_seconds: a.duration_seconds,
+        })
+        .collect();
+    let matched_by_workout = hevy_service::match_workouts_with_activities(&workouts, &timings);
+    let matched_activity_indices: HashSet<usize> = matched_by_workout.values().copied().collect();
+    let unmatched_activities: Vec<Value> = garmin_activities
+        .iter()
+        .enumerate()
+        .filter(|(idx, _)| !matched_activity_indices.contains(idx))
+        .map(|(_, a)| super::garmin::activity_item(a))
+        .collect();
 
     let cfg = state.config();
     let client = HevyClient::from_config(&cfg);
@@ -63,7 +90,7 @@ async fn read_workouts_inner(state: Arc<AppState>) -> ApiResult<Response> {
     }
 
     let mut workout_items: Vec<Value> = Vec::with_capacity(workouts.len());
-    for w in &workouts {
+    for (wi, w) in workouts.iter().enumerate() {
         let summary = hevy_service::workout_summary(w);
         let mut exercises_out: Vec<Value> = Vec::new();
         for ex in &w.exercises {
@@ -104,6 +131,9 @@ async fn read_workouts_inner(state: Arc<AppState>) -> ApiResult<Response> {
         } else {
             w.id.to_string()
         };
+        let matched_activity = matched_by_workout
+            .get(&wi)
+            .and_then(|ai| garmin_activities.get(*ai));
         workout_items.push(json!({
             "id": id,
             "date": w.date.strftime("%Y-%m-%d").to_string(),
@@ -113,6 +143,10 @@ async fn read_workouts_inner(state: Arc<AppState>) -> ApiResult<Response> {
             "duration_min": duration_min,
             "working_sets": working_sets,
             "volume_kg": volume_kg,
+            "avg_hr": matched_activity.and_then(|a| a.avg_hr),
+            "max_hr": matched_activity.and_then(|a| a.max_hr),
+            "calories": matched_activity.and_then(|a| a.calories),
+            "garmin_activity_id": matched_activity.map(super::garmin::activity_id),
             "exercises": exercises_out,
         }));
     }
@@ -155,11 +189,13 @@ async fn read_workouts_inner(state: Arc<AppState>) -> ApiResult<Response> {
     let body = json!({
         "workout_count": count,
         "last_workout_date": last_date.map(|d| d.strftime("%Y-%m-%d").to_string()),
+        "days_since_last_workout": days_since_last_workout,
         "exercise_count": exercise_count,
         "is_configured": is_configured,
         "last_sync": last_sync,
         "workouts": workout_items,
         "catalog": catalog_items,
+        "activities": unmatched_activities,
     });
     Ok(http_util::json_ok(&body))
 }

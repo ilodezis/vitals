@@ -720,13 +720,17 @@ fn splits(raw: Option<&Value>) -> Vec<Value> {
     out
 }
 
-fn activity_item(a: &GarminActivity) -> Value {
+pub(crate) fn activity_id(a: &GarminActivity) -> String {
     let ext = a.external_id.as_str();
-    let id = if !ext.is_empty() {
+    if !ext.is_empty() {
         ext.to_string()
     } else {
         a.id.to_string()
-    };
+    }
+}
+
+pub(crate) fn activity_item(a: &GarminActivity) -> Value {
+    let id = activity_id(a);
     let name = a
         .name
         .clone()

@@ -4005,6 +4005,10 @@ export interface components {
         };
         /** HevyWorkoutItem */
         HevyWorkoutItem: {
+            /** Avg Hr */
+            avg_hr?: number | null;
+            /** Calories */
+            calories?: number | null;
             /**
              * Date
              * Format: date
@@ -4017,8 +4021,12 @@ export interface components {
              * @default []
              */
             exercises: components["schemas"]["HevyExerciseItem"][];
+            /** Garmin Activity Id */
+            garmin_activity_id?: string | null;
             /** Id */
             id: string;
+            /** Max Hr */
+            max_hr?: number | null;
             /** Program */
             program?: string | null;
             /** Start Time */
@@ -7612,10 +7620,17 @@ export interface components {
         /** WorkoutsView */
         WorkoutsView: {
             /**
+             * Activities
+             * @default []
+             */
+            activities: components["schemas"]["ActivityItem"][];
+            /**
              * Catalog
              * @default []
              */
             catalog: components["schemas"]["ExerciseCatalogItem"][];
+            /** Days Since Last Workout */
+            days_since_last_workout?: number | null;
             /** Exercise Count */
             exercise_count: number;
             /** Is Configured */
@@ -15491,4 +15506,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: 7f4a4fd87810f4623346f23e854257cb29e51329b6eeb2283985003c58d681ae
+// openapi.json sha256: b72bfa07d2e9d5af617991c330d6328523c908d085615d5f2c78c1426d468333

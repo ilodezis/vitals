@@ -22,7 +22,6 @@ pub const SPA_SCREENS: &[(&str, Option<&str>)] = &[
     ("/recovery", None),
     ("/recovery/sleep", None),
     ("/recovery/nights", None),
-    ("/recovery/activities", None),
     ("/workouts", Some("hevy")),
     ("/nutrition", Some("nutrition")),
     ("/glp1", Some("glp1")),
@@ -69,6 +68,7 @@ pub fn router() -> Router<Arc<AppState>> {
     r.route("/app", get(app_root))
         .route("/app/", get(app_root))
         .route("/app/{*path}", get(app_path))
+        .route("/recovery/activities", get(recovery_activities_redirect))
         .route("/garmin", get(garmin_root))
         .route("/garmin/{*path}", get(garmin_path))
         .route("/hevy", get(hevy_root))
@@ -181,6 +181,23 @@ async fn garmin_path(
         &uri,
         format!("/recovery/{}", encode_path_preserving_slashes(stripped)),
     )
+}
+
+async fn recovery_activities_redirect(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    uri: Uri,
+) -> Response {
+    if let Err(r) = require_page_auth(
+        &state,
+        &Method::GET,
+        &headers,
+        "/recovery/activities",
+        uri.query(),
+    ) {
+        return r;
+    }
+    moved(&uri, "/workouts".to_string())
 }
 
 async fn hevy_root(State(state): State<Arc<AppState>>, headers: HeaderMap, uri: Uri) -> Response {

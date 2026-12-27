@@ -11,7 +11,6 @@ const loaders: Partial<Record<ScreenId, () => Promise<{ default: ComponentType }
   recovery: () => import('@/features/recovery/RecoveryScreen'),
   sleep: () => import('@/features/recovery/SleepNightScreen'),
   nights: () => import('@/features/recovery/NightsListScreen'),
-  activities: () => import('@/features/recovery/ActivitiesScreen'),
   workouts: () => import('@/features/workouts/WorkoutsScreen'),
   nutrition: () => import('@/features/nutrition/NutritionScreen'),
   glp1: () => import('@/features/glp1/Glp1Screen'),
