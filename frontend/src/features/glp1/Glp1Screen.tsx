@@ -70,7 +70,10 @@ export default function Glp1Screen() {
 
   const removeSideEffect = useGlp1Delete((id) => ok(api.DELETE('/api/v1/glp1/side-effects/{effect_id}', { params: { path: { effect_id: id } } })))
 
-  const phases = useMemo(() => view.dosePhases.map((p) => ({ from: parseIsoDate(p.fromIso), doseMg: p.doseMg })), [view.dosePhases])
+  const phases = useMemo(
+    () => view.dosePhases.map((p) => ({ from: parseIsoDate(p.fromIso), doseMg: p.doseMg, drug: p.drug ?? null })),
+    [view.dosePhases],
+  )
   const trend = useMemo(() => view.trend.map((p) => ({ date: parseIsoDate(p.date), kg: p.kg })), [view.trend])
   const siteLabel = (inj: Injection): string => formatInjectionSite(inj.site, inj.siteX, inj.siteY, t, tOr, view.siteLabels)
 
@@ -123,7 +126,7 @@ export default function Glp1Screen() {
             },
           )
         : cycle.daysToNext === 0
-          ? t('app.glp1.due_today')
+          ? ''
           : plural(
               cycle.daysToNext,
               t('app.glp1.in_days.one', { n: cycle.daysToNext }),
@@ -158,16 +161,17 @@ export default function Glp1Screen() {
       </Headline>
       <DomainAlerts domain="glp1" />
 
-      <div className="grid">
+      <div className="grid glp1-grid">
         <div className="c7">
           {cycle !== null && (
+            <div className="glp1-o-cycle">
             <Section title={t('app.glp1.cycle_title')}>
               <div className="panel bare">
                 <div className="cyc-cap">
                   <div className="big">
                     {t(schedule?.labelKey ?? 'app.glp1.next_is')} <span className="nw">{weekdayLongDate(cycle.next, lang)}</span>
                   </div>
-                  <span className={cx('sub', isOverdue && 'warn')}>{cycleStatusText}</span>
+                  {cycleStatusText !== '' && <span className={cx('sub', isOverdue && 'warn')}>{cycleStatusText}</span>}
                 </div>
                 <div className="cycle">
                   <span className="prog" style={{ width: `${cycleProgressPct}%` }} />
@@ -181,8 +185,10 @@ export default function Glp1Screen() {
                 </div>
               </div>
             </Section>
+            </div>
           )}
 
+          <div className="glp1-o-chart">
           <Section title={t('app.glp1.dose_weight_title')} meta={t('app.glp1.dose_weight_meta')}>
             <div className="panel bare">
               <DoseChart phases={phases} trend={trend} start={trend[0]?.date ?? phases[0]?.from ?? today} end={today} />
@@ -199,15 +205,21 @@ export default function Glp1Screen() {
               {summaryText !== null && <p className="sub glp1-summary">{summaryText}</p>}
             </div>
           </Section>
+          </div>
 
-          <DosePhases phases={view.dosePhases} drug={view.drug} />
+          <div className="glp1-o-phases">
+            <DosePhases phases={view.dosePhases} drug={view.drug} />
+          </div>
         </div>
 
         <div className="c5">
-          <Section title={t('app.glp1.sites_title')} meta={t('app.glp1.sites_meta')}>
-            <SiteMap mode="view" injections={view.injections} today={today} siteLabels={view.siteLabels} />
-          </Section>
+          <div className="glp1-o-sites">
+            <Section title={t('app.glp1.sites_title')} meta={t('app.glp1.sites_meta')}>
+              <SiteMap mode="view" injections={view.injections} today={today} siteLabels={view.siteLabels} />
+            </Section>
+          </div>
 
+          <div className="glp1-o-effects">
           <Section
             title={t('app.glp1.side_effects_title')}
             meta={
@@ -319,7 +331,9 @@ export default function Glp1Screen() {
               </form>
             )}
           </Section>
+          </div>
 
+          <div className="glp1-o-history">
           <Section
             title={t('app.glp1.history_title')}
             meta={plural(view.injections.length, t('app.glp1.injections.one', { n: view.injections.length }), t('app.glp1.injections.few', { n: view.injections.length }), t('app.glp1.injections.many', { n: view.injections.length }))}
@@ -340,6 +354,7 @@ export default function Glp1Screen() {
               </button>
             )}
           </Section>
+          </div>
         </div>
       </div>
     </>

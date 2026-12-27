@@ -273,6 +273,7 @@
   "app.genetics.source_label": "Источник",
   "app.glp1.all_injections": "Все инъекции ({count})",
   "app.glp1.close_phase": "Завершить фазу",
+  "app.glp1.completed_phases": "Завершённые фазы",
   "app.glp1.cycle_title": "Цикл",
   "app.glp1.day_on_dose": "{n}-й день на дозе · с {date}",
   "app.glp1.dose_weight_meta": "тренд 7 дней",

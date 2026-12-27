@@ -4,6 +4,7 @@ import { api, failText, InvalidError, ok } from '@/api/client'
 import { useToday, useTodayIso } from '@/app/session'
 import { ConfirmButton } from '@/components/controls/ConfirmButton'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
+import { Disclosure } from '@/components/controls/Disclosure'
 import { TextButton } from '@/components/controls/Marks'
 import { Section } from '@/components/controls/Section'
 import { toast } from '@/components/controls/toast'
@@ -317,6 +318,7 @@ export function DosePhases({ phases, drug }: { phases: readonly DosePhase[]; dru
   const { t, tOr, lang } = useT()
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState(false)
+  const [completedOpen, setCompletedOpen] = useState(false)
   const remove = useGlp1Delete((id) => ok(api.DELETE('/api/v1/glp1/cycles/{cycle_id}', { params: { path: { cycle_id: id } } })))
   const close = useMutation({
     mutationFn: (id: number) => ok(api.POST('/api/v1/glp1/cycles', { body: { action: 'close', cycleId: id } })),
@@ -327,6 +329,29 @@ export function DosePhases({ phases, drug }: { phases: readonly DosePhase[]; dru
     onError: (err) => toast(failText(err, t('app.action_failed')), { icon: 'warn' }),
   })
   const newestFirst = [...phases].reverse()
+  const activePhases = newestFirst.filter((p) => p.open === true)
+  const completedPhases = newestFirst.filter((p) => p.open !== true)
+
+  const renderPhaseRow = (p: DosePhase) => (
+    <div key={p.id ?? p.fromIso} className="row r-kv">
+      <div>
+        <div className="t">{p.drug == null ? `${formatCompact(p.doseMg, lang, 3)} ${t('app.unit.mg')}` : doseLabel(p.drug, p.doseMg, lang, t, tOr)}</div>
+        <div className="m">
+          {longDate(parseIsoDate(p.fromIso), lang)} — {p.open === true ? t('app.glp1.phase_current') : longDate(parseIsoDate(p.toIso), lang)}
+        </div>
+      </div>
+      {p.id !== undefined ? (
+        <div className="acts">
+          {p.open === true ? (
+            <TextButton disabled={close.isPending} onClick={() => close.mutate(p.id as number)}>
+              {t('app.glp1.close_phase')}
+            </TextButton>
+          ) : null}
+          <ConfirmButton label={t('common.delete')} onConfirm={() => remove.mutate(p.id as number)} />
+        </div>
+      ) : null}
+    </div>
+  )
 
   return (
     <Section
@@ -346,26 +371,21 @@ export function DosePhases({ phases, drug }: { phases: readonly DosePhase[]; dru
             <span className="m">{t('glp1.no_phases')}</span>
           </div>
         ) : (
-          newestFirst.map((p) => (
-            <div key={p.id ?? p.fromIso} className="row r-kv">
-              <div>
-                <div className="t">{p.drug == null ? `${formatCompact(p.doseMg, lang, 3)} ${t('app.unit.mg')}` : doseLabel(p.drug, p.doseMg, lang, t, tOr)}</div>
-                <div className="m">
-                  {longDate(parseIsoDate(p.fromIso), lang)} — {p.open === true ? t('app.glp1.phase_current') : longDate(parseIsoDate(p.toIso), lang)}
+          <>
+            {activePhases.map(renderPhaseRow)}
+            {completedPhases.length > 0 && (
+              <Disclosure
+                open={completedOpen}
+                onToggle={() => setCompletedOpen((prev) => !prev)}
+                title={t('app.glp1.completed_phases')}
+                count={completedPhases.length}
+              >
+                <div className="disc-body">
+                  <div className="rows">{completedPhases.map(renderPhaseRow)}</div>
                 </div>
-              </div>
-              {p.id !== undefined ? (
-                <div className="acts">
-                  {p.open === true ? (
-                    <TextButton disabled={close.isPending} onClick={() => close.mutate(p.id as number)}>
-                      {t('app.glp1.close_phase')}
-                    </TextButton>
-                  ) : null}
-                  <ConfirmButton label={t('common.delete')} onConfirm={() => remove.mutate(p.id as number)} />
-                </div>
-              ) : null}
-            </div>
-          ))
+              </Disclosure>
+            )}
+          </>
         )}
       </div>
     </Section>

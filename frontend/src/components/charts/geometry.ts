@@ -176,12 +176,30 @@ export function hypnogramGeometry(width: number, stages: readonly number[], star
 }
 
 /* ---------- Dose and weight ---------- */
+export interface DosePhaseInput {
+  from: Date
+  doseMg: number
+  drug?: string | null
+}
+
+export interface DoseSegment {
+  drug: string
+  fromX: number
+  toX: number
+  path: string
+  levels: { dose: number; y: number }[]
+}
+
 export interface DoseGeometry {
   width: number
   height: number
   bottom: number
-  /** Dose levels drawn as rules, top to bottom. */
+  /** Dose levels drawn as rules, top to bottom (for single-drug view, or active segment). */
   levels: { dose: number; y: number }[]
+  /** Separate per-drug step segments; each uses its own 0-based linear dose scale when drugs differ. */
+  segments: DoseSegment[]
+  /** Vertical dividers where the drug changes. */
+  dividers: { x: number; drug: string }[]
   stepPath: string
   weightPath: string
   first: { x: number; y: number; kg: number } | null
@@ -192,7 +210,7 @@ export interface DoseGeometry {
 export function doseGeometry(input: {
   width: number
   phone: boolean
-  phases: readonly { from: Date; doseMg: number }[]
+  phases: readonly DosePhaseInput[]
   trend: readonly { date: Date; kg: number }[]
   start: Date
   end: Date
@@ -200,9 +218,13 @@ export function doseGeometry(input: {
   const { width, phone, phases, trend, start, end } = input
   const height = phone ? 170 : 210
   const [T, B, L, R] = [20, 24, 2, 38]
-  const X = scaleLinear().domain([start.getTime(), end.getTime()]).range([L, width - R])
+  const startMs = start.getTime()
+  const endMs = end.getTime() === startMs ? startMs + DAY_MS : end.getTime()
+  const X = scaleLinear().domain([startMs, endMs]).range([L, width - R])
+  const bottom = height - B
+  const availH = bottom - T
 
-  // Weight scale: derived from trend data with padding, instead of hardcoded [85, 95]
+  // Weight scale: derived from trend data with padding, continuous across drug changes
   const weights = trend.map((p) => p.kg)
   const minW = weights.length > 0 ? Math.min(...weights) : 85
   const maxW = weights.length > 0 ? Math.max(...weights) : 95
@@ -210,76 +232,108 @@ export function doseGeometry(input: {
   const pad = Math.max(0.5, span * 0.1)
   const wLo = Math.floor(minW - pad)
   const wHi = Math.ceil(maxW + pad)
-  const Yw = scaleLinear().domain([wLo, wHi]).range([height - B, T])
+  const Yw = scaleLinear().domain([wLo, wHi]).range([bottom, T])
 
-  // Dose levels: equal steps so levels (e.g. 0.25 and 0.5) do not clump together
-  const sortedDoses = [...new Set(phases.map((p) => p.doseMg).filter((d) => d > 0))].sort((a, b) => a - b)
-  const K = sortedDoses.length
-  const availH = height - B - T
-
-  const doseYMap = new Map<number, number>()
-  sortedDoses.forEach((d, i) => {
-    const y = (height - B) - ((i + 1) / (K + 0.35)) * availH
-    doseYMap.set(d, y)
-  })
-
-  const Yd = (dose: number): number => {
-    if (dose <= 0) return height - B
-    const exact = doseYMap.get(dose)
-    if (exact !== undefined) return exact
-    if (K === 0) return height - B
-    if (dose < sortedDoses[0]!) {
-      const y0 = doseYMap.get(sortedDoses[0]!)!
-      return (height - B) + (y0 - (height - B)) * (dose / sortedDoses[0]!)
-    }
-    for (let i = 0; i < K - 1; i++) {
-      const d0 = sortedDoses[i]!
-      const d1 = sortedDoses[i + 1]!
-      if (dose >= d0 && dose <= d1) {
-        const y0 = doseYMap.get(d0)!
-        const y1 = doseYMap.get(d1)!
-        return y0 + ((dose - d0) / (d1 - d0)) * (y1 - y0)
+  const MIN_LABEL_GAP = 16
+  const thinLevels = (raw: { dose: number; y: number }[]): { dose: number; y: number }[] => {
+    const out: { dose: number; y: number }[] = []
+    for (let i = 0; i < raw.length; i++) {
+      const curr = raw[i]!
+      const prev = out[out.length - 1]
+      if (prev === undefined || Math.abs(curr.y - prev.y) >= MIN_LABEL_GAP || i === raw.length - 1) {
+        out.push(curr)
       }
     }
-    const lastDose = sortedDoses[K - 1]!
-    const lastY = doseYMap.get(lastDose)!
-    return Math.max(T, lastY - ((dose - lastDose) / lastDose) * (availH / (K + 0.35)))
+    return out
   }
 
-  // Thin out levels if any two adjacent labels are closer than MIN_LABEL_GAP px
-  const MIN_LABEL_GAP = 16
-  const rawLevels = sortedDoses.map((dose) => ({ dose, y: doseYMap.get(dose)! }))
-  const filteredLevels: { dose: number; y: number }[] = []
-  for (let i = 0; i < rawLevels.length; i++) {
-    const curr = rawLevels[i]!
-    const prev = filteredLevels[filteredLevels.length - 1]
-    if (prev === undefined || Math.abs(curr.y - prev.y) >= MIN_LABEL_GAP || i === rawLevels.length - 1) {
-      filteredLevels.push(curr)
+  // Group consecutive phases sharing the same drug so each drug gets its own 0-based scale.
+  const normDrug = (d?: string | null) => (d ?? '').trim().toLowerCase()
+  const groups: { drug: string; items: { phase: DosePhaseInput; endDate: Date }[] }[] = []
+  phases.forEach((phase, i) => {
+    const endDate = phases[i + 1]?.from ?? end
+    const key = normDrug(phase.drug)
+    const lastGroup = groups[groups.length - 1]
+    if (lastGroup && normDrug(lastGroup.drug) === key) {
+      lastGroup.items.push({ phase, endDate })
+    } else {
+      groups.push({ drug: (phase.drug ?? '').trim(), items: [{ phase, endDate }] })
     }
-  }
-
-  let step = `M${L} ${height - B}`
-  phases.forEach((p, i) => {
-    const x = X(p.from.getTime())
-    step += i === 0 ? `L${x} ${height - B}` : ''
-    step += `L${x} ${Yd(p.doseMg)}`
-    step += `L${X((phases[i + 1]?.from ?? end).getTime())} ${Yd(p.doseMg)}`
   })
+
+  const multiDrug = groups.length > 1
+  const segments: DoseSegment[] = groups.map((group) => {
+    const sortedDoses = [...new Set(group.items.map((it) => it.phase.doseMg).filter((d) => d > 0))].sort((a, b) => a - b)
+    const minDose = sortedDoses[0] ?? 0
+    const maxDose = sortedDoses[sortedDoses.length - 1] ?? 1
+    const K = sortedDoses.length
+    // Multi-drug segments always use a strictly 0-based linear scale proportional to dose.
+    // Single-drug segments use linear 0-based when spread <= 10x, or equal steps for extreme 40x titration spans.
+    const useLinear = multiDrug || (minDose > 0 && maxDose / minDose <= 10)
+    const linearMax = maxDose * 1.12
+
+    const doseYMap = new Map<number, number>()
+    if (useLinear) {
+      const Ylin = scaleLinear().domain([0, linearMax]).range([bottom, T])
+      for (const d of sortedDoses) doseYMap.set(d, Ylin(d))
+    } else {
+      sortedDoses.forEach((d, i) => {
+        doseYMap.set(d, bottom - ((i + 1) / (K + 0.35)) * availH)
+      })
+    }
+
+    const Yd = (dose: number): number => {
+      if (dose <= 0) return bottom
+      const exact = doseYMap.get(dose)
+      if (exact !== undefined) return exact
+      if (useLinear) return scaleLinear().domain([0, linearMax]).range([bottom, T])(dose)
+      return bottom
+    }
+
+    const fromX = X(group.items[0]!.phase.from.getTime())
+    const toX = X(group.items[group.items.length - 1]!.endDate.getTime())
+    let path = `M${fromX} ${bottom}`
+    for (const it of group.items) {
+      const x0 = X(it.phase.from.getTime())
+      const x1 = X(it.endDate.getTime())
+      const y = Yd(it.phase.doseMg)
+      path += `L${x0} ${y}L${x1} ${y}`
+    }
+
+    const levels = thinLevels(sortedDoses.map((dose) => ({ dose, y: doseYMap.get(dose)! })))
+    return { drug: group.drug, fromX, toX, path, levels }
+  })
+
+  const dividers = segments.slice(1).map((seg) => ({ x: seg.fromX, drug: seg.drug }))
+  const activeLevels = segments[segments.length - 1]?.levels ?? []
+  const legacyStepPath =
+    segments.length === 1
+      ? `M${L} ${bottom}L${segments[0]!.path.slice(1)}`
+      : segments.map((s) => s.path).join(' ')
 
   const wp: Point[] = trend.map((p) => [X(p.date.getTime()), Yw(p.kg)])
   const firstP = trend[0]
   const lastP = trend[trend.length - 1]
+
+  // Prevent month label overlap on narrow phone screens (e.g. 402px).
+  const MIN_MONTH_GAP = 42
   const months: DoseGeometry['months'] = []
   for (let d = new Date(start.getFullYear(), start.getMonth() + 1, 1); d <= end; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
-    months.push({ date: d, x: X(d.getTime()) })
+    const mx = X(d.getTime())
+    const prev = months[months.length - 1]
+    if (prev === undefined || mx - prev.x >= MIN_MONTH_GAP) {
+      months.push({ date: d, x: mx })
+    }
   }
 
   return {
     width,
     height,
-    bottom: height - B,
-    levels: filteredLevels,
-    stepPath: step,
+    bottom,
+    levels: activeLevels,
+    segments,
+    dividers,
+    stepPath: legacyStepPath,
     weightPath: smoothPath(wp),
     first: firstP === undefined ? null : { x: X(firstP.date.getTime()), y: Yw(firstP.kg), kg: firstP.kg },
     last: lastP === undefined ? null : { x: X(lastP.date.getTime()), y: Yw(lastP.kg), kg: lastP.kg },

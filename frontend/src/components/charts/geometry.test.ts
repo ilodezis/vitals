@@ -153,6 +153,49 @@ describe('dose chart', () => {
       expect(dist).toBeGreaterThanOrEqual(16)
     }
   })
+
+  it('partitions dose segments by drug with 0-based linear scales and keeps weight continuous', () => {
+    const g = doseGeometry({
+      width: 480,
+      phone: false,
+      phases: [
+        { from: d(1, 1), doseMg: 0.25, drug: 'drug_a' },
+        { from: d(3, 1), doseMg: 0.5, drug: 'drug_a' },
+        { from: d(5, 1), doseMg: 2.5, drug: 'drug_b' },
+        { from: d(7, 1), doseMg: 5.0, drug: 'drug_b' },
+      ],
+      trend: [
+        { date: d(1, 1), kg: 95 },
+        { date: d(5, 1), kg: 90 },
+        { date: d(9, 1), kg: 86 },
+      ],
+      start: d(1, 1),
+      end: d(9, 1),
+    })
+
+    expect(g.segments).toHaveLength(2)
+    expect(g.dividers).toHaveLength(1)
+    expect(g.dividers[0]?.drug).toBe('drug_b')
+    // Proportional from zero: 0.25 is half the height of 0.5 above baseline.
+    const a = g.segments[0]!
+    expect(g.bottom - a.levels[1]!.y).toBeCloseTo((g.bottom - a.levels[0]!.y) * 2, 1)
+    // Weight line stays a single continuous path across the switch.
+    expect(g.weightPath.match(/M/g)).toHaveLength(1)
+  })
+
+  it('thins colliding month ticks on narrow phone widths', () => {
+    const g = doseGeometry({
+      width: 340,
+      phone: true,
+      phases: [{ from: d(1, 1), doseMg: 1.0, drug: 'drug_a' }],
+      trend: [{ date: d(1, 1), kg: 90 }, { date: d(12, 1), kg: 85 }],
+      start: d(1, 1),
+      end: d(12, 1),
+    })
+    for (let i = 1; i < g.months.length; i++) {
+      expect(g.months[i]!.x - g.months[i - 1]!.x).toBeGreaterThanOrEqual(42)
+    }
+  })
 })
 
 describe('marker chart', () => {

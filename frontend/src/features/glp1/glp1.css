@@ -50,3 +50,13 @@
 .row .acts .pips { margin-right: var(--s1); }
 .glp1-summary { margin: 12px 0 0; }
 .se-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+
+/* On phones, keep the injection site map above the dose phases list. */
+@container app (max-width: 767px) {
+  .glp1-o-cycle { order: 0; }
+  .glp1-o-chart { order: 1; }
+  .glp1-o-sites { order: 2; }
+  .glp1-o-phases { order: 3; }
+  .glp1-o-effects { order: 4; }
+  .glp1-o-history { order: 5; }
+}
