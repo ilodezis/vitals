@@ -2,10 +2,10 @@
 
 use serde_json::{json, Value};
 use std::sync::Arc;
+use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::Conn;
 use vitals_core::enums::Source;
 use vitals_core::errors::{CoreError, CoreResult};
-use vitals_core::timeutils::today_local;
 use vitals_runtime::AppState;
 use vitals_signals::plan_steps_service::{self as steps, StepInput, STATUSES, STATUS_OPEN};
 
@@ -37,7 +37,7 @@ async fn get_plan_steps(args: &Value, state: &Arc<AppState>) -> Result<ToolOutco
     }
     let filter = (status != "all").then_some(status.as_str());
     let mut conn = state.db.acquire().await.map_err(core_error_outcome)?;
-    let today = today_local();
+    let today = owner_today(&mut conn).await.map_err(core_error_outcome)?;
     let rows: Vec<Value> = steps::list_views(&mut conn, filter)
         .await
         .map_err(core_error_outcome)?
@@ -113,7 +113,8 @@ async fn apply(conn: &mut Conn, change: Change) -> CoreResult<Value> {
     let view = steps::get_view(conn, id)
         .await?
         .ok_or_else(|| CoreError::Internal(format!("plan step {id} disappeared")))?;
-    Ok(view.to_json(today_local()))
+    let today = owner_today(conn).await?;
+    Ok(view.to_json(today))
 }
 
 async fn save_plan_step(args: &Value, state: &Arc<AppState>) -> Result<ToolOutcome, ToolOutcome> {

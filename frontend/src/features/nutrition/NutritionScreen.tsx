@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { api, failText, ok } from '@/api/client'
-import { useTodayIso } from '@/app/session'
+import { useOwnerTodayIso } from '@/app/session'
 import { setNutritionContextDate } from '@/components/sheet/logSheetStore'
 import { ConfirmButton } from '@/components/controls/ConfirmButton'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
@@ -27,7 +27,7 @@ type NutritionView = components['schemas']['NutritionView']
 export default function NutritionScreen() {
   const { t, lang, plural } = useT()
   const queryClient = useQueryClient()
-  const todayStr = useTodayIso()
+  const todayStr = useOwnerTodayIso()
 
   const [selectedDate, setSelectedDate] = useState<string>(todayStr)
   const pickerRef = useRef<HTMLInputElement>(null)

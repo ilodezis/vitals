@@ -6001,6 +6001,11 @@ export interface components {
         };
         /** SessionView */
         SessionView: {
+            /**
+             * Day End
+             * @default 05:00
+             */
+            day_end: string;
             /** Enabled Modules */
             enabled_modules: {
                 [key: string]: boolean;
@@ -6011,6 +6016,8 @@ export interface components {
              */
             lang: "en" | "ru";
             nav: components["schemas"]["Nav"];
+            /** Owner Today */
+            owner_today: string;
             /** Rail */
             rail: components["schemas"]["RailStat"][];
             /** Today */
@@ -15416,4 +15423,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: dd0aeca7e71cd8f29c6cb71943b187e019369fb322a9513508f8c75873fd28a0
+// openapi.json sha256: 18686b5b9454e4a956b07b2b2682d01f74baff5729ce1095aeef7a9f3f3ca0cc

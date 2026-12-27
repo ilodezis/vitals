@@ -4,10 +4,11 @@ use jiff::civil::{Date, Time};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::sync::Arc;
+use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::{Conn, DbRow, DbRowHelpers, SqlVal};
 use vitals_core::errors::{CoreError, CoreResult};
 use vitals_core::params;
-use vitals_core::timeutils::{format_iso_dt, today_local};
+use vitals_core::timeutils::format_iso_dt;
 use vitals_fitness::nutrition_service::{self, MealPatch, NewMeal};
 use vitals_runtime::AppState;
 use vitals_settings::profile_store;
@@ -146,10 +147,10 @@ async fn effective_config(
 }
 
 async fn get_nutrition_summary(args: &Value, state: &Arc<AppState>) -> Result<Value, ToolOutcome> {
-    let today = today_local();
+    let mut conn = state.db.acquire().await.map_err(core_error_outcome)?;
+    let today = owner_today(&mut conn).await.map_err(core_error_outcome)?;
     let start = parse_date(args.get("start_date"), Some(today), "start_date")?.unwrap_or(today);
     let end = parse_date(args.get("end_date"), Some(today), "end_date")?.unwrap_or(today);
-    let mut conn = state.db.acquire().await.map_err(core_error_outcome)?;
     let cfg = effective_config(&mut conn, state)
         .await
         .map_err(core_error_outcome)?;
@@ -239,7 +240,8 @@ async fn handle_get_nutrition(args: &Value, state: &Arc<AppState>) -> Result<Val
 // ── save_meal ───────────────────────────────────────────────────────────────
 
 async fn log_meal_handler(args: &Value, state: &Arc<AppState>) -> Result<Value, ToolOutcome> {
-    let today = today_local();
+    let mut conn = state.db.acquire().await.map_err(core_error_outcome)?;
+    let today = owner_today(&mut conn).await.map_err(core_error_outcome)?;
     let on_date = parse_date(args.get("on_date"), Some(today), "on_date")?.unwrap_or(today);
     let eaten_at = parse_time(args.get("eaten_at"), "eaten_at")?;
     let name = match args.get("name") {
@@ -270,7 +272,6 @@ async fn log_meal_handler(args: &Value, state: &Arc<AppState>) -> Result<Value, 
         meal = meal.note(n);
     }
 
-    let mut conn = state.db.acquire().await.map_err(core_error_outcome)?;
     conn.begin().await.map_err(core_error_outcome)?;
     let row = match nutrition_service::log_meal(&mut conn, &meal).await {
         Ok(r) => r,

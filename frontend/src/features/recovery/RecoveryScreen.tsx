@@ -15,7 +15,7 @@ import { DomainAlerts } from '@/components/controls/DomainAlerts'
 import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { preloadScreen } from '@/components/shell/screens'
 import { type ScreenId } from '@/components/shell/nav'
-import { useToday } from '@/app/session'
+import { useOwnerToday } from '@/app/session'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { daysBetween, longDate, parseIsoDate, shortDate, syncedLabel, weekdayShort } from '@/lib/dates'
@@ -45,7 +45,7 @@ const unitName = (unit: string, t: (key: string) => string): string => (unit ===
 
 export default function RecoveryScreen() {
   const { t, lang, plural } = useT()
-  const today = useToday()
+  const today = useOwnerToday()
   const view = useRecoveryView()
   const go = useGo()
   const queryClient = useQueryClient()

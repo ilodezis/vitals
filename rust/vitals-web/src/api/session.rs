@@ -6,7 +6,8 @@ use axum::routing::get;
 use axum::Router;
 use serde_json::{json, Value};
 use std::sync::Arc;
-use vitals_core::timeutils::today_local;
+use vitals_core::conflict_registrations::{format_day_end, owner_day_end};
+use vitals_core::timeutils::{day_of, now_local};
 use vitals_runtime::AppState;
 use vitals_settings::{language_service, modules_service};
 
@@ -30,6 +31,9 @@ async fn read_session_ext(state: Arc<AppState>, username: String) -> ApiResult<R
             .iter()
             .map(|s| s.to_json())
             .collect();
+    let day_end = owner_day_end(&mut conn).await.map_err(ApiError::from)?;
+    let now = now_local();
+    let owner_day = day_of(now, day_end);
 
     let enabled_json: Value = Value::Object(
         enabled
@@ -40,7 +44,9 @@ async fn read_session_ext(state: Arc<AppState>, username: String) -> ApiResult<R
     let body = json!({
         "username": username,
         "lang": lang,
-        "today": today_local().strftime("%Y-%m-%d").to_string(),
+        "today": now.date().strftime("%Y-%m-%d").to_string(),
+        "owner_today": owner_day.strftime("%Y-%m-%d").to_string(),
+        "day_end": format_day_end(day_end),
         "enabled_modules": enabled_json,
         "nav": modules_service::nav_payload(&enabled),
         "rail": rail,

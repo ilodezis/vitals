@@ -13,6 +13,7 @@ use std::collections::HashSet;
 use jiff::ToSpan;
 use serde_json::{json, Value};
 use vitals_core::config::CoreConfig;
+use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::Conn;
 use vitals_core::i18n::{self, decimal, plural};
 use vitals_core::timeutils::today_local;
@@ -161,7 +162,8 @@ async fn recovery_stat(conn: &mut Conn) -> CoreResult<Option<RailStat>> {
 }
 
 async fn nutrition_stat(conn: &mut Conn, cfg: &CoreConfig) -> CoreResult<Option<RailStat>> {
-    let summary = nutrition_service::daily_summary(conn, today_local(), cfg).await?;
+    let day = owner_today(conn).await?;
+    let summary = nutrition_service::daily_summary(conn, day, cfg).await?;
     let meal_count = summary
         .get("meal_count")
         .and_then(Value::as_i64)
@@ -412,7 +414,8 @@ pub async fn more_stats_raw_with_deps(
     }
 
     if on.contains("nutrition") {
-        let summary = nutrition_service::daily_summary(conn, today, cfg).await?;
+        let owner_day = owner_today(conn).await?;
+        let summary = nutrition_service::daily_summary(conn, owner_day, cfg).await?;
         let has_meals = summary
             .get("meal_count")
             .and_then(Value::as_i64)

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, failText, ok } from '@/api/client'
-import { useSession, useToday, useTodayIso } from '@/app/session'
+import { useOwnerTodayIso, useSession, useToday, useTodayIso } from '@/app/session'
 import { Alert } from '@/components/controls/Alert'
 import { OptionGroup } from '@/components/controls/Choices'
 import { ConflictAlert } from '@/components/controls/ConflictAlert'
@@ -306,7 +306,7 @@ function WeightPane({ enter }: { enter: boolean }) {
 function MealPane({ enter, initialDate }: { enter: boolean; initialDate: string | null }) {
   const { t } = useT()
   const queryClient = useQueryClient()
-  const todayIso = useTodayIso()
+  const todayIso = useOwnerTodayIso()
   const clock = useClock()
   const [date, setDate] = useState(() => initialDate || todayIso)
   const [name, setName] = useState('')

@@ -8,7 +8,7 @@ use crate::db::{Conn, DbRow, DbRowHelpers};
 use crate::errors::CoreResult;
 use crate::timeutils::{day_of, now_local, parse_time, today_local};
 use async_trait::async_trait;
-use jiff::civil::{Date, Time};
+use jiff::civil::{Date, DateTime, Time};
 use jiff::ToSpan;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -125,17 +125,25 @@ pub const SKINCARE_FLAGS: &[&str] = &[
     "benzoyl_peroxide",
 ];
 
-/// The owner's routine day: yesterday until `day_end` (05:00 default, clamped
-/// at 06:00) has passed.
-pub async fn skincare_routine_today(conn: &mut Conn) -> CoreResult<Date> {
+pub const DEFAULT_DAY_END_HOUR: i8 = 5;
+pub const DAY_END_MAX_HOUR: i8 = 6;
+
+/// Format a `day_end` boundary as `HH:MM`.
+pub fn format_day_end(time: Time) -> String {
+    format!("{:02}:{:02}", time.hour(), time.minute())
+}
+
+/// Configured end-of-day boundary from `app_settings` (`proactive.day_end`).
+/// Defaults to `05:00` and clamps at `06:00`.
+pub async fn owner_day_end(conn: &mut Conn) -> CoreResult<Time> {
     let row = conn
         .query_one(
             "SELECT value FROM app_settings WHERE key = ?",
             crate::params!["proactive"],
         )
         .await?;
-    let mut day_end = Time::constant(5, 0, 0, 0);
-    let max = Time::constant(6, 0, 0, 0);
+    let mut day_end = Time::constant(DEFAULT_DAY_END_HOUR, 0, 0, 0);
+    let max = Time::constant(DAY_END_MAX_HOUR, 0, 0, 0);
     if let Some(value) = row.and_then(|r| r.json("value")) {
         if let Some(raw) = value.get("day_end").and_then(Value::as_str) {
             if let Some(parsed) = parse_time(raw) {
@@ -143,7 +151,24 @@ pub async fn skincare_routine_today(conn: &mut Conn) -> CoreResult<Date> {
             }
         }
     }
-    Ok(day_of(now_local(), day_end))
+    Ok(day_end)
+}
+
+/// Owner day at a specific local wall-clock moment: yesterday until `day_end`
+/// has passed.
+pub async fn owner_day_at(conn: &mut Conn, moment: DateTime) -> CoreResult<Date> {
+    Ok(day_of(moment, owner_day_end(conn).await?))
+}
+
+/// The owner's current day: yesterday until `day_end` (05:00 default, clamped
+/// at 06:00) has passed.
+pub async fn owner_today(conn: &mut Conn) -> CoreResult<Date> {
+    owner_day_at(conn, now_local()).await
+}
+
+/// Compatibility alias for skincare callers using the unified owner day.
+pub async fn skincare_routine_today(conn: &mut Conn) -> CoreResult<Date> {
+    owner_today(conn).await
 }
 
 pub struct SkincareResolver;
@@ -468,7 +493,7 @@ pub struct NutritionResolver;
 #[async_trait]
 impl DomainResolver for NutritionResolver {
     async fn resolve(&self, conn: &mut Conn) -> CoreResult<Vec<Value>> {
-        let today = today_local();
+        let today = owner_today(conn).await?;
         let meals = conn
             .query_all(
                 "SELECT * FROM meal_logs WHERE date = ? \
@@ -603,4 +628,103 @@ pub fn register_all_resolvers() {
     register_domain_resolver("labs", Arc::new(LabsResolver));
     register_domain_resolver("nutrition", Arc::new(NutritionResolver));
     register_domain_resolver("hrt", Arc::new(HrtResolver));
+}
+
+#[cfg(test)]
+mod owner_day_tests {
+    use super::*;
+    use crate::db::{Db, SqlVal};
+
+    async fn setup_db() -> Conn {
+        let db = Db::connect_memory().await.unwrap();
+        let mut conn = db.acquire().await.unwrap();
+        conn.execute(
+            "CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT)",
+            vec![],
+        )
+        .await
+        .unwrap();
+        conn
+    }
+
+    async fn set_day_end(conn: &mut Conn, raw: Value) {
+        conn.execute(
+            "INSERT INTO app_settings (key, value) VALUES (?, ?) \
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            vec!["proactive".into(), SqlVal::Json(raw)],
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn owner_day_at_respects_default_boundary() {
+        let mut conn = setup_db().await;
+        let d1 = jiff::civil::date(2026, 6, 10);
+        let d2 = jiff::civil::date(2026, 6, 11);
+
+        assert_eq!(
+            owner_day_at(&mut conn, d1.at(23, 59, 0, 0)).await.unwrap(),
+            d1
+        );
+        assert_eq!(
+            owner_day_at(&mut conn, d2.at(0, 1, 0, 0)).await.unwrap(),
+            d1
+        );
+        assert_eq!(
+            owner_day_at(&mut conn, d2.at(4, 59, 0, 0)).await.unwrap(),
+            d1
+        );
+        assert_eq!(
+            owner_day_at(&mut conn, d2.at(5, 0, 0, 0)).await.unwrap(),
+            d2
+        );
+        assert_eq!(
+            format_day_end(owner_day_end(&mut conn).await.unwrap()),
+            "05:00"
+        );
+    }
+
+    #[tokio::test]
+    async fn owner_day_at_respects_custom_day_end_and_clamps_max() {
+        let mut conn = setup_db().await;
+        let d1 = jiff::civil::date(2026, 6, 10);
+        let d2 = jiff::civil::date(2026, 6, 11);
+
+        set_day_end(&mut conn, json!({"day_end": "03:00"})).await;
+        assert_eq!(
+            format_day_end(owner_day_end(&mut conn).await.unwrap()),
+            "03:00"
+        );
+        assert_eq!(
+            owner_day_at(&mut conn, d2.at(2, 59, 0, 0)).await.unwrap(),
+            d1
+        );
+        assert_eq!(
+            owner_day_at(&mut conn, d2.at(3, 0, 0, 0)).await.unwrap(),
+            d2
+        );
+
+        // Values later than 06:00 are clamped to 06:00.
+        set_day_end(&mut conn, json!({"day_end": "09:00"})).await;
+        assert_eq!(
+            format_day_end(owner_day_end(&mut conn).await.unwrap()),
+            "06:00"
+        );
+        assert_eq!(
+            owner_day_at(&mut conn, d2.at(5, 59, 0, 0)).await.unwrap(),
+            d1
+        );
+        assert_eq!(
+            owner_day_at(&mut conn, d2.at(6, 0, 0, 0)).await.unwrap(),
+            d2
+        );
+
+        // Malformed setting falls back to 05:00.
+        set_day_end(&mut conn, json!({"day_end": "not-a-time"})).await;
+        assert_eq!(
+            format_day_end(owner_day_end(&mut conn).await.unwrap()),
+            "05:00"
+        );
+    }
 }

@@ -35,6 +35,44 @@ export function freshTodayIso(serverToday: string | undefined, now: Date = new D
   return serverToday < device ? device : serverToday
 }
 
+const DEFAULT_DAY_END = '05:00'
+const MAX_DAY_END = '06:00'
+
+/** Parse HH:MM into a normalized cutoff clamped to at most 06:00; falls back to 05:00. */
+export function normalizeDayEnd(dayEnd: string | undefined): string {
+  if (!dayEnd) return DEFAULT_DAY_END
+  const match = /^(\d{2}):(\d{2})$/.exec(dayEnd.trim())
+  if (!match) return DEFAULT_DAY_END
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
+    return DEFAULT_DAY_END
+  }
+  const hhmm = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+  return hhmm > MAX_DAY_END ? MAX_DAY_END : hhmm
+}
+
+/** True when the local clock is strictly before the owner's day rollover cutoff. */
+export function isBeforeDayEnd(dayEnd: string | undefined, now: Date = new Date()): boolean {
+  const cutoff = normalizeDayEnd(dayEnd)
+  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  return hhmm < cutoff
+}
+
+/** Owner's current day (`YYYY-MM-DD`), shifting back one day while local clock is before `dayEnd`.
+ *  The server's date wins unless it is behind the device's owner day (stale overnight cache). */
+export function freshOwnerTodayIso(
+  serverOwnerToday: string | undefined,
+  dayEnd: string | undefined,
+  now: Date = new Date(),
+): string {
+  const device = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (isBeforeDayEnd(dayEnd, now)) device.setDate(device.getDate() - 1)
+  const deviceOwner = toIsoDate(device)
+  if (!serverOwnerToday) return deviceOwner
+  return serverOwnerToday < deviceOwner ? deviceOwner : serverOwnerToday
+}
+
 /** The local date (see `freshTodayIso`), with a local-calendar fallback for isolated component
  *  tests where session isn't prefetched. */
 export const useToday = (): Date => {
@@ -45,4 +83,15 @@ export const useToday = (): Date => {
 export const useTodayIso = (): string => {
   const { data } = useQuery({ ...sessionQuery, retry: false })
   return freshTodayIso(data?.today)
+}
+
+/** The owner's day (see `freshOwnerTodayIso`), with a device fallback when session isn't loaded. */
+export const useOwnerToday = (): Date => {
+  const iso = useOwnerTodayIso()
+  return useMemo(() => parseIsoDate(iso), [iso])
+}
+
+export const useOwnerTodayIso = (): string => {
+  const { data } = useQuery({ ...sessionQuery, retry: false })
+  return freshOwnerTodayIso(data?.owner_today, data?.day_end)
 }

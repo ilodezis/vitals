@@ -364,13 +364,22 @@ pub async fn set_prefs(conn: &mut Conn, raw: impl Borrow<Value>) -> CoreResult<V
 /// The day the owner's routines are on right now — yesterday until ``day_end``
 /// has passed. Never fails (falls back to defaults).
 pub async fn routine_today(conn: &mut Conn, now: Option<DateTime>) -> CoreResult<Date> {
-    let settings = get_prefs(conn).await?;
-    let day_end_str = settings
-        .get("day_end")
-        .and_then(|v| v.as_str())
-        .unwrap_or(DEFAULT_DAY_END);
-    let day_end = as_time(day_end_str).unwrap_or(Time::constant(5, 0, 0, 0));
-    Ok(day_of(now.unwrap_or_else(now_local), day_end))
+    let moment = now.unwrap_or_else(now_local);
+    match vitals_core::conflict_registrations::owner_day_at(conn, moment).await {
+        Ok(d) => Ok(d),
+        Err(e) => {
+            tracing::warn!("proactive prefs: DB read failed; using defaults: {e}");
+            Ok(day_of(
+                moment,
+                Time::constant(
+                    vitals_core::conflict_registrations::DEFAULT_DAY_END_HOUR,
+                    0,
+                    0,
+                    0,
+                ),
+            ))
+        }
+    }
 }
 
 /// Is the proactive layer switched on at all (the emergency switch)?

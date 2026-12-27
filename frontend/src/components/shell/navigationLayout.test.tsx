@@ -88,6 +88,8 @@ function makeSession(items: SessionView['nav']['items']): SessionView {
     username: 'timur',
     lang: 'ru',
     today: '2026-12-14',
+    owner_today: '2026-12-14',
+    day_end: '05:00',
     enabled_modules: {},
     rail: [],
     nav: {

@@ -9537,6 +9537,11 @@
       },
       "SessionView": {
         "properties": {
+          "day_end": {
+            "default": "05:00",
+            "title": "Day End",
+            "type": "string"
+          },
           "enabled_modules": {
             "additionalProperties": {
               "type": "boolean"
@@ -9554,6 +9559,10 @@
           },
           "nav": {
             "$ref": "#/components/schemas/Nav"
+          },
+          "owner_today": {
+            "title": "Owner Today",
+            "type": "string"
           },
           "rail": {
             "items": {
@@ -9575,6 +9584,8 @@
           "username",
           "lang",
           "today",
+          "owner_today",
+          "day_end",
           "enabled_modules",
           "nav",
           "rail"

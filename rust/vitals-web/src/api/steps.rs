@@ -9,9 +9,9 @@ use axum::Router;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
+use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::Conn;
 use vitals_core::enums::Source;
-use vitals_core::timeutils::today_local;
 use vitals_runtime::AppState;
 use vitals_signals::plan_steps_service::{self as steps, StepInput, STATUSES};
 
@@ -61,8 +61,9 @@ fn overlay(obj: &Map<String, Value>, input: &mut StepInput) -> ApiResult<()> {
 }
 
 async fn view_json(conn: &mut Conn, step_id: i64) -> ApiResult<Value> {
+    let today = owner_today(conn).await.map_err(ApiError::from)?;
     map_result(steps::get_view(conn, step_id).await)?
-        .map(|view| view.to_json(today_local()))
+        .map(|view| view.to_json(today))
         .ok_or_else(not_found)
 }
 
@@ -79,7 +80,7 @@ async fn read_steps(
         )));
     }
     let mut conn = state.db.acquire().await.map_err(ApiError::from)?;
-    let today = today_local();
+    let today = owner_today(&mut conn).await.map_err(ApiError::from)?;
     let rows: Vec<Value> = map_result(steps::list_views(&mut conn, status.as_deref()).await)?
         .iter()
         .map(|view| view.to_json(today))
@@ -96,9 +97,10 @@ async fn create_step(
     if !obj.contains_key("date") {
         return Err(invalid("date is required"));
     }
-    let mut input = StepInput::new("", today_local());
-    overlay(&obj, &mut input)?;
     let mut conn = state.db.acquire().await.map_err(ApiError::from)?;
+    let today = owner_today(&mut conn).await.map_err(ApiError::from)?;
+    let mut input = StepInput::new("", today);
+    overlay(&obj, &mut input)?;
     conn.begin().await.map_err(ApiError::from)?;
     let step = map_result(steps::create_step(&mut conn, &input, Source::Manual.as_str()).await)?;
     let out = view_json(&mut conn, step.id).await?;
@@ -124,7 +126,8 @@ async fn update_step(
         map_result(steps::update_step(&mut conn, step_id, &input).await)?;
     }
     if let Some(Some(days)) = opt_int(&obj, "postpone_days")? {
-        map_result(steps::postpone(&mut conn, step_id, days, today_local()).await)?
+        let today = owner_today(&mut conn).await.map_err(ApiError::from)?;
+        map_result(steps::postpone(&mut conn, step_id, days, today).await)?
             .ok_or_else(|| invalid("a closed step cannot be moved"))?;
     }
     if let Some(Some(status)) = double_opt_str(&obj, "status")? {

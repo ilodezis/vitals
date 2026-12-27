@@ -11,8 +11,8 @@ use jiff::ToSpan;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
+use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::Conn;
-use vitals_core::timeutils::today_local;
 use vitals_fitness::nutrition_service::{self, MealPatch, NewMeal};
 use vitals_runtime::AppState;
 
@@ -226,7 +226,7 @@ async fn read_nutrition_inner(
     let mut conn = acquire(&state).await?;
     ensure_module(&state, &mut conn, "nutrition").await?;
 
-    let today = today_local();
+    let today = owner_today(&mut conn).await.map_err(ApiError::from)?;
     let selected_date = match q.get("date") {
         Some(raw) => query_date(raw)?,
         None => today,

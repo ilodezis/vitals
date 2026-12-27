@@ -119,6 +119,17 @@ async fn session_and_more_shape_module_toggle_and_rail() {
         body["today"],
         today_local().strftime("%Y-%m-%d").to_string()
     );
+    {
+        let mut conn = state.db.acquire().await.unwrap();
+        let expected_owner = vitals_core::conflict_registrations::owner_today(&mut conn)
+            .await
+            .unwrap();
+        assert_eq!(
+            body["owner_today"],
+            expected_owner.strftime("%Y-%m-%d").to_string()
+        );
+    }
+    assert_eq!(body["day_end"], "05:00");
     assert_eq!(
         body.as_object()
             .unwrap()
@@ -129,6 +140,8 @@ async fn session_and_more_shape_module_toggle_and_rail() {
             "username",
             "lang",
             "today",
+            "owner_today",
+            "day_end",
             "enabled_modules",
             "nav",
             "rail"

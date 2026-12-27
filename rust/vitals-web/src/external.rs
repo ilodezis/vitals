@@ -82,7 +82,9 @@ async fn external_summary(
         }
     };
     let cfg = state.config();
-    let today = today_local();
+    let today = vitals_core::conflict_registrations::owner_today(&mut conn)
+        .await
+        .unwrap_or_else(|_| today_local());
     let nutrition_today = if is_on("nutrition") {
         match vitals_fitness::nutrition_service::daily_summary(&mut conn, today, &cfg).await {
             Ok(v) => v,
@@ -234,7 +236,7 @@ async fn recovery_block(conn: &mut vitals_core::db::Conn) -> vitals_core::CoreRe
 }
 
 async fn activity_today_block(conn: &mut vitals_core::db::Conn) -> vitals_core::CoreResult<Value> {
-    let today = today_local();
+    let today = vitals_core::conflict_registrations::owner_today(conn).await?;
     let g = match vitals_garmin::garmin_service::get_daily(conn, today).await? {
         Some(g) => Some(g),
         None => vitals_garmin::garmin_service::latest_daily(conn, None).await?,
@@ -381,7 +383,10 @@ async fn latest_workout_block(conn: &mut vitals_core::db::Conn) -> vitals_core::
 }
 
 async fn skincare_today_block(conn: &mut vitals_core::db::Conn) -> Value {
-    let plan = match vitals_care::skincare_service::plan_for(conn, today_local()).await {
+    let today = vitals_core::conflict_registrations::owner_today(conn)
+        .await
+        .unwrap_or_else(|_| today_local());
+    let plan = match vitals_care::skincare_service::plan_for(conn, today).await {
         Ok(p) => p,
         Err(_) => return json!({"morning": [], "evening": []}),
     };

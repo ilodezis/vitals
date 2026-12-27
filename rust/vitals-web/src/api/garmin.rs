@@ -11,8 +11,9 @@ use jiff::Timestamp;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
+use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::Conn;
-use vitals_core::timeutils::{to_local_naive, to_local_naive_from_naive, today_local};
+use vitals_core::timeutils::{to_local_naive, to_local_naive_from_naive};
 use vitals_garmin::garmin_service::{self, GarminApi, GarminWeightApi};
 use vitals_garmin::models::{
     GarminActivity, GarminDaily, IntradayPoint, Norm, SyncSummary, SERIES_BODY_BATTERY,
@@ -227,7 +228,7 @@ async fn read_recovery_overview(State(state): State<Arc<AppState>>, _auth: Authe
 
 async fn read_recovery_overview_inner(state: Arc<AppState>) -> ApiResult<Response> {
     let mut conn = acquire(&state).await?;
-    let today = today_local();
+    let today = owner_today(&mut conn).await.map_err(ApiError::from)?;
     let latest = garmin_service::latest_daily(&mut conn, None)
         .await
         .map_err(ApiError::from)?;
@@ -513,7 +514,7 @@ async fn read_sleep_night_detail_inner(
     else {
         return Err(not_found());
     };
-    let today = today_local();
+    let today = owner_today(&mut conn).await.map_err(ApiError::from)?;
     let series = garmin_service::intraday_series_map(&mut conn, on_date, Some(SLEEP_SERIES_TYPES))
         .await
         .map_err(ApiError::from)?;

@@ -1,6 +1,6 @@
 import { Fragment, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useSession } from '@/app/session'
+import { normalizeDayEnd, useSession } from '@/app/session'
 import { Alert } from '@/components/controls/Alert'
 import { alertIdOf, alertsQuery, useHideAlerts } from '@/components/controls/alerts'
 import { Dot, Delta, TextButton } from '@/components/controls/Marks'
@@ -52,8 +52,21 @@ function Words({ text, from, step }: { text: string; from: number; step: number 
 }
 
 /** The clock in the kicker; it alone re-renders on the minute. */
-function Clock() {
-  return <span className="num">{useClock()}</span>
+function Clock({ dayEnd }: { dayEnd?: string }) {
+  const clock = useClock()
+  const { t } = useT()
+  const cutoff = normalizeDayEnd(dayEnd)
+  return (
+    <>
+      <span className="num">{clock}</span>
+      {clock < cutoff && (
+        <>
+          {' '}
+          <span className="sep" /> {t('app.today.day_until', { time: cutoff })}
+        </>
+      )}
+    </>
+  )
 }
 
 /** What each week-over-week row measures in, and how many decimals its numbers carry. */
@@ -75,7 +88,7 @@ export default function TodayScreen() {
   const { t, lang, plural } = useT()
   const view = useTodayView()
   const go = useGo()
-  const { enabled_modules: modules } = useSession()
+  const { enabled_modules: modules, day_end: dayEnd } = useSession()
   const { firstVisit } = useScreen()
   const [intro] = useState(() => firstVisit && !prefersReducedMotion())
   // Only a weigh-in that was not there when the screen opened plays the entrance.
@@ -169,7 +182,7 @@ export default function TodayScreen() {
       <TopBar title={t('nav.today')} />
       <div className="today-top">
         <div className="kicker">
-          {fullDate(today, lang)} <span className="sep" /> <Clock />
+          {fullDate(today, lang)} <span className="sep" /> <Clock dayEnd={dayEnd} />
         </div>
         <div className="sync">
           {view.sync.length === 0 ? (

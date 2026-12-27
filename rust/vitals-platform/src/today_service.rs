@@ -11,6 +11,7 @@ use jiff::ToSpan;
 use serde_json::{json, Map, Value};
 use vitals_core::analytics::project_from_level;
 use vitals_core::config::CoreConfig;
+use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::{Conn, DbRowHelpers};
 use vitals_core::enums::Severity;
 use vitals_core::i18n::{self, decimal};
@@ -415,11 +416,12 @@ pub async fn collect(
     redis: Option<&RedisHandle>,
 ) -> CoreResult<Value> {
     let _ = redis;
-    let today = today_local();
+    let today = owner_today(conn).await?;
+    let calendar_today = today_local();
     let cfg = CoreConfig::load().unwrap_or_else(|_| CoreConfig::defaults());
 
     let daily = garmin_service::list_daily(conn, brief_baseline_days() + 1).await?;
-    let ctx = brief::headline_context(conn, None, Some(&daily)).await?;
+    let ctx = brief::headline_context(conn, Some(today), Some(&daily)).await?;
     let weight = ctx.get("weight").cloned().unwrap_or(Value::Null);
     let garmin = ctx.get("garmin").cloned().unwrap_or(Value::Null);
     let baseline = garmin.get("baseline").cloned().unwrap_or_else(|| json!({}));
@@ -535,11 +537,11 @@ pub async fn collect(
 
     let this_week: Vec<&GarminDaily> = daily
         .iter()
-        .filter(|r| (0..7).contains(&(today - r.date).get_days()))
+        .filter(|r| (0..7).contains(&(calendar_today - r.date).get_days()))
         .collect();
     let last_week: Vec<&GarminDaily> = daily
         .iter()
-        .filter(|r| (7..14).contains(&(today - r.date).get_days()))
+        .filter(|r| (7..14).contains(&(calendar_today - r.date).get_days()))
         .collect();
     for key in RECOVERY_KEYS {
         let now = mean(&this_week, key);
@@ -556,11 +558,20 @@ pub async fn collect(
     }
 
     if module_on(enabled_modules, "nutrition") {
-        let this_cal =
-            nutrition_service::nutrition_summary(conn, today - 6.days(), today, &cfg).await?;
-        let last_cal =
-            nutrition_service::nutrition_summary(conn, today - 13.days(), today - 7.days(), &cfg)
-                .await?;
+        let this_cal = nutrition_service::nutrition_summary(
+            conn,
+            calendar_today - 6.days(),
+            calendar_today,
+            &cfg,
+        )
+        .await?;
+        let last_cal = nutrition_service::nutrition_summary(
+            conn,
+            calendar_today - 13.days(),
+            calendar_today - 7.days(),
+            &cfg,
+        )
+        .await?;
         let this_days = this_cal
             .get("days_with_logs")
             .and_then(Value::as_i64)
@@ -638,7 +649,7 @@ pub async fn collect(
         }
     }
     if weigh_ins {
-        if let Some(weigh_in) = weight_service::get_active_weight(conn, today).await? {
+        if let Some(weigh_in) = weight_service::get_active_weight(conn, calendar_today).await? {
             feed.push(raw_feed(
                 "weight",
                 "good",
