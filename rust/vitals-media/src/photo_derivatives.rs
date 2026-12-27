@@ -22,11 +22,11 @@
 use std::borrow::Borrow;
 use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
-use std::io::{BufWriter, ErrorKind, Write};
-use std::path::Path;
+use std::io::{BufRead, BufWriter, Cursor, ErrorKind, Seek, Write};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::upload_paths::{resolve_upload_path, UploadPathError};
+use crate::upload_paths::{resolve_upload_path, validate_relative_key, UploadPathError};
 use image::imageops::FilterType;
 use image::metadata::Orientation;
 use image::{DynamicImage, ImageDecoder, ImageEncoder, ImageReader};
@@ -115,8 +115,24 @@ pub fn derived_key(file_key: &str, variant: impl Borrow<Variant>) -> String {
     posix_join(&[folder, DERIVED_DIR, &derived_name])
 }
 
-/// The photo a derived copy was made from, or `None` when `key` is not a copy.
-pub fn original_key(key: &str) -> Option<String> {
+/// The derived copy key for a 1-indexed document page:
+/// `records/abc.pdf` + page 1 + `SCREEN` -> `records/derived/abc.pdf.p1.screen.webp`.
+pub fn page_derived_key(file_key: &str, page: usize, variant: impl Borrow<Variant>) -> String {
+    let variant = variant.borrow();
+    let (folder, name) = posix_split(file_key);
+    let derived_name = format!("{name}.p{page}.{}.webp", variant.name);
+    posix_join(&[folder, DERIVED_DIR, &derived_name])
+}
+
+enum DerivedKind<'a> {
+    Image {
+        folder: &'a str,
+        original_name: &'a str,
+    },
+    Page,
+}
+
+fn parse_derived(key: &str) -> Option<DerivedKind<'_>> {
     let (folder, name) = posix_split(key);
     if posix_basename(folder) != DERIVED_DIR {
         return None;
@@ -124,15 +140,111 @@ pub fn original_key(key: &str) -> Option<String> {
     for variant in VARIANTS {
         let suffix = format!(".{}.webp", variant.name);
         if name.ends_with(&suffix) && name.len() > suffix.len() {
-            let prefix = &name[..name.len() - suffix.len()];
-            return Some(posix_join(&[posix_dirname(folder), prefix]));
+            let stem = &name[..name.len() - suffix.len()];
+            if let Some((base, page_str)) = stem.rsplit_once(".p") {
+                if !page_str.is_empty() && page_str.bytes().all(|b| b.is_ascii_digit()) {
+                    if !base.is_empty()
+                        && !page_str.starts_with('0')
+                        && page_str.parse::<usize>().is_ok_and(|n| n >= 1)
+                    {
+                        return Some(DerivedKind::Page);
+                    }
+                    // Reject malformed `.p0`, `.p01`, or missing base like `.p1.screen.webp`.
+                    return None;
+                }
+            }
+            return Some(DerivedKind::Image {
+                folder,
+                original_name: stem,
+            });
         }
     }
     None
 }
 
+/// The photo a derived copy was made from, or `None` when `key` is not a photo
+/// copy (including `.p<N>.` PDF page previews, which must never fall back to
+/// serving the raw PDF inline).
+pub fn original_key(key: &str) -> Option<String> {
+    match parse_derived(key) {
+        Some(DerivedKind::Image {
+            folder,
+            original_name,
+        }) => Some(posix_join(&[posix_dirname(folder), original_name])),
+        Some(DerivedKind::Page) | None => None,
+    }
+}
+
+/// True when `key` names a derived WebP copy — either a photo variant
+/// (`*.thumb.webp`, `*.screen.webp`) or a document page preview
+/// (`*.p<N>.thumb.webp`, `*.p<N>.screen.webp`) in root or nested folders.
 pub fn is_derived(key: &str) -> bool {
-    original_key(key).is_some()
+    parse_derived(key).is_some()
+}
+
+fn normalize_upload_key(file_key: &str) -> &str {
+    let mut key = file_key.trim_start_matches('/');
+    while let Some(rest) = key.strip_prefix("uploads/") {
+        key = rest;
+    }
+    key
+}
+
+/// Preview `/static/uploads/<derived_key>` URLs for an uploaded image or PDF.
+///
+/// Leading `uploads/` prefixes are stripped so URLs never duplicate
+/// `/static/uploads/uploads/`. For PDFs with `page_count == 0`, returns empty.
+pub fn preview_urls_for_file(file_key: &str, is_pdf: bool, page_count: usize) -> Vec<String> {
+    let normalized = normalize_upload_key(file_key);
+    if normalized.is_empty() {
+        return Vec::new();
+    }
+    if is_pdf {
+        if page_count == 0 {
+            return Vec::new();
+        }
+        return (1..=page_count)
+            .map(|page| {
+                format!(
+                    "/static/uploads/{}",
+                    page_derived_key(normalized, page, SCREEN)
+                )
+            })
+            .collect();
+    }
+    vec![format!(
+        "/static/uploads/{}",
+        derived_key(normalized, SCREEN)
+    )]
+}
+
+/// Thumbnail `/static/uploads/<derived_key>` URL for an uploaded image or PDF.
+///
+/// Leading `uploads/` prefixes are stripped so URLs never duplicate
+/// `/static/uploads/uploads/`. For PDFs with `page_count == 0`, returns `None`.
+pub fn thumb_url_for_file(file_key: &str, is_pdf: bool, page_count: usize) -> Option<String> {
+    let normalized = normalize_upload_key(file_key);
+    if normalized.is_empty() {
+        return None;
+    }
+    if is_pdf {
+        if page_count == 0 {
+            return None;
+        }
+        return Some(format!(
+            "/static/uploads/{}",
+            page_derived_key(normalized, 1, THUMB)
+        ));
+    }
+    Some(format!(
+        "/static/uploads/{}",
+        derived_key(normalized, THUMB)
+    ))
+}
+
+/// Authenticated download URL for an uploaded original under `/static/uploads/`.
+pub fn download_url_for_file(file_key: &str) -> String {
+    format!("/static/uploads/{}", normalize_upload_key(file_key))
 }
 
 /// The original's URL and its two copies'. A copy not made yet is still a valid
@@ -239,10 +351,9 @@ const MAX_IMAGE_WIDTH: u32 = 12_000;
 const MAX_IMAGE_HEIGHT: u32 = 12_000;
 const MAX_DECODE_ALLOC_BYTES: u64 = 128 * 1024 * 1024;
 
-fn derive_inner(file_key: &str, static_dir: &Path) -> Result<(), String> {
-    let source = resolve_upload_path(static_dir, file_key).map_err(|e| e.to_string())?;
-    let mut reader =
-        ImageReader::open(&source).map_err(|e| format!("open {}: {e}", source.display()))?;
+fn decode_image_reader<R: BufRead + Seek>(
+    mut reader: ImageReader<R>,
+) -> Result<DynamicImage, String> {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_IMAGE_WIDTH);
     limits.max_image_height = Some(MAX_IMAGE_HEIGHT);
@@ -257,11 +368,18 @@ fn derive_inner(file_key: &str, static_dir: &Path) -> Result<(), String> {
     // Bake the camera's EXIF rotation into the pixels; copies carry no EXIF.
     image.apply_orientation(orientation);
     let has_alpha = image.color().has_alpha();
-    let mut image = if has_alpha {
+    Ok(if has_alpha {
         DynamicImage::ImageRgba8(image.into_rgba8())
     } else {
         DynamicImage::ImageRgb8(image.into_rgb8())
-    };
+    })
+}
+
+fn derive_inner(file_key: &str, static_dir: &Path) -> Result<(), String> {
+    let source = resolve_upload_path(static_dir, file_key).map_err(|e| e.to_string())?;
+    let reader =
+        ImageReader::open(&source).map_err(|e| format!("open {}: {e}", source.display()))?;
+    let mut image = decode_image_reader(reader)?;
 
     let mut variants: Vec<Variant> = VARIANTS.to_vec();
     variants.sort_by_key(|a| std::cmp::Reverse(a.size));
@@ -275,6 +393,81 @@ fn derive_inner(file_key: &str, static_dir: &Path) -> Result<(), String> {
         write_webp(&path, &image, variant.quality)?;
     }
     Ok(())
+}
+
+/// Encode rendered PNG pages of a PDF as WebP previews under `uploads_root`.
+///
+/// Writes a `SCREEN` (1600px max) WebP for each page at
+/// `page_derived_key(file_key, page, SCREEN)` and a page-1 `THUMB` (480px max)
+/// WebP at `page_derived_key(file_key, 1, THUMB)`. Returns the number of
+/// rendered pages written.
+pub fn write_pdf_page_previews(
+    file_key: &str,
+    pages_png: &[Vec<u8>],
+    uploads_root: &Path,
+) -> Result<usize, UploadPathError> {
+    let _ = resolve_upload_path(uploads_root, file_key)?;
+    if pages_png.is_empty() {
+        return Ok(0);
+    }
+
+    let mut written: Vec<PathBuf> = Vec::with_capacity(pages_png.len() + 1);
+    let result = (|| -> Result<usize, UploadPathError> {
+        for (idx, png_bytes) in pages_png.iter().enumerate() {
+            let page = idx + 1;
+            let image =
+                decode_image_reader(ImageReader::new(Cursor::new(png_bytes))).map_err(|e| {
+                    UploadPathError::Io(format!("decode page {page} for {file_key}: {e}"))
+                })?;
+
+            let screen_target = fit((image.width(), image.height()), SCREEN.size);
+            let screen_image = if screen_target != (image.width(), image.height()) {
+                image.resize_exact(screen_target.0, screen_target.1, FilterType::Lanczos3)
+            } else {
+                image
+            };
+            let screen_key = page_derived_key(file_key, page, SCREEN);
+            let screen_path = resolve_upload_path(uploads_root, &screen_key)?;
+            write_webp(&screen_path, &screen_image, SCREEN.quality).map_err(UploadPathError::Io)?;
+            written.push(screen_path);
+
+            if page == 1 {
+                let thumb_target = fit((screen_image.width(), screen_image.height()), THUMB.size);
+                let thumb_image = if thumb_target != (screen_image.width(), screen_image.height()) {
+                    screen_image.resize_exact(thumb_target.0, thumb_target.1, FilterType::Lanczos3)
+                } else {
+                    screen_image
+                };
+                let thumb_key = page_derived_key(file_key, 1, THUMB);
+                let thumb_path = resolve_upload_path(uploads_root, &thumb_key)?;
+                write_webp(&thumb_path, &thumb_image, THUMB.quality)
+                    .map_err(UploadPathError::Io)?;
+                written.push(thumb_path);
+            }
+        }
+        Ok(pages_png.len())
+    })();
+
+    if result.is_err() {
+        for path in written {
+            let _ = fs::remove_file(path);
+        }
+    }
+    result
+}
+
+/// Async wrapper around [`write_pdf_page_previews`] running image decode/encode
+/// work on a blocking thread.
+pub async fn write_pdf_page_previews_async(
+    file_key: &str,
+    pages_png: Vec<Vec<u8>>,
+    uploads_root: &Path,
+) -> Result<usize, UploadPathError> {
+    let key = file_key.to_string();
+    let root = uploads_root.to_path_buf();
+    tokio::task::spawn_blocking(move || write_pdf_page_previews(&key, &pages_png, &root))
+        .await
+        .map_err(|e| UploadPathError::Io(format!("pdf preview task failed: {e}")))?
 }
 
 /// Write both copies of a photo. `false` when the original cannot be read as an
@@ -334,6 +527,17 @@ pub fn remove_derivatives(file_key: &str, static_dir: &Path) {
     }
 }
 
+fn remove_file_ignoring_not_found(path: &Path) -> Result<(), UploadPathError> {
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(UploadPathError::Io(format!(
+            "remove {}: {e}",
+            path.display()
+        ))),
+    }
+}
+
 /// Remove an uploaded original and its derivatives, refusing any `file_key`
 /// that escapes `static_dir` (or contains a symlink).
 pub fn remove_upload_and_derivatives(
@@ -350,6 +554,64 @@ pub fn remove_upload_and_derivatives(
     }
     remove_derivatives(file_key, static_dir);
     Ok(())
+}
+
+/// Safely delete an uploaded file under `uploads_root` together with its image
+/// derivatives (`THUMB`, `SCREEN`) and PDF page derivatives (`1..=page_count`
+/// `SCREEN` plus page 1 `THUMB`), ignoring `NotFound`.
+pub fn delete_file_and_derivatives(
+    uploads_root: &Path,
+    file_key: &str,
+    page_count: usize,
+) -> Result<(), UploadPathError> {
+    let _ = validate_relative_key(file_key)?;
+    match fs::symlink_metadata(uploads_root) {
+        Ok(_) => {}
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(e) => {
+            return Err(UploadPathError::Io(format!(
+                "{}: {e}",
+                uploads_root.display()
+            )))
+        }
+    }
+
+    let original_path = resolve_upload_path(uploads_root, file_key)?;
+    remove_file_ignoring_not_found(&original_path)?;
+
+    for variant in VARIANTS {
+        let derived = derived_key(file_key, *variant);
+        let path = resolve_upload_path(uploads_root, &derived)?;
+        remove_file_ignoring_not_found(&path)?;
+    }
+
+    if page_count > 0 {
+        let thumb = page_derived_key(file_key, 1, THUMB);
+        let thumb_path = resolve_upload_path(uploads_root, &thumb)?;
+        remove_file_ignoring_not_found(&thumb_path)?;
+
+        for page in 1..=page_count {
+            let screen = page_derived_key(file_key, page, SCREEN);
+            let screen_path = resolve_upload_path(uploads_root, &screen)?;
+            remove_file_ignoring_not_found(&screen_path)?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Async wrapper around [`delete_file_and_derivatives`] running filesystem
+/// removals on a blocking thread.
+pub async fn delete_file_and_derivatives_async(
+    uploads_root: &Path,
+    file_key: &str,
+    page_count: usize,
+) -> Result<(), UploadPathError> {
+    let root = uploads_root.to_path_buf();
+    let key = file_key.to_string();
+    tokio::task::spawn_blocking(move || delete_file_and_derivatives(&root, &key, page_count))
+        .await
+        .map_err(|e| UploadPathError::Io(format!("delete upload task failed: {e}")))?
 }
 
 fn is_file(path: &Path) -> bool {

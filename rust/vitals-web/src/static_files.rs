@@ -106,8 +106,12 @@ pub fn file_ext(name: &str) -> String {
     }
 }
 
+fn has_image_ext(key: &str) -> bool {
+    IMAGE_EXTS.contains(&file_ext(key).trim_start_matches('.'))
+}
+
 fn is_photo_key(key: &str) -> bool {
-    !key.contains('/') && IMAGE_EXTS.contains(&file_ext(key).trim_start_matches('.'))
+    !key.contains('/') && has_image_ext(key)
 }
 
 fn detect_mime(path: &FsPath) -> String {
@@ -277,20 +281,35 @@ pub async fn serve_upload(
         return resp;
     }
     let base = static_dir(&state).join("uploads");
-    let key = key.trim_start_matches('/').to_string();
-    if let Some(full) = resolve_upload_file(&base, &key).await {
-        let is_raster = vitals_media::photo_derivatives::is_derived(&key) || is_photo_key(&key);
-        let cache = if is_raster {
+    serve_upload_from(&base, &key, &headers).await
+}
+
+async fn serve_upload_from(base: &FsPath, raw_key: &str, headers: &HeaderMap) -> Response {
+    let key = raw_key.trim_start_matches('/');
+    if vitals_media::validate_relative_key(key).is_err() {
+        return plain(StatusCode::NOT_FOUND, "Not Found");
+    }
+    if let Some(full) = resolve_upload_file(base, key).await {
+        // Derived WebP previews (root `derived/...` or nested `records/derived/...`,
+        // `labs/derived/...`) and root-level photos serve inline with private
+        // immutable caching. Raw originals inside subdirectories (especially PDFs
+        // and untrusted uploads) always download as attachments with `no-store`.
+        let serve_inline = vitals_media::photo_derivatives::is_derived(key) || is_photo_key(key);
+        let cache = if serve_inline {
             "private, max-age=31536000, immutable"
         } else {
             "private, no-store"
         };
-        return serve_file(&full, &headers, Some(cache), !is_raster).await;
+        return serve_file(&full, headers, Some(cache), !serve_inline).await;
     }
-    if let Some(orig) = vitals_media::photo_derivatives::original_key(&key) {
-        if let Some(full) = resolve_upload_file(&base, &orig).await {
-            let is_raster = is_photo_key(&orig);
-            return serve_file(&full, &headers, Some("private, no-store"), !is_raster).await;
+    if let Some(orig) = vitals_media::photo_derivatives::original_key(key) {
+        // Only raster image originals may act as a fallback when a derived copy
+        // is not yet on disk; PDFs and non-image uploads never fall back.
+        if has_image_ext(&orig) {
+            if let Some(full) = resolve_upload_file(base, &orig).await {
+                let serve_inline = is_photo_key(&orig);
+                return serve_file(&full, headers, Some("private, no-store"), !serve_inline).await;
+            }
         }
     }
     plain(StatusCode::NOT_FOUND, "Not Found")
@@ -369,5 +388,276 @@ mod tests {
             format_http_date(1_791_209_229).as_deref(),
             Some("Mon, 05 Oct 2026 14:07:09 GMT")
         );
+    }
+
+    fn tiny_png_bytes() -> Vec<u8> {
+        let img = image::RgbImage::from_pixel(32, 24, image::Rgb([12, 120, 210]));
+        let mut buf = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgb8(img)
+            .write_to(&mut buf, image::ImageFormat::Png)
+            .expect("encode tiny png");
+        buf.into_inner()
+    }
+
+    fn header_value(headers: &HeaderMap, name: header::HeaderName) -> Option<String> {
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string)
+    }
+
+    #[tokio::test]
+    async fn serve_upload_from_serves_derived_previews_inline_and_nested_originals_as_attachments()
+    {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let uploads = tmp.path().join("uploads");
+        std::fs::create_dir_all(uploads.join("records")).unwrap();
+        std::fs::create_dir_all(uploads.join("labs")).unwrap();
+        std::fs::write(tmp.path().join("secret.txt"), b"outside").unwrap();
+
+        // Write a real nested PDF + its WebP previews, a lab PDF + previews,
+        // a nested raw image + its derived WebP, and a root-level photo.
+        std::fs::write(uploads.join("records/doc.pdf"), b"%PDF-1.4 record").unwrap();
+        vitals_media::write_pdf_page_previews(
+            "records/doc.pdf",
+            &[tiny_png_bytes(), tiny_png_bytes()],
+            &uploads,
+        )
+        .expect("record pdf previews");
+
+        std::fs::write(uploads.join("labs/panel.pdf"), b"%PDF-1.4 lab").unwrap();
+        vitals_media::write_pdf_page_previews("labs/panel.pdf", &[tiny_png_bytes()], &uploads)
+            .expect("lab pdf previews");
+
+        std::fs::write(uploads.join("records/scan.png"), tiny_png_bytes()).unwrap();
+        assert!(vitals_media::derive("records/scan.png", &uploads));
+
+        std::fs::write(
+            uploads.join("records/note.html"),
+            b"<script>alert(1)</script>",
+        )
+        .unwrap();
+        std::fs::write(uploads.join("root_photo.png"), tiny_png_bytes()).unwrap();
+
+        let empty_headers = HeaderMap::new();
+
+        // Derived PDF page previews (records + labs) serve inline with immutable private cache.
+        for derived_key in [
+            "records/derived/doc.pdf.p1.screen.webp",
+            "records/derived/doc.pdf.p2.screen.webp",
+            "records/derived/doc.pdf.p1.thumb.webp",
+            "labs/derived/panel.pdf.p1.screen.webp",
+            "labs/derived/panel.pdf.p1.thumb.webp",
+            "records/derived/scan.png.screen.webp",
+            "records/derived/scan.png.thumb.webp",
+        ] {
+            let resp = serve_upload_from(&uploads, derived_key, &empty_headers).await;
+            assert_eq!(resp.status(), StatusCode::OK, "{derived_key}");
+            assert_eq!(
+                header_value(resp.headers(), header::CONTENT_TYPE).as_deref(),
+                Some("image/webp"),
+                "{derived_key}"
+            );
+            assert_eq!(
+                header_value(resp.headers(), header::CONTENT_DISPOSITION),
+                None,
+                "derived preview must serve inline: {derived_key}"
+            );
+            assert_eq!(
+                header_value(resp.headers(), header::CACHE_CONTROL).as_deref(),
+                Some("private, max-age=31536000, immutable"),
+                "{derived_key}"
+            );
+        }
+
+        // Raw nested originals (PDFs, images, HTML) MUST keep Content-Disposition: attachment + no-store.
+        for raw_key in [
+            "records/doc.pdf",
+            "labs/panel.pdf",
+            "records/scan.png",
+            "records/note.html",
+        ] {
+            let resp = serve_upload_from(&uploads, raw_key, &empty_headers).await;
+            assert_eq!(resp.status(), StatusCode::OK, "{raw_key}");
+            assert_eq!(
+                header_value(resp.headers(), header::CONTENT_DISPOSITION).as_deref(),
+                Some("attachment"),
+                "nested raw upload must force attachment: {raw_key}"
+            );
+            assert_eq!(
+                header_value(resp.headers(), header::CACHE_CONTROL).as_deref(),
+                Some("private, no-store"),
+                "{raw_key}"
+            );
+        }
+
+        // Missing PDF page preview or forged non-page PDF derivative NEVER falls back to raw PDF.
+        for missing_pdf_preview in [
+            "records/derived/doc.pdf.p9.screen.webp",
+            "records/derived/doc.pdf.screen.webp",
+            "labs/derived/panel.pdf.p2.thumb.webp",
+            "labs/derived/panel.pdf.thumb.webp",
+        ] {
+            let resp = serve_upload_from(&uploads, missing_pdf_preview, &empty_headers).await;
+            assert_eq!(
+                resp.status(),
+                StatusCode::NOT_FOUND,
+                "{missing_pdf_preview}"
+            );
+        }
+
+        // Existing root photo keys stay backward-compatible (inline + fallback when copy missing).
+        let resp = serve_upload_from(&uploads, "root_photo.png", &empty_headers).await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(
+            header_value(resp.headers(), header::CONTENT_DISPOSITION),
+            None
+        );
+        assert_eq!(
+            header_value(resp.headers(), header::CACHE_CONTROL).as_deref(),
+            Some("private, max-age=31536000, immutable")
+        );
+
+        let fallback = serve_upload_from(
+            &uploads,
+            "derived/root_photo.png.thumb.webp",
+            &empty_headers,
+        )
+        .await;
+        assert_eq!(fallback.status(), StatusCode::OK);
+        assert_eq!(
+            header_value(fallback.headers(), header::CONTENT_DISPOSITION),
+            None
+        );
+        assert_eq!(
+            header_value(fallback.headers(), header::CACHE_CONTROL).as_deref(),
+            Some("private, no-store")
+        );
+
+        // Path traversal is rejected with 404.
+        for traversal in [
+            "../secret.txt",
+            "records/../../secret.txt",
+            "records/derived/../../../secret.txt",
+            "..\\secret.txt",
+            "records/derived/..\\doc.pdf",
+            "C:/Windows/win.ini",
+            "",
+        ] {
+            let resp = serve_upload_from(&uploads, traversal, &empty_headers).await;
+            assert_eq!(resp.status(), StatusCode::NOT_FOUND, "{traversal}");
+        }
+    }
+
+    struct CleanupFiles(Vec<PathBuf>);
+    impl Drop for CleanupFiles {
+        fn drop(&mut self) {
+            for path in &self.0 {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn serve_upload_route_enforces_auth_headers_and_csp_on_nested_previews() {
+        let state = crate::test_support::test_state().await;
+        let app = crate::build_app(state.clone());
+        let cookie = crate::test_support::session_cookie(&state);
+
+        let uploads = static_dir(&state).join("uploads");
+        std::fs::create_dir_all(uploads.join("records")).unwrap();
+
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let pdf_key = format!("records/test-preview-{id}.pdf");
+        let pdf_path = uploads.join(&pdf_key);
+        std::fs::write(&pdf_path, b"%PDF-1.4 test").unwrap();
+        let screen_key = vitals_media::page_derived_key(&pdf_key, 1, vitals_media::SCREEN);
+        let thumb_key = vitals_media::page_derived_key(&pdf_key, 1, vitals_media::THUMB);
+        let _cleanup = CleanupFiles(vec![
+            pdf_path.clone(),
+            uploads.join(&screen_key),
+            uploads.join(&thumb_key),
+        ]);
+
+        vitals_media::write_pdf_page_previews(&pdf_key, &[tiny_png_bytes()], &uploads)
+            .expect("write preview");
+
+        let screen_url = format!("/static/uploads/{screen_key}");
+        let raw_url = format!("/static/uploads/{pdf_key}");
+
+        // Unauthenticated requests are blocked.
+        let (status, _, _) =
+            crate::test_support::send(&app, axum::http::Method::GET, &screen_url, None, &[]).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        // Authenticated derived preview serves inline with security headers preserved.
+        let (status, headers, _) = crate::test_support::send(
+            &app,
+            axum::http::Method::GET,
+            &screen_url,
+            None,
+            &[("cookie", cookie.as_str())],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            header_value(&headers, header::CONTENT_TYPE).as_deref(),
+            Some("image/webp")
+        );
+        assert_eq!(header_value(&headers, header::CONTENT_DISPOSITION), None);
+        assert_eq!(
+            header_value(&headers, header::CACHE_CONTROL).as_deref(),
+            Some("private, max-age=31536000, immutable")
+        );
+        assert_eq!(
+            headers.get("x-frame-options").and_then(|v| v.to_str().ok()),
+            Some("DENY")
+        );
+        assert_eq!(
+            headers
+                .get("content-security-policy")
+                .and_then(|v| v.to_str().ok()),
+            Some(crate::middleware::CSP)
+        );
+        assert_eq!(
+            headers
+                .get("x-content-type-options")
+                .and_then(|v| v.to_str().ok()),
+            Some("nosniff")
+        );
+
+        // Authenticated raw PDF keeps attachment + no-store + strict CSP/X-Frame-Options.
+        let (status, headers, _) = crate::test_support::send(
+            &app,
+            axum::http::Method::GET,
+            &raw_url,
+            None,
+            &[("cookie", cookie.as_str())],
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            header_value(&headers, header::CONTENT_DISPOSITION).as_deref(),
+            Some("attachment")
+        );
+        assert_eq!(
+            header_value(&headers, header::CACHE_CONTROL).as_deref(),
+            Some("private, no-store")
+        );
+        assert_eq!(
+            headers.get("x-frame-options").and_then(|v| v.to_str().ok()),
+            Some("DENY")
+        );
+
+        // Path traversal through route is rejected.
+        let (status, _, _) = crate::test_support::send(
+            &app,
+            axum::http::Method::GET,
+            "/static/uploads/records/derived/..%2F..%2F..%2Fserver.css",
+            None,
+            &[("cookie", cookie.as_str())],
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
     }
 }
