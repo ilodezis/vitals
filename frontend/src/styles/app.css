@@ -486,36 +486,31 @@ a.row:hover { background: rgba(255, 255, 255, .02); }
   .rail {
     display: flex; flex-direction: column; position: relative; z-index: 10;
     background: #17141B; border-right: 1px solid var(--line);
-    padding: 20px 12px 14px; height: 100%; overflow: hidden;
+    padding: 14px 12px 10px; height: 100%; overflow: hidden;
   }
-  .brand { flex: none; display: flex; align-items: center; gap: 9px; padding: 2px 10px 18px; font-family: var(--f-display); font-weight: 700; font-size: var(--t-lead); letter-spacing: -.03em; }
+  .brand { flex: none; display: flex; align-items: center; gap: 9px; padding: 2px 10px 10px; font-family: var(--f-display); font-weight: 700; font-size: var(--t-lead); letter-spacing: -.03em; }
   .rail-log { flex: none; }
   .rail-nav { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 16px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
   .rail-nav.fade-t { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px); mask-image: linear-gradient(to bottom, transparent, #000 20px); }
   .rail-nav.fade-b { -webkit-mask-image: linear-gradient(to top, transparent, #000 20px); mask-image: linear-gradient(to top, transparent, #000 20px); }
   .rail-nav.fade-t.fade-b { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 20px), transparent); }
-  .rail-g { font-size: var(--t-micro); color: var(--faint); font-weight: 600; padding: 14px 10px 4px; }
-  .rail-a { position: relative; display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: var(--r-sm); color: var(--fg-2); font-size: var(--t-body); transition: color var(--d2), background var(--d2); }
+  .rail-g { font-size: var(--t-eyebrow); color: var(--faint); font-weight: 600; padding: 8px 10px 2px; }
+  .rail-a { position: relative; display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 9px; height: 29px; padding: 0 10px; border-radius: var(--r-sm); color: var(--fg-2); font-size: var(--t-body); transition: color var(--d2), background var(--d2); }
   .rail-a:hover { color: var(--fg); background: rgba(255, 255, 255, .03); }
   .rail-a .ic { position: relative; width: 18px; height: 18px; display: grid; place-items: center; }
-  .rail-a .ic svg { position: absolute; width: 17px; height: 17px; opacity: 0; transform: scale(.4); transition: opacity var(--d3) var(--ease-out), transform var(--d3) var(--ease-out); }
-  .rail-a .ic::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--line-2); transition: transform var(--d3) var(--ease-out), opacity var(--d2); }
+  .rail-a .ic svg { width: 16px; height: 16px; opacity: .6; transition: opacity var(--d2) var(--ease-out), color var(--d2) var(--ease-out); }
+  .rail-a:hover .ic svg { opacity: .9; }
   .rail-a.on { color: var(--accent-2); }
   .rail-a.on:hover { background: none; }
-  .rail-a.on .ic svg { opacity: 1; transform: none; }
-  .rail-a.on .ic::after { transform: scale(0); opacity: 0; }
-  .rail-a.pinned { height: 36px; font-weight: 600; }
-  .rail-a.pinned .ic svg { opacity: 1; transform: none; }
-  .rail-a.pinned .ic::after { display: none; }
-  .rail-a .n { font-size: var(--t-micro); font-weight: 600; color: var(--bad-strong); }
+  .rail-a.on .ic svg { opacity: 1; color: var(--accent); }
+  .rail-a.pinned { height: 32px; font-weight: 600; }
+  .rail-a.pinned .ic svg { opacity: .85; }
+  .rail-a.pinned.on .ic svg { opacity: 1; color: var(--accent); }
+  .rail-a .n { font-size: var(--t-micro); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+  .rail-a .n.good { color: var(--good); }
+  .rail-a .n.bad { color: var(--bad-strong); }
   .rail-a.soon { color: var(--muted); }
-  .rail-status { flex: none; margin-top: 0; padding: 14px 10px 6px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
-  .rs { display: grid; grid-template-columns: 1fr auto; align-items: baseline; }
-  .rs span { font-size: var(--t-micro); color: var(--muted); }
-  .rs b { font-family: var(--f-display); font-weight: 500; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
-  .rs b small { font-family: var(--f-text); font-size: var(--t-micro); margin-left: 6px; font-weight: 600; }
-  .rs b small.good { color: var(--good); } .rs b small.bad { color: var(--bad-strong); }
-  .rail-foot { flex: none; display: flex; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line); margin-top: 0; }
+  .rail-foot { flex: none; display: flex; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); margin-top: 0; }
   .rail-foot a { flex: 1; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--t-label); color: var(--muted); }
   .rail-foot a:hover { background: rgba(255, 255, 255, .03); color: var(--fg); }
   .rail-foot svg { width: 15px; height: 15px; }
@@ -577,7 +572,7 @@ a.row:hover { background: rgba(255, 255, 255, .02); }
 }
 
 @container app (min-width: 768px) {
-  .rail-log { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; margin: 0 0 12px; border-radius: var(--r-sm); color: var(--fg-2); font-size: var(--t-body); font-weight: 500; transition: background var(--d2), color var(--d2); }
+  .rail-log { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; margin: 0 0 6px; border-radius: var(--r-sm); color: var(--fg-2); font-size: var(--t-body); font-weight: 500; transition: background var(--d2), color var(--d2); }
   .rail-log svg { width: 18px; height: 18px; }
   .rail-log kbd { margin-left: auto; font-family: var(--f-text); font-size: var(--t-micro); color: var(--faint); }
   .rail-log:hover { background: rgba(255, 255, 255, .04); color: var(--fg); }
@@ -626,21 +621,9 @@ textarea.input { height: auto; min-height: 48px; padding: 12px 14px; line-height
 
 @container app (min-width: 768px) {
   .page .hd { display: none; }
-
-  /* The rail holds three more sections now: a slightly tighter step keeps the status block on a 900 px screen */
-  .rail-a { height: 30px; }
-  .rail-g { padding-top: 10px; }
-  .brand { padding-bottom: 12px; }
-  .rail-log { margin-bottom: 8px; }
-  .rail-status { padding-top: 10px; }
-  .rail-foot { padding-top: 6px; }
   .rail-foot a.on { color: var(--accent-2); }
   .mast > .chips.sub { grid-row: 3; margin-top: 2px; gap: 20px; }
   .mast > .chips.sub .chip { height: 36px; }
-
-}
-@media (max-height: 980px) {
-  .rail-status { display: none; }
 }
 /* Reduced motion: everything becomes a cut */
 @media (prefers-reduced-motion: reduce) {

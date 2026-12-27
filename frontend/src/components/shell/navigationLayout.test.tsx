@@ -34,7 +34,7 @@ import { compactFilterOptions } from '@/components/controls/filterCompact'
 import { groupDayEvents } from '@/features/timeline/groupEvents'
 import SettingsScreen, { SETTINGS_TABS } from '@/features/settings/SettingsScreen'
 import { Headline, Mast } from './PageHead'
-import { Rail } from './Rail'
+import { buildRailBadges, Rail } from './Rail'
 
 const DICT: Record<string, string> = {
   'nav.today': 'Сегодня',
@@ -149,6 +149,41 @@ describe('Rail structure with full and reduced module lists', () => {
     const reducedHtml = renderWithSession(makeSession([navItem('weight', 'body')]), true, <Rail active="weight" />)
     expect(reducedHtml).toContain('Для врача')
     expect(reducedHtml).toContain('Настройки')
+    expect(fullHtml).not.toContain('rail-status')
+  })
+
+  it('builds inline rail badges from session rail and more stats', () => {
+    const stat = (over: Partial<SessionView['rail'][number]> & { key: SessionView['rail'][number]['key'] }): SessionView['rail'][number] => ({
+      weight_kg: null,
+      delta_kg: null,
+      sleep_seconds: null,
+      readiness: null,
+      calories: null,
+      calories_max: null,
+      protein_g: null,
+      days_since: null,
+      tone: '',
+      ...over,
+    })
+    const badges = buildRailBadges(
+      [
+        stat({ key: 'weight', weight_kg: 84.5, delta_kg: -0.3, tone: 'good' }),
+        stat({ key: 'recovery', sleep_seconds: 26400, readiness: 82, tone: 'good' }),
+        stat({ key: 'nutrition', calories: 1840 }),
+        stat({ key: 'workouts', days_since: 2 }),
+      ],
+      { labs: { out_of_range: 3 }, interactions: { firing: 1 } },
+      'en',
+      (key, p) => (key === 'app.rail.days_ago' ? `${p?.n}d` : key),
+    )
+    expect(badges).toEqual({
+      weight: { text: '84.5', tone: 'good' },
+      garmin: { text: '82', tone: 'good' },
+      nutrition: { text: '1 840' },
+      hevy: { text: '2d' },
+      labs: { text: '3', tone: 'bad' },
+      interactions: { text: '1', tone: 'bad' },
+    })
   })
 })
 
