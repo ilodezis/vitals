@@ -205,13 +205,13 @@ impl CoreConfig {
         let sex = sex_raw.trim().to_ascii_lowercase();
         let sex = if sex == "female" { "female" } else { "male" }.to_string();
         let bfs = runtime_settings::env("VITALS_BODY_FAT_SOURCE")
-            .unwrap_or_else(|| "latest".to_string())
+            .unwrap_or_else(|| "bia".to_string())
             .trim()
             .to_ascii_lowercase();
         let body_fat_source = if matches!(bfs.as_str(), "latest" | "navy" | "bia") {
             bfs
         } else {
-            "latest".to_string()
+            "bia".to_string()
         };
         let user_program = runtime_settings::env("VITALS_USER_PROGRAM")
             .unwrap_or_else(|| {
@@ -341,7 +341,7 @@ impl CoreConfig {
             timezone: DEFAULT_TIMEZONE.to_string(),
             height_cm: 190.0,
             sex: "male".to_string(),
-            body_fat_source: "latest".to_string(),
+            body_fat_source: "bia".to_string(),
             user_age: 18,
             user_program: "рекомпозиция тела (снижение жира, сохраняя мышцы) на протоколе GLP-1, с силовыми тренировками и отслеживанием восстановления".to_string(),
             user_goals: vec!["снижение жира".to_string(), "сохранение мышц".to_string()],

@@ -205,7 +205,27 @@ pub fn body_config() -> (f64, String) {
     (height_cm, sex)
 }
 
-/// The `VITALS_BODY_FAT_SOURCE` preference (`latest` | `navy` | `bia`).
+/// Resolved body-fat percentage reading with its measurement date and method.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BodyFatReading {
+    pub pct: f64,
+    pub date: Date,
+    /// `"bia"` (scan) or `"navy"` (tape-formula estimate).
+    pub method: &'static str,
+    /// Display label (scan device name / `"InBody"`, or `"Navy"`).
+    pub source_label: String,
+}
+
+/// Primary and optional secondary body-fat readings for consistent display
+/// across Weight, Measures, goals, and reports.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BodyFatPair {
+    pub primary: Option<BodyFatReading>,
+    pub secondary: Option<BodyFatReading>,
+}
+
+/// The `VITALS_BODY_FAT_SOURCE` preference (`bia` | `navy` | `latest`),
+/// defaulting to `bia` (latest scan first, falling back to Navy).
 pub fn body_fat_source_setting() -> String {
     let raw = runtime_settings::env("VITALS_BODY_FAT_SOURCE")
         .unwrap_or_default()
@@ -214,7 +234,70 @@ pub fn body_fat_source_setting() -> String {
     if matches!(raw.as_str(), "latest" | "navy" | "bia") {
         raw
     } else {
-        "latest".to_string()
+        "bia".to_string()
+    }
+}
+
+/// Choose primary and secondary body-fat readings from scans (newest first)
+/// and tape measurements (ascending by date) according to `pref`.
+pub fn resolve_body_fat(
+    scans: &[body_scan_service::BodyScan],
+    measurements: &[BodyMeasurement],
+    pref: &str,
+) -> BodyFatPair {
+    let bia = scans.iter().find_map(|s| {
+        let values = scan_metrics_as_values(&s.metrics);
+        let pct = body_metrics::body_fat_pct_from_scan(&values)?;
+        Some(BodyFatReading {
+            pct,
+            date: s.date,
+            method: "bia",
+            source_label: s
+                .device
+                .clone()
+                .filter(|d| !d.is_empty())
+                .unwrap_or_else(|| "InBody".to_string()),
+        })
+    });
+    let navy = measurements.iter().rev().find_map(|m| {
+        let pct = m.body_fat_pct?;
+        Some(BodyFatReading {
+            pct,
+            date: m.date,
+            method: "navy",
+            source_label: "Navy".to_string(),
+        })
+    });
+    let (primary, secondary) = match pref {
+        "navy" => (navy, bia),
+        "latest" => match (bia, navy) {
+            (Some(b), Some(n)) => {
+                if n.date > b.date {
+                    (Some(n), Some(b))
+                } else {
+                    (Some(b), Some(n))
+                }
+            }
+            (Some(b), None) => (Some(b), None),
+            (None, Some(n)) => (Some(n), None),
+            (None, None) => (None, None),
+        },
+        // Default: "bia" (scan first, Navy fallback).
+        _ => (bia, navy),
+    };
+    match (primary, secondary) {
+        (Some(p), s) => BodyFatPair {
+            primary: Some(p),
+            secondary: s,
+        },
+        (None, Some(s)) => BodyFatPair {
+            primary: Some(s),
+            secondary: None,
+        },
+        (None, None) => BodyFatPair {
+            primary: None,
+            secondary: None,
+        },
     }
 }
 
@@ -1749,27 +1832,10 @@ pub async fn collect(
     .await?;
     let bc_latest = bc_scans.first();
 
-    let mut body_fat_pct: Option<f64> = None;
-    let mut body_fat_source: Option<String> = None;
-    if let Some(scan) = bc_latest {
-        let values = scan_metrics_as_values(&scan.metrics);
-        if let Some(bf_val) = body_metrics::body_fat_pct_from_scan(&values) {
-            body_fat_pct = Some(bf_val);
-            body_fat_source = Some(
-                scan.device
-                    .clone()
-                    .filter(|d| !d.is_empty())
-                    .unwrap_or_else(|| "InBody".to_string()),
-            );
-        }
-    }
-    if body_fat_pct.is_none() {
-        // Latest measurement in ascending date order with a body-fat value.
-        if let Some(m) = measurements.iter().rev().find(|m| m.body_fat_pct.is_some()) {
-            body_fat_pct = m.body_fat_pct;
-            body_fat_source = Some("Navy".to_string());
-        }
-    }
+    let bf = resolve_body_fat(&bc_scans, &measurements, &body_fat_source_setting());
+    let body_fat_pct = bf.primary.as_ref().map(|r| r.pct);
+    let body_fat_source = bf.primary.as_ref().map(|r| r.source_label.clone());
+    let body_fat_date = bf.primary.as_ref().map(|r| date_str(r.date));
 
     let latest = weights.last();
     let latest_kg = latest.map(|w| w.weight_kg);
@@ -1938,6 +2004,7 @@ pub async fn collect(
         "week_delta_kg": week_delta_kg,
         "body_fat_pct": body_fat_pct,
         "body_fat_source": body_fat_source,
+        "body_fat_date": body_fat_date,
         "drug": drug_name,
         "weighings": weighings,
         "trend": trend,
@@ -2035,29 +2102,32 @@ pub async fn collect_measures(
     unified.sort_by_key(|a| std::cmp::Reverse(a.0));
     let sorted_unified: Vec<Value> = unified.iter().map(|(_, v)| v.clone()).collect();
 
-    let with_bf: Vec<&Value> = sorted_unified
-        .iter()
-        .filter(|m| m.get("body_fat_pct").map(|v| !v.is_null()).unwrap_or(false))
-        .collect();
-    let bf_pref = body_fat_source_setting();
-    let latest_bf_row = match bf_pref.as_str() {
-        "navy" => with_bf
-            .iter()
-            .find(|m| m.get("source").and_then(|v| v.as_str()) == Some("navy"))
-            .or_else(|| with_bf.first())
-            .copied(),
-        "bia" => with_bf
-            .iter()
-            .find(|m| m.get("source").and_then(|v| v.as_str()) == Some("scan"))
-            .or_else(|| with_bf.first())
-            .copied(),
-        _ => with_bf.first().copied(),
-    };
-    let latest_bf = latest_bf_row
-        .and_then(|m| m.get("body_fat_pct").cloned())
+    let bf = resolve_body_fat(&bc_scans, &measurements, &body_fat_source_setting());
+    let latest_bf = bf
+        .primary
+        .as_ref()
+        .map(|r| json!(r.pct))
         .unwrap_or(Value::Null);
-    let latest_bf_source = latest_bf_row
-        .and_then(|m| m.get("source_label").cloned())
+    let latest_bf_source = bf
+        .primary
+        .as_ref()
+        .map(|r| json!(r.source_label))
+        .unwrap_or(Value::Null);
+    let latest_bf_date = bf
+        .primary
+        .as_ref()
+        .map(|r| json!(date_str(r.date)))
+        .unwrap_or(Value::Null);
+    let secondary_bf = bf
+        .secondary
+        .as_ref()
+        .map(|r| {
+            json!({
+                "pct": r.pct,
+                "source": r.source_label,
+                "date": date_str(r.date),
+            })
+        })
         .unwrap_or(Value::Null);
 
     let headline_metrics = match bc_latest {
@@ -2140,6 +2210,8 @@ pub async fn collect_measures(
         "average7": average7,
         "body_fat_pct": latest_bf,
         "body_fat_source": latest_bf_source,
+        "body_fat_date": latest_bf_date,
+        "body_fat_secondary": secondary_bf,
         "week_delta_kg": week_delta,
         "height_cm": height_cm,
         "sex": sex,

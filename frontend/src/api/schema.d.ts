@@ -7359,8 +7359,16 @@ export interface components {
              * @default false
              */
             body_comp_enabled: boolean;
+            /** Body Fat Date */
+            body_fat_date?: string | null;
             /** Body Fat Pct */
             body_fat_pct?: number | null;
+            /** Body Fat Secondary */
+            body_fat_secondary?: {
+                date: string;
+                pct: number;
+                source: string;
+            } | null;
             /** Body Fat Source */
             body_fat_source?: string | null;
             /**
@@ -7473,6 +7481,8 @@ export interface components {
         WeightView: {
             /** Average7 */
             average7?: number | null;
+            /** Body Fat Date */
+            body_fat_date?: string | null;
             /** Body Fat Pct */
             body_fat_pct?: number | null;
             /** Body Fat Source */
@@ -15423,4 +15433,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: 18686b5b9454e4a956b07b2b2682d01f74baff5729ce1095aeef7a9f3f3ca0cc
+// openapi.json sha256: da6163d6ac1953a71a554e8abe7551d5afd483eb4a71a523ac296b14aebd05f8

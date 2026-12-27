@@ -24,6 +24,7 @@ describe('toWeightView', () => {
     expect(view.weekDeltaKg).toBeNull()
     expect(view.bodyFatPct).toBeNull()
     expect(view.bodyFatSource).toBeNull()
+    expect(view.bodyFatDate).toBeNull()
     expect(view.lastScan).toBeNull()
     expect(view.pace).toEqual({ perWeekKg: null, dose: null, goal: null })
   })
@@ -52,12 +53,14 @@ describe('toWeightView', () => {
         latest_kg: 86.3,
         body_fat_pct: 18.4,
         body_fat_source: 'InBody 770',
+        body_fat_date: '2026-09-12',
         last_scan: { device: 'InBody 770', date: '2026-09-12', rows: [{ label: 'Body fat', value: 18.4, unit: '%' }] },
       }),
     )
 
     expect(view.kg).toBe(86.3)
     expect(view.bodyFatSource).toBe('InBody 770')
+    expect(view.bodyFatDate).toBe('2026-09-12')
     expect(view.lastScan).toEqual({ device: 'InBody 770', dateIso: '2026-09-12', rows: [{ label: 'Body fat', value: 18.4, unit: '%' }] })
   })
 })

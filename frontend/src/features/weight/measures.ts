@@ -1,3 +1,4 @@
+import { parseIsoDate, shortDate } from '@/lib/dates'
 import { formatCompact, formatNumber, formatPercent, type Lang } from '@/lib/format'
 import type { components } from '@/api/schema'
 
@@ -31,4 +32,19 @@ export function lastTapeParts(
     female && m.hips_cm != null ? `${t('app.weight.hips_short')} ${formatNumber(m.hips_cm, lang)}` : null,
     m.body_fat_pct != null ? formatPercent(m.body_fat_pct, lang, 1) : null,
   ].filter((part): part is string => part !== null)
+}
+
+/** Formats body-fat percentage with its method label and optional measurement date. */
+export function formatBodyFatLine(
+  pct: number,
+  source: string | null | undefined,
+  dateIso: string | null | undefined,
+  lang: Lang,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const fat = formatPercent(pct, lang, 1)
+  const meta = [source?.trim() || null, dateIso ? shortDate(parseIsoDate(dateIso), lang) : null]
+    .filter((part): part is string => part !== null)
+    .join(', ')
+  return meta === '' ? t('app.weight.fat', { fat }) : t('app.weight.fat_from', { fat, source: meta })
 }

@@ -18,7 +18,7 @@ import { longDate, parseIsoDate, shortDate } from '@/lib/dates'
 import { formatCompact, formatNumber, formatPercent } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
 import { measuresQuery } from './measuresQuery'
-import { findLastTape, formatExamplePlaceholder, lastTapeParts } from './measures'
+import { findLastTape, formatBodyFatLine, formatExamplePlaceholder, lastTapeParts } from './measures'
 import { computeNavyFatPct } from './navy'
 import { groupScanMetrics, readScanMetrics, scanRefText, toScanPreview, type ScanPreviewMetric } from './scanMetrics'
 import { buildMeasureBody } from './weightEdit'
@@ -312,6 +312,7 @@ export default function WeightMeasuresScreen() {
   const latestWeight = view.latest_kg ?? null
   const average7 = view.average7 ?? null
   const bodyFat = view.body_fat_pct ?? null
+  const bodyFatSecondary = view.body_fat_secondary ?? null
   const measurements = view.measurements ?? []
   const noiseMarkers = view.noise_markers ?? []
   const photos = (view.photos ?? []).map((p) => ({ ...p, thumbUrl: p.thumb_url, screenUrl: p.screen_url }))
@@ -323,9 +324,7 @@ export default function WeightMeasuresScreen() {
     average7 === null ? null : t('app.weight.avg7', { avg: formatNumber(average7, lang) }),
     bodyFat === null
       ? null
-      : view.body_fat_source == null
-        ? t('app.weight.fat', { fat: formatPercent(bodyFat, lang, 1) })
-        : t('app.weight.fat_from', { fat: formatPercent(bodyFat, lang, 1), source: view.body_fat_source }),
+      : formatBodyFatLine(bodyFat, view.body_fat_source, view.body_fat_date, lang, t),
   ].filter((line): line is string => line !== null)
 
   return (
@@ -343,6 +342,11 @@ export default function WeightMeasuresScreen() {
           )}
           {underHero.length > 0 && <span className="sub">{underHero.join(' · ')}</span>}
         </div>
+        {bodyFatSecondary !== null && (
+          <p className="sub measures-bf-alt">
+            {formatBodyFatLine(bodyFatSecondary.pct, bodyFatSecondary.source, bodyFatSecondary.date, lang, t)}
+          </p>
+        )}
       </Headline>
       <DomainAlerts domain="weight" scope="weight" />
 

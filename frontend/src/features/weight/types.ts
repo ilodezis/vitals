@@ -10,6 +10,8 @@ export interface WeightView {
   bodyFatPct: number | null
   /** Where the body-fat figure comes from: the scan's device, or "Navy" for the tape formula. */
   bodyFatSource: string | null
+  /** Date of the active body-fat measurement (YYYY-MM-DD). */
+  bodyFatDate: string | null
   /** The drug whose dose phases the chart shades. */
   drug: string
   /** Weighings and their 7-day trend, oldest first. */

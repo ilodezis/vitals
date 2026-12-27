@@ -13,8 +13,9 @@ import { useToday } from '@/app/session'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { longDate, parseIsoDate } from '@/lib/dates'
-import { formatCompact, formatNumber, formatPercent, formatSigned } from '@/lib/format'
+import { formatCompact, formatNumber, formatSigned } from '@/lib/format'
 import { doseLabel, drugName } from '@/features/glp1/doseLabel'
+import { formatBodyFatLine } from './measures'
 import { useWeightView } from './useWeightView'
 import { WeightHistory } from './WeightHistory'
 import './weight.css'
@@ -49,9 +50,7 @@ export default function WeightScreen() {
     view.average7 === null ? null : t('app.weight.avg7', { avg: formatNumber(view.average7, lang) }),
     view.bodyFatPct === null
       ? null
-      : view.bodyFatSource === null
-        ? t('app.weight.fat', { fat: formatPercent(view.bodyFatPct, lang, 1) })
-        : t('app.weight.fat_from', { fat: formatPercent(view.bodyFatPct, lang, 1), source: view.bodyFatSource }),
+      : formatBodyFatLine(view.bodyFatPct, view.bodyFatSource, view.bodyFatDate, lang, t),
   ].filter((line): line is string => line !== null)
 
   return (

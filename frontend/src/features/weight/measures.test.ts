@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { components } from '@/api/schema'
-import { findLastTape, formatExamplePlaceholder, lastTapeParts } from './measures'
+import { findLastTape, formatBodyFatLine, formatExamplePlaceholder, lastTapeParts } from './measures'
 
 type Measurement = components['schemas']['BodyMeasurementItem']
 
@@ -22,6 +22,8 @@ const dict: Record<string, string> = {
   'app.weight.neck_short': 'Шея',
   'app.weight.waist_short': 'Талия',
   'app.weight.hips_short': 'Бёдра',
+  'app.weight.fat': 'жир {fat}',
+  'app.weight.fat_from': 'жир {fat} ({source})',
 }
 
 const t = (key: string, params?: Record<string, string | number>) => {
@@ -62,5 +64,13 @@ describe('lastTapeParts', () => {
       'Талия 92,0',
       'Бёдра 98,2',
     ])
+  })
+})
+
+describe('formatBodyFatLine', () => {
+  it('labels the measurement method and date when available', () => {
+    expect(formatBodyFatLine(18.4, 'InBody 770', '2026-09-12', 'en', t)).toBe('жир 18.4% (InBody 770, Sep 12)')
+    expect(formatBodyFatLine(19.2, 'Navy', null, 'ru', t)).toBe('жир 19,2\u00a0% (Navy)')
+    expect(formatBodyFatLine(19.2, null, null, 'ru', t)).toBe('жир 19,2\u00a0%')
   })
 })

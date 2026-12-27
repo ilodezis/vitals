@@ -17,6 +17,7 @@ export function toWeightView(data: RawWeightView): WeightView {
     weekDeltaKg: data.week_delta_kg ?? null,
     bodyFatPct: data.body_fat_pct ?? null,
     bodyFatSource: data.body_fat_source ?? null,
+    bodyFatDate: data.body_fat_date ?? null,
     drug: data.drug,
     weighings: (data.weighings ?? []).map((p) => ({ date: p.date, kg: p.kg })),
     trend: (data.trend ?? []).map((p) => ({ date: p.date, kg: p.kg })),

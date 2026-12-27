@@ -891,3 +891,91 @@ async fn moving_weight_date_does_not_blacklist_original_value() {
         .await
         .unwrap());
 }
+
+#[tokio::test]
+async fn body_fat_resolution_defaults_to_bia_with_navy_fallback_and_matches_across_views() {
+    assert_eq!(ws::body_fat_source_setting(), "bia");
+    assert_eq!(
+        vitals_core::config::CoreConfig::defaults().body_fat_source,
+        "bia"
+    );
+
+    let (_db, mut conn) = db().await;
+    // Older BIA scan and newer Navy tape measurement.
+    let scan_day = d(2026, 6, 1);
+    let navy_day = d(2026, 6, 20);
+    ws::log_weight(&mut conn, scan_day, 86.0, "manual", None, None, false)
+        .await
+        .unwrap();
+    ws::log_weight(&mut conn, navy_day, 85.0, "manual", None, None, false)
+        .await
+        .unwrap();
+    vitals_weight::body_scan_service::save_scan(
+        &mut conn,
+        scan_day,
+        Some("TestScan"),
+        None,
+        None,
+        &[json!({"label": "Процент жира", "value": 19.2, "unit": "%"})],
+        None,
+        "body_scan",
+        false,
+    )
+    .await
+    .unwrap();
+    let navy_row = ws::upsert_body_measurement(
+        &mut conn,
+        navy_day,
+        Some(39.0),
+        Some(92.0),
+        None,
+        None,
+        false,
+        false,
+    )
+    .await
+    .unwrap();
+    let expected_navy = navy_row.body_fat_pct.expect("navy bf computed");
+
+    // Weight and Measures must agree on the primary BIA reading despite newer Navy.
+    let dash = ws::collect(&mut conn, true, false, true, "en")
+        .await
+        .unwrap();
+    let measures = ws::collect_measures(&mut conn, true, false, "en")
+        .await
+        .unwrap();
+    assert_eq!(dash["body_fat_pct"].as_f64(), Some(19.2));
+    assert_eq!(dash["body_fat_source"].as_str(), Some("TestScan"));
+    assert_eq!(dash["body_fat_date"].as_str(), Some("2026-06-01"));
+    assert_eq!(measures["body_fat_pct"].as_f64(), Some(19.2));
+    assert_eq!(measures["body_fat_source"].as_str(), Some("TestScan"));
+    assert_eq!(measures["body_fat_date"].as_str(), Some("2026-06-01"));
+    assert_eq!(
+        measures["body_fat_secondary"],
+        json!({
+            "pct": expected_navy,
+            "source": "Navy",
+            "date": "2026-06-20",
+        })
+    );
+
+    // Without scans, `bia` falls back to Navy with no secondary reading.
+    let navy_only = ws::resolve_body_fat(&[], std::slice::from_ref(&navy_row), "bia");
+    assert_eq!(navy_only.primary.as_ref().map(|r| r.method), Some("navy"));
+    assert!(navy_only.secondary.is_none());
+
+    // Explicit `navy` and `latest` modes swap primary and secondary.
+    let scans = vitals_weight::body_scan_service::list_scans(&mut conn, None, None)
+        .await
+        .unwrap();
+    let navy_pref = ws::resolve_body_fat(&scans, std::slice::from_ref(&navy_row), "navy");
+    assert_eq!(navy_pref.primary.as_ref().map(|r| r.method), Some("navy"));
+    assert_eq!(navy_pref.secondary.as_ref().map(|r| r.method), Some("bia"));
+
+    let latest_pref = ws::resolve_body_fat(&scans, std::slice::from_ref(&navy_row), "latest");
+    assert_eq!(latest_pref.primary.as_ref().map(|r| r.method), Some("navy"));
+    assert_eq!(
+        latest_pref.secondary.as_ref().map(|r| r.method),
+        Some("bia")
+    );
+}

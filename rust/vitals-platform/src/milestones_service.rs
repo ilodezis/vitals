@@ -254,49 +254,14 @@ pub async fn current_body_fat(conn: &mut Conn) -> CoreResult<Option<(f64, Date, 
     let enabled = modules_service::get_enabled_modules(conn, None).await;
     let body_comp_enabled = enabled.get("body_comp").copied().unwrap_or(false);
 
-    let mut navy: Option<(f64, Date)> = None;
-    if source_pref == "latest" || source_pref == "navy" {
-        let measurements = weight_service::list_body_measurements(conn).await?;
-        for m in measurements.iter().rev() {
-            if let Some(pct) = m.body_fat_pct {
-                navy = Some((pct, m.date));
-                break;
-            }
-        }
-    }
-
-    let mut bia: Option<(f64, Date)> = None;
-    if body_comp_enabled && (source_pref == "latest" || source_pref == "bia") {
-        let scans = body_scan_service::list_scans(conn, None, None).await?;
-        for s in scans {
-            let values: Vec<Value> = s
-                .metrics
-                .iter()
-                .map(|m| {
-                    json!({
-                        "metric_key": m.metric_key,
-                        "value": m.value,
-                        "segment": m.segment,
-                    })
-                })
-                .collect();
-            if let Some(bf) = vitals_core::body_metrics::body_fat_pct_from_scan(&values) {
-                bia = Some((bf, s.date));
-                break;
-            }
-        }
-    }
-
-    if source_pref == "navy" {
-        return Ok(navy.map(|(p, d)| (p, d, "navy")));
-    }
-    if source_pref == "bia" {
-        return Ok(bia.map(|(p, d)| (p, d, "bia")));
-    }
-    if let Some((p, d)) = bia {
-        return Ok(Some((p, d, "bia")));
-    }
-    Ok(navy.map(|(p, d)| (p, d, "navy")))
+    let measurements = weight_service::list_body_measurements(conn).await?;
+    let scans = if body_comp_enabled {
+        body_scan_service::list_scans(conn, None, None).await?
+    } else {
+        Vec::new()
+    };
+    let resolved = weight_service::resolve_body_fat(&scans, &measurements, &source_pref);
+    Ok(resolved.primary.map(|r| (r.pct, r.date, r.method)))
 }
 
 const WEIGHT_UNITS: &[&str] = &["kg", "кг"];

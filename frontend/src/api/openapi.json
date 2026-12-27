@@ -12992,6 +12992,17 @@
             "title": "Body Comp Enabled",
             "type": "boolean"
           },
+          "body_fat_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Fat Date"
+          },
           "body_fat_pct": {
             "anyOf": [
               {
@@ -13002,6 +13013,33 @@
               }
             ],
             "title": "Body Fat Pct"
+          },
+          "body_fat_secondary": {
+            "anyOf": [
+              {
+                "properties": {
+                  "date": {
+                    "type": "string"
+                  },
+                  "pct": {
+                    "type": "number"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "pct",
+                  "source",
+                  "date"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Fat Secondary"
           },
           "body_fat_source": {
             "anyOf": [
@@ -13322,6 +13360,17 @@
               }
             ],
             "title": "Average7"
+          },
+          "body_fat_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body Fat Date"
           },
           "body_fat_pct": {
             "anyOf": [
