@@ -31,6 +31,7 @@ pub const DOMAIN_MODULE: &[(&str, &str)] = &[
     ("weight", "weight"),
     ("body_comp", "body_comp"),
     ("labs", "labs"),
+    ("medical", "labs"),
     ("glp1", "glp1"),
     ("hrt", "hrt"),
     ("supplements", "supplements"),
@@ -47,6 +48,7 @@ pub const DOMAIN_ORDER: &[&str] = &[
     "weight",
     "body_comp",
     "labs",
+    "medical",
     "glp1",
     "hrt",
     "supplements",
@@ -66,6 +68,7 @@ pub const PRESETS: &[(&str, &[&str], bool)] = &[
             "weight",
             "body_comp",
             "labs",
+            "medical",
             "glp1",
             "hrt",
             "supplements",
@@ -78,11 +81,16 @@ pub const PRESETS: &[(&str, &[&str], bool)] = &[
         ],
         false,
     ),
-    ("labs_meds", &["labs", "glp1", "hrt", "supplements"], false),
+    (
+        "labs_meds",
+        &["labs", "medical", "glp1", "hrt", "supplements"],
+        false,
+    ),
     (
         "endocrinologist",
         &[
             "labs",
+            "medical",
             "glp1",
             "hrt",
             "weight",
@@ -94,12 +102,28 @@ pub const PRESETS: &[(&str, &[&str], bool)] = &[
     ),
     (
         "gp",
-        &["labs", "glp1", "hrt", "supplements", "weight", "signals"],
+        &[
+            "labs",
+            "medical",
+            "glp1",
+            "hrt",
+            "supplements",
+            "weight",
+            "signals",
+        ],
         true,
     ),
     (
         "dermatologist",
-        &["skincare", "labs", "hrt", "glp1", "supplements", "signals"],
+        &[
+            "skincare",
+            "labs",
+            "medical",
+            "hrt",
+            "glp1",
+            "supplements",
+            "signals",
+        ],
         false,
     ),
     (
@@ -110,6 +134,7 @@ pub const PRESETS: &[(&str, &[&str], bool)] = &[
             "weight",
             "body_comp",
             "labs",
+            "medical",
             "nutrition",
         ],
         false,
@@ -244,6 +269,7 @@ pub async fn build_snapshot(conn: &mut Conn, req: &SnapshotRequest) -> CoreResul
             "weight" => weight_block(conn, start, end).await?,
             "body_comp" => body_comp_block(conn, start, end).await?,
             "labs" => labs_block(conn, start, end, req.labs_flagged_only).await?,
+            "medical" => medical_block(conn, start, end).await?,
             "glp1" => glp1_block(conn, &ctx, start, end).await?,
             "hrt" => hrt_block(conn, &ctx, start, end).await?,
             "supplements" => supplements_block(conn).await?,
@@ -457,6 +483,40 @@ async fn labs_block(
     } else {
         Ok(json!({"markers": markers}))
     }
+}
+
+/// Documents dated inside the window, newest first. Only these text fields may
+/// leave the house: the full text, the doctor's name and the scans never do.
+async fn medical_block(conn: &mut Conn, start: Date, end: Date) -> CoreResult<Value> {
+    let records = vitals_labs::list_records(
+        conn,
+        vitals_labs::RecordListFilter {
+            start_date: Some(start),
+            end_date: Some(end),
+            limit: Some(vitals_labs::records_types::MAX_RECORD_LIMIT),
+            ..Default::default()
+        },
+    )
+    .await?;
+    if records.items.is_empty() {
+        return Ok(json!({}));
+    }
+    Ok(json!({
+        "records": records
+            .items
+            .iter()
+            .map(|r| json!({
+                "date": util::date_str(r.date),
+                "kind": r.kind,
+                "title": r.title,
+                "specialty": r.specialty,
+                "clinic": r.clinic,
+                "summary": r.summary,
+                "findings": r.findings,
+                "recommendations": r.recommendations,
+            }))
+            .collect::<Vec<_>>(),
+    }))
 }
 
 async fn glp1_block(conn: &mut Conn, ctx: &Value, start: Date, end: Date) -> CoreResult<Value> {
@@ -1024,6 +1084,7 @@ pub async fn earliest_data_date(conn: &mut Conn) -> CoreResult<Option<Date>> {
     let sql = "SELECT MIN(d) AS m FROM (\
         SELECT MIN(date) AS d FROM \"weight_logs\" UNION ALL \
         SELECT MIN(date) AS d FROM \"lab_results\" UNION ALL \
+        SELECT MIN(date) AS d FROM \"medical_records\" UNION ALL \
         SELECT MIN(date) AS d FROM \"garmin_daily\" UNION ALL \
         SELECT MIN(date) AS d FROM \"hevy_workouts\" UNION ALL \
         SELECT MIN(date) AS d FROM \"meal_logs\" UNION ALL \

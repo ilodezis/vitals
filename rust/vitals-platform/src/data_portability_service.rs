@@ -69,6 +69,7 @@ pub const LABELED_TABLES: &[&str] = &[
     "garmin_daily",
     "garmin_activities",
     "lab_results",
+    "medical_records",
     "glp1_injections",
     "glp1_side_effects",
     "meal_logs",
@@ -316,6 +317,9 @@ fn parse_schema_tables() -> Vec<TableInfo> {
         .into_iter()
         .chain(vitals_core::migrate::split_sql(
             vitals_core::migrate::PLAN_STEPS_SQLITE,
+        ))
+        .chain(vitals_core::migrate::split_sql(
+            vitals_core::migrate::MEDICAL_RECORDS_SQLITE,
         ));
     for stmt in statements {
         let trimmed = stmt.trim();
@@ -1550,6 +1554,34 @@ pub async fn export_llm(
         rows.push(Value::Object(m));
     }
     out.insert("biomarkers".to_string(), Value::Array(rows));
+
+    // Medical records — the text of each document; attachments stay out.
+    let records = query_all(conn, "SELECT * FROM medical_records ORDER BY date, id").await?;
+    let mut rows = Vec::new();
+    for r in &records {
+        let mut m = Map::new();
+        put_opt_str(&mut m, "date", r.opt_date("date").map(util::date_str));
+        for field in [
+            "kind",
+            "title",
+            "specialty",
+            "doctor",
+            "clinic",
+            "summary",
+            "findings",
+            "recommendations",
+            "body",
+        ] {
+            put_opt_str(&mut m, field, r.opt_str(field));
+        }
+        put_opt_str(
+            &mut m,
+            "follow_up_date",
+            r.opt_date("follow_up_date").map(util::date_str),
+        );
+        rows.push(Value::Object(m));
+    }
+    out.insert("medical_records".to_string(), Value::Array(rows));
 
     // Workouts — rebuild the Hevy tree without ids.
     out.insert("workouts".to_string(), llm_workouts(conn).await?);

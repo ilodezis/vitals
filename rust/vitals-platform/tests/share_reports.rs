@@ -634,3 +634,64 @@ async fn preset_resolution_respects_disabled_modules() {
     let _ = SqlVal::NullText;
     let _ = env.db.ping().await.is_ok();
 }
+
+#[tokio::test]
+async fn medical_block_carries_only_the_listed_text_fields() {
+    let mut env = common::setup().await;
+    let day = Date::new(2026, 3, 10).unwrap();
+    let mut input = vitals_labs::NewMedicalRecord::new(day, "consultation", "Осмотр невролога");
+    input.specialty = Some("Неврология".to_string());
+    input.doctor = Some("SECRET-DOCTOR".to_string());
+    input.clinic = Some("Клиника".to_string());
+    input.summary = Some("Резюме".to_string());
+    input.findings = Some("Диагноз".to_string());
+    input.recommendations = Some("Контроль через полгода".to_string());
+    input.body = Some("SECRET-BODY".to_string());
+    input.files = vec![vitals_labs::NewRecordFile::new(
+        "records/secret.pdf",
+        "application/pdf",
+        10,
+    )];
+    vitals_labs::create_record(&mut env.conn, input)
+        .await
+        .unwrap();
+    let mut outside = vitals_labs::NewMedicalRecord::new(
+        Date::new(2020, 1, 1).unwrap(),
+        "other",
+        "OUTSIDE-WINDOW",
+    );
+    outside.summary = Some("old".to_string());
+    vitals_labs::create_record(&mut env.conn, outside)
+        .await
+        .unwrap();
+
+    let snap = snapshot(&mut env.conn, &["medical"]).await;
+    let records = snap["blocks"]["medical"]["records"].as_array().unwrap();
+    assert_eq!(records.len(), 1);
+    let keys: std::collections::BTreeSet<&str> = records[0]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "clinic",
+            "date",
+            "findings",
+            "kind",
+            "recommendations",
+            "specialty",
+            "summary",
+            "title"
+        ]
+        .into_iter()
+        .collect()
+    );
+    let text = snap.to_string();
+    assert!(!text.contains("SECRET") && !text.contains("records/secret"));
+    for (name, domains, _) in vitals_platform::share_service::PRESETS {
+        assert!(domains.contains(&"medical"), "{name}");
+    }
+}

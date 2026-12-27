@@ -1057,3 +1057,41 @@ async fn latest_digest_respects_kind() {
         .expect("q")
         .is_empty());
 }
+
+#[tokio::test]
+async fn medical_records_are_capped_and_carry_no_full_text() {
+    let db = setup().await;
+    let mut conn = conn_of(&db).await;
+    let day = date(2026, 8, 4);
+    let ctx = digest_service::assemble_context(&mut conn, Some(day), 7, "closed_period", None, 90)
+        .await
+        .expect("context");
+    assert!(ctx["medical"].is_null());
+    assert_eq!(ctx["coverage"]["medical"]["status"], "empty");
+
+    for offset in (0..12).chain([400]) {
+        let mut input = vitals_labs::NewMedicalRecord::new(
+            day - i64::from(offset).days(),
+            "consultation",
+            format!("Visit {offset}"),
+        );
+        input.body = Some("FULL-TEXT".to_string());
+        input.summary = Some("ж".repeat(5000));
+        vitals_labs::create_record(&mut conn, input)
+            .await
+            .expect("record");
+    }
+    let ctx = digest_service::assemble_context(&mut conn, Some(day), 7, "closed_period", None, 90)
+        .await
+        .expect("context");
+    let rows = ctx["medical"]["medical_records"].as_array().unwrap();
+    assert_eq!(rows.len(), 10);
+    assert_eq!(rows[0]["title"], "Visit 0");
+    assert_eq!(
+        rows[0]["summary"].as_str().unwrap().chars().count(),
+        digest_service::_MEDICAL_TEXT_CHARS + 1
+    );
+    assert_eq!(ctx["coverage"]["medical"]["rows"], 12);
+    assert_eq!(ctx["coverage"]["medical"]["truncated"], true);
+    assert!(!ctx.to_string().contains("FULL-TEXT"));
+}

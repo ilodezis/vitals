@@ -797,3 +797,40 @@ async fn list_events_applies_date_range_to_manual_and_derived() {
         .iter()
         .all(|e| { e.date >= date(2026, 6, 1) && e.date <= date(2026, 6, 30) }));
 }
+
+#[tokio::test]
+async fn medical_records_appear_as_derived_events() {
+    let (_db, mut conn) = db().await;
+    for (day, title) in [
+        (date(2026, 3, 10), "Осмотр невролога"),
+        (date(2026, 5, 1), "МРТ"),
+    ] {
+        conn.execute(
+            "INSERT INTO medical_records (date, kind, title, summary, body, domain, source) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            params![day, "consultation", title, "Без патологии", "Полный текст", "medical", "manual"],
+        )
+        .await
+        .expect("insert record");
+    }
+    let only = ["medical".to_string()];
+    let events = svc::list_events(
+        &mut conn,
+        Some(&only),
+        Some(date(2026, 3, 1)),
+        Some(date(2026, 3, 31)),
+        50,
+    )
+    .await
+    .expect("events");
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].domain, "medical");
+    assert!(events[0].title.contains("Осмотр невролога"));
+    assert_eq!(events[0].detail.as_deref(), Some("Без патологии"));
+    assert!(events[0].ref_.starts_with("medical_record:"));
+
+    let labs = ["labs".to_string()];
+    let events = svc::list_events(&mut conn, Some(&labs), None, None, 50)
+        .await
+        .expect("events");
+    assert!(events.is_empty());
+}

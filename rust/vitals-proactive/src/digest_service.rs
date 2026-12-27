@@ -45,6 +45,10 @@ pub const _TREATMENT_EVENT_LIMIT: usize = 500;
 pub const _SKINCARE_EVENT_LIMIT: usize = 500;
 pub const _LAB_HISTORY_PER_MARKER: usize = 3;
 pub const _GENETICS_LIMIT: usize = 200;
+pub const _MEDICAL_RECORD_LIMIT: usize = 10;
+pub const _MEDICAL_RECORD_DAYS: i64 = 180;
+/// Longest text field of one medical record in the context, in characters.
+pub const _MEDICAL_TEXT_CHARS: usize = 600;
 pub const _TIMELINE_LIMIT: usize = 200;
 
 pub const CONTEXT_SCHEMA_VERSION: i64 = 2;
@@ -88,6 +92,7 @@ pub const DOMAIN_MODULE: &[(&str, &str)] = &[
     ("workouts", "hevy"),
     ("garmin", "garmin"),
     ("labs", "labs"),
+    ("medical", "labs"),
     ("nutrition", "nutrition"),
     ("hrt", "hrt"),
     ("timeline", "timeline"),
@@ -1734,6 +1739,56 @@ pub async fn assemble_context_at(
     );
     coverage_insert(&mut ctx, "labs", labs_cov);
 
+    // ── Medical records ──────────────────────────────────────────────────────
+    let medical = vitals_labs::list_records(
+        conn,
+        vitals_labs::RecordListFilter {
+            start_date: Some(period_end - _MEDICAL_RECORD_DAYS.days()),
+            end_date: Some(period_end),
+            limit: Some(_MEDICAL_RECORD_LIMIT as i64),
+            ..Default::default()
+        },
+    )
+    .await?;
+    let medical_dates: Vec<Date> = medical.items.iter().map(|r| r.date).collect();
+    let medical_records: Vec<Value> = medical
+        .items
+        .iter()
+        .map(|r| {
+            json!({
+                "date": r.date.strftime("%Y-%m-%d").to_string(),
+                "kind": r.kind,
+                "title": r.title,
+                "specialty": r.specialty,
+                "clinic": r.clinic,
+                "summary": clip_text(r.summary.as_deref()),
+                "findings": clip_text(r.findings.as_deref()),
+                "recommendations": clip_text(r.recommendations.as_deref()),
+                "follow_up_date": r.follow_up_date.map(|d| d.strftime("%Y-%m-%d").to_string()),
+            })
+        })
+        .collect();
+    ctx.insert(
+        "medical".into(),
+        if medical_records.is_empty() {
+            Value::Null
+        } else {
+            json!({ "medical_records": medical_records })
+        },
+    );
+    let mut extra = Map::new();
+    extra.insert("lookback_days".into(), json!(_MEDICAL_RECORD_DAYS));
+    let medical_cov = coverage(
+        "labs",
+        true,
+        &medical_dates,
+        &window,
+        Some(medical.total),
+        medical.total > medical_dates.len() as i64,
+        Some(extra),
+    );
+    coverage_insert(&mut ctx, "medical", medical_cov);
+
     // ── Nutrition ────────────────────────────────────────────────────────────
     let nutrition_enabled = module_on("nutrition");
     let all_meals = if nutrition_enabled {
@@ -3232,6 +3287,15 @@ pub async fn assemble_context_at(
     }
 
     Ok(Value::Object(ctx))
+}
+
+/// A medical record's text field, cut to [`_MEDICAL_TEXT_CHARS`].
+fn clip_text(text: Option<&str>) -> Option<String> {
+    let text = text?;
+    match text.char_indices().nth(_MEDICAL_TEXT_CHARS) {
+        Some((cut, _)) => Some(format!("{}…", text[..cut].trim_end())),
+        None => Some(text.to_string()),
+    }
 }
 
 fn coverage_insert(ctx: &mut Map<String, Value>, key: &str, coverage_value: Value) {

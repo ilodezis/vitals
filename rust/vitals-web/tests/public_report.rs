@@ -768,3 +768,73 @@ async fn public_report_keeps_precision_for_close_lab_verdicts() {
     assert!(served.contains("1,02"), "expected 1,02 in report");
     assert!(served.contains("1,01–1,04"), "expected 1,01–1,04 in report");
 }
+
+#[tokio::test]
+async fn doctors_reports_render_without_the_full_text_or_scans() {
+    let state = test_state().await;
+    let app = build_app(state.clone());
+    vitals_core::i18n::set_current_lang("ru");
+    let day = Date::new(START.0, START.1, START.2).unwrap();
+    let mut conn = state.db.acquire().await.unwrap();
+    let mut input = vitals_labs::NewMedicalRecord::new(day, "imaging", "МРТ <b>колена</b>");
+    input.summary = Some("Мениск цел".to_string());
+    input.recommendations = Some("Контроль через год".to_string());
+    input.doctor = Some("HIDDEN-DOCTOR".to_string());
+    input.body = Some("HIDDEN-BODY".to_string());
+    input.files = vec![vitals_labs::NewRecordFile::new(
+        "records/hidden.pdf",
+        "application/pdf",
+        10,
+    )];
+    vitals_labs::create_record(&mut conn, input).await.unwrap();
+    let created = share_service::create_report(
+        &mut conn,
+        &CreateReportRequest {
+            title: "Orthopaedist".to_string(),
+            domains: vec!["medical".to_string()],
+            period_start: day,
+            period_end: Date::new(END.0, END.1, END.2).unwrap(),
+            expires_days: 30,
+            note: None,
+            labs_flagged_only: false,
+            preset: None,
+            enabled: None,
+        },
+    )
+    .await
+    .unwrap();
+    conn.commit().await.unwrap();
+    drop(conn);
+    let token = row_token(&created.row);
+    let (_, headers, _) = form_post(
+        &app,
+        &format!("/r/{token}"),
+        &[("password", &created.password)],
+        &[("origin", "http://test"), ("host", "test")],
+    )
+    .await;
+    let cookie = header_str(&headers, "set-cookie")
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    let (status, _, bytes) = send(
+        &app,
+        Method::GET,
+        &format!("/r/{token}"),
+        None,
+        &[("cookie", cookie.as_str())],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let doc = body_text(&bytes);
+    for shown in [
+        "Заключения врачей",
+        "МРТ &lt;b&gt;колена",
+        "Мениск цел",
+        "Контроль через год",
+    ] {
+        assert!(doc.contains(shown), "missing {shown}: {doc}");
+    }
+    assert!(!doc.contains("HIDDEN") && !doc.contains("hidden.pdf"));
+}

@@ -939,3 +939,44 @@ async fn plan_steps_survive_a_backup_and_restore() {
         .unwrap();
     assert_eq!(after, before);
 }
+
+#[tokio::test]
+async fn medical_records_survive_a_backup_and_read_as_text_in_the_llm_export() {
+    use vitals_labs::{NewMedicalRecord, NewRecordFile};
+    let mut env = common::setup().await;
+    let mut input = NewMedicalRecord::new(
+        jiff::civil::date(2026, 3, 10),
+        "imaging",
+        "МРТ коленного сустава",
+    );
+    input.body = Some("Полный текст".to_string());
+    input.follow_up_date = Some(jiff::civil::date(2026, 9, 10));
+    let mut file = NewRecordFile::new("records/abc.pdf", "application/pdf", 1024);
+    file.original_name = Some("scan.pdf".to_string());
+    file.page_count = 3;
+    input.files = vec![file];
+    let before = vitals_labs::create_record(&mut env.conn, input)
+        .await
+        .unwrap();
+
+    let snap = export_full(&mut env.conn).await.unwrap();
+    assert_eq!(snap["medical_records"].as_array().unwrap().len(), 1);
+    assert_eq!(snap["medical_record_files"].as_array().unwrap().len(), 1);
+    vitals_labs::delete_record(&mut env.conn, before.id)
+        .await
+        .unwrap();
+    import_full(&mut env.conn, &snap).await.unwrap();
+    let after = vitals_labs::get_record(&mut env.conn, before.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(after, before);
+
+    let llm = export_llm(&mut env.conn, None, None, None).await.unwrap();
+    let row = &llm["medical_records"][0];
+    assert_eq!(row["title"], "МРТ коленного сустава");
+    assert_eq!(row["body"], "Полный текст");
+    assert_eq!(row["follow_up_date"], "2026-09-10");
+    let text = llm.to_string();
+    assert!(!text.contains("records/abc.pdf") && !text.contains("scan.pdf"));
+}

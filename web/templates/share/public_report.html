@@ -73,6 +73,9 @@ p { margin: 0 0 10px; }
 p:last-child { margin-bottom: 0; }
 .hint { font-size: 0.8rem; color: var(--faint); }
 .lede { font-size: 1.0625rem; }
+.record + .record { margin-top: 20px; }
+.record h3 { margin: 0 0 2px; font-size: 0.9375rem; font-weight: 650; overflow-wrap: anywhere; }
+.record-text { white-space: pre-line; overflow-wrap: anywhere; }
 ul.plain { margin: 0; padding-left: 1.1rem; }
 ul.plain li { margin-bottom: 4px; }
 
@@ -322,6 +325,25 @@ footer {
     {% endfor %}
     </tbody>
   </table></div>
+</section>
+{% endif %}
+
+{# ── 5b. Doctors' reports — text only: no scans, no full transcript. #}
+{% if blocks.medical %}
+<section>
+  <h2>{{ t("doc.medical") }}</h2>
+  {% for r in blocks.medical.records %}
+  <div class="record">
+    <h3>{{ r.title }}</h3>
+    <p class="hint">{{ r.date | format_date }} · {{ t("enum.record_kind." ~ r.kind) }}{% if r.specialty %} · {{ r.specialty }}{% endif %}{% if r.clinic %} · {{ r.clinic }}{% endif %}</p>
+    {% for key in ["summary", "findings", "recommendations"] %}
+    {% if r[key] %}
+    <p class="record-text"><b>{{ t("doc.medical_" ~ key) }}</b>
+{{ r[key] }}</p>
+    {% endif %}
+    {% endfor %}
+  </div>
+  {% endfor %}
 </section>
 {% endif %}
 

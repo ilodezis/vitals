@@ -26,6 +26,7 @@ pub const DOMAIN: &str = "timeline";
 
 pub const GLP1_DOMAIN: &str = "glp1";
 pub const LABS_DOMAIN: &str = "labs";
+pub const MEDICAL_DOMAIN: &str = "medical";
 pub const BODY_DOMAIN: &str = "body_comp";
 pub const WEIGHT_DOMAIN: &str = "weight";
 pub const SKINCARE_DOMAIN: &str = "skincare";
@@ -580,6 +581,45 @@ async fn derived_events(
         }
     }
 
+    // Medical records — one event per document, the summary as its detail.
+    if want(MEDICAL_DOMAIN) {
+        let mut sql = String::from(
+            "SELECT id, date, kind, title, summary FROM medical_records WHERE domain = ?",
+        );
+        let mut p: Vec<SqlVal> = vec![MEDICAL_DOMAIN.into()];
+        if let Some(start) = start {
+            sql.push_str(" AND date >= ?");
+            p.push(start.into());
+        }
+        if let Some(end) = end {
+            sql.push_str(" AND date <= ?");
+            p.push(end.into());
+        }
+        for row in conn.query_all(&sql, p).await? {
+            let id = row
+                .int("id")
+                .ok_or_else(|| CoreError::Db("medical record missing id".to_string()))?;
+            let kind = required_str(&row, "kind")?;
+            events.push(TimelineEvent {
+                date: required_date(&row, "date")?,
+                end_date: None,
+                domain: MEDICAL_DOMAIN.to_string(),
+                kind: "note".to_string(),
+                title: t_replace(
+                    "timeline.derived.medical_record",
+                    &[
+                        ("kind", t(&format!("enum.record_kind.{kind}"), &[])),
+                        ("title", required_str(&row, "title")?),
+                    ],
+                ),
+                detail: row.opt_str("summary"),
+                tone: String::new(),
+                source: "derived".to_string(),
+                ref_: format!("medical_record:{id}"),
+            });
+        }
+    }
+
     // BIA / InBody scans.
     if want(BODY_DOMAIN) {
         let mut sql = String::from("SELECT id, date, device FROM body_scans WHERE domain = ?");
@@ -1065,6 +1105,7 @@ pub async fn collect(conn: &mut Conn, domain: Option<&str>, limit: i64) -> CoreR
         "garmin",
         "workouts",
         LABS_DOMAIN,
+        MEDICAL_DOMAIN,
         "nutrition",
         SKINCARE_DOMAIN,
         SUPP_DOMAIN,
