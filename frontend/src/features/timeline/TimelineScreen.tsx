@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ok, failText } from '@/api/client'
 import { ConfirmButton } from '@/components/controls/ConfirmButton'
@@ -7,7 +7,9 @@ import { Badge } from '@/components/controls/Marks'
 import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { toast } from '@/components/controls/toast'
 import { Icon, type IconName } from '@/components/icons/Icon'
+import { hrefOf, useGo } from '@/components/shell/navigation'
 import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
+import { domainName } from '@/i18n/domainName'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
 import { groupDayEvents } from './groupEvents'
@@ -22,6 +24,7 @@ const DOM_ICON: Record<string, IconName> = {
   workouts: 'dumbbell',
   garmin: 'pulse',
   labs: 'flask',
+  medical: 'clipboard',
   skincare: 'skincare',
   supplements: 'pill',
   genetics: 'dna',
@@ -42,6 +45,32 @@ const TL_KIND_TONE: Record<string, string> = {
   side_effect: 'bad',
 }
 
+/** The report behind a derived event, or null. */
+const recordOf = (ref: string): number | null => {
+  const id = /^medical_record:(\d+)$/.exec(ref)?.[1]
+  return id === undefined ? null : Number(id)
+}
+
+/** The event's title as a way to the report itself. */
+function RecordLink({ id, children }: { id: number; children: ReactNode }) {
+  const { t } = useT()
+  const go = useGo()
+  return (
+    <a
+      className="tl-link"
+      href={`${hrefOf('labs')}?tab=records&record=${id}`}
+      title={t('app.med.open_record')}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
+        e.preventDefault()
+        go('labs', { search: { tab: 'records', record: id } })
+      }}
+    >
+      {children}
+      <Icon name="chevR" />
+    </a>
+  )
+}
 
 export default function TimelineScreen() {
   const { t, tOr, lang } = useT()
@@ -144,10 +173,11 @@ export default function TimelineScreen() {
   )
   const visibleDomains = showAllDomains ? orderedDomains : domainCompacted.pinned
 
-  const getDomainLabel = (d: string): string => tOr(`nav.${d}`, tOr(`app.domain.${d}`, d))
+  const getDomainLabel = (d: string): string => domainName({ t, tOr }, d)
 
   const renderEventRow = (e: TimelineEventItem, idx: number, extraClass = '') => {
     const dom = e.domain || e.dom
+    const recordId = recordOf(e.ref)
     const kindLabel = tOr(`app.timeline.kind.${e.kind}`, e.kind)
     const tone = e.tone || TL_KIND_TONE[e.kind] || 'plain'
     const domIcon = DOM_ICON[dom] || 'timeline'
@@ -165,7 +195,7 @@ export default function TimelineScreen() {
               <span className="m num">→ {shortDate(parseIsoDate(e.endDate), lang)}</span>
             )}
           </div>
-          <div className="t">{e.title}</div>
+          <div className="t">{recordId === null ? e.title : <RecordLink id={recordId}>{e.title}</RecordLink>}</div>
           {e.detail && <div className="m">{e.detail}</div>}
         </div>
         <span className="acts">

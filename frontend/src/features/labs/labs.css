@@ -56,7 +56,8 @@
 }
 
 /* Labs: what the JSX carries instead of inline styles */
-.drop-first { margin-top: var(--s4); }
+.page > .med-tabs { order: 4; align-self: flex-start; margin: var(--s4) 0 0 -13px; }
+.page > .drop { order: 10; margin-top: var(--s5); }
 .labs-grid { margin-top: 8px; }
 .mk-list { margin-top: 12px; border-top: 0; }
 .mk-value { text-align: right; }
@@ -66,13 +67,9 @@
 .mk-name-top .t { min-width: 0; overflow-wrap: anywhere; }
 .mk-chev { flex: none; width: 16px; height: 16px; color: var(--muted); transition: transform var(--d2) var(--ease-out), color var(--d2); }
 .mk.sel .mk-chev { transform: rotate(90deg); color: var(--fg); }
-.labs-upload-btn { color: var(--accent-2); }
-.labs-upload-btn.on { background: var(--accent-soft); }
 .labs-alerts .sec.alerts-sec { margin-top: var(--s3); }
 .labs-filters .filters { margin-top: var(--s3); }
 @container app (max-width: 767px) {
-  .labs-figs { margin-top: var(--s3); }
-  .labs-figs > * { padding-top: 10px !important; padding-bottom: 10px !important; }
   .mk { padding: 11px 0; }
   .mk.sel { padding-left: 12px; padding-right: 12px; }
 }
@@ -91,24 +88,6 @@
 .labs-acts { display: flex; gap: 8px; }
 .mk-detail-acts { margin-top: 8px; text-align: right; }
 
-.lab-modal-form { display: grid; gap: 16px; margin-top: 16px; }
-.lab-modal-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-
-.preview-table-wrap { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-.preview-table { width: 100%; font-size: var(--t-label); text-align: left; border-collapse: collapse; }
-.preview-table thead { background: var(--bg-deep); color: var(--muted); }
-.preview-table th, .preview-table td { padding: 8px; }
-.preview-table tbody tr { border-top: 1px solid var(--line); }
-.preview-table .cell-sm { width: 80px; }
-.preview-table .cell-range { width: 120px; }
-.preview-table .cell-action { text-align: center; }
-.preview-table .input-compact { padding-top: 4px; padding-bottom: 4px; font-size: var(--t-label); }
-.preview-range-box { display: flex; gap: 4px; align-items: center; }
-
-.lab-modal-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; }
-.lab-modal-foot-acts { display: flex; gap: 8px; }
-
-/* The file under review in a queue, and the marker catalog */
-.lab-file-thumb { display: block; max-height: 160px; max-width: 100%; margin: 0 0 12px; border-radius: var(--r-sm); object-fit: contain; }
+/* The marker catalog */
 .lab-catalog { margin-top: var(--s8); }
 .lab-tier { margin-left: 8px; }

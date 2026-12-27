@@ -17,19 +17,20 @@ export function scrollCurrentToTop(): void {
 export const SCROLL_TOP_EVENT = SCROLL_TOP
 
 /** Go to a screen. `mode` says how it should feel: `push` slides in deeper, `replace` swaps the
- *  current one for a sibling (a section tab), `tab` starts over. */
+ *  current one for a sibling (a section tab), `tab` starts over. `search` opens the screen on one of
+ *  its own things (a record of the medical screen). */
 export function useGo() {
   const router = useRouter()
   return useCallback(
-    (screen: ScreenId, options: { mode?: NavMode; shared?: HTMLElement | null } = {}) => {
+    (screen: ScreenId, options: { mode?: NavMode; shared?: HTMLElement | null; search?: Record<string, string | number> } = {}) => {
       const mode = options.mode ?? 'push'
-      if (router.state.location.pathname === SCREEN_PATH[screen]) {
+      if (options.search === undefined && router.state.location.pathname === SCREEN_PATH[screen]) {
         scrollCurrentToTop()
         return
       }
       announceNavigation({ mode, shared: options.shared })
       // The route tree is generated from the files; the address is plain data here.
-      void router.navigate({ to: SCREEN_PATH[screen] as never, replace: mode === 'replace' })
+      void router.navigate({ to: SCREEN_PATH[screen] as never, search: (options.search ?? {}) as never, replace: mode === 'replace' })
     },
     [router],
   )

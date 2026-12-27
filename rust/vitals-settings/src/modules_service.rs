@@ -107,7 +107,7 @@ pub const MODULE_REGISTRY: &[ModuleSpec] = &[
     // Markers
     spec("glp1", "optional", "/glp1", "markers", ""),
     spec("hrt", "optional", "/hrt", "markers", ""),
-    spec("labs", "core", "/labs", "markers", ""),
+    spec("labs", "core", "/medical", "markers", ""),
     spec("genetics", "optional", "/genetics", "markers", ""),
     // Lifestyle
     spec("supplements", "optional", "/supplements", "lifestyle", ""),

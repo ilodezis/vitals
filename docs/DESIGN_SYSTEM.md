@@ -106,8 +106,9 @@ never flash back over the new one.
 | `ConfirmButton` | | A destructive action asks once, in place |
 | `Odometer` | | Digits as reels; the figure rolls to a new value of the same shape |
 | `Meters` | | Range bars and gauges |
+| `OverlayDialog` | | A full-window surface over the app (the review of an upload, a scan opened large): the browser's modal dialog, so focus stays inside; it only asks to close, the owner decides |
 | `PhotoRibbon` | | A dated photo diary: tiles newest first, one shown large with its delete — the weight's progress photos and the face photos |
-| Split list + detail card | Labs, Genetics, Workouts | Desktop two-column master-detail view: compact selectable list on the left, sticky detail panel (trend, notes, links) on the right; collapses to list + mobile sheet or detail view below 768 px |
+| Split list + detail card | Medical (markers, reports), Genetics, Workouts | Desktop two-column master-detail view: compact selectable list on the left, sticky detail panel (trend, notes, links) on the right; collapses to list + mobile sheet or detail view below 768 px |
 | `LogSheet` | `components/sheet` | The entry sheet: a bottom sheet on the phone, a side drawer on the desktop |
 
 Forms opened in place share one layout (`.fpanel`, `.form-acts`, `.form-g2`, `.fhint` in `app.css`);

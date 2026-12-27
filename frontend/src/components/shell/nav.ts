@@ -27,7 +27,7 @@ export const SCREEN_PATH: Record<ScreenId, string> = {
   nutrition: '/nutrition',
   glp1: '/glp1',
   hrt: '/hrt',
-  labs: '/labs',
+  labs: '/medical',
   genetics: '/genetics',
   supplements: '/supplements',
   skincare: '/skincare',

@@ -8,6 +8,7 @@ import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
 import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
+import { domainName } from '@/i18n/domainName'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
 import { buildShareSummary } from './summary'
@@ -27,6 +28,7 @@ export default function ShareScreen() {
   const [selectedDomains, setSelectedDomains] = useState<string[]>([
     'weight',
     'labs',
+    'medical',
     'glp1',
     'supplements',
   ])
@@ -139,7 +141,7 @@ export default function ShareScreen() {
     return created.url
   }, [created])
 
-  const domainLabel = (d: string) => tOr(`nav.${d}`, tOr(`enum.domain.${d}`, d))
+  const domainLabel = (d: string) => domainName({ t, tOr }, d)
 
   const presetLabel = (pKey: string) => tOr(`share.preset.${pKey}`, pKey)
 

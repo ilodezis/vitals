@@ -9,6 +9,7 @@ import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { Section } from '@/components/controls/Section'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
+import { domainName } from '@/i18n/domainName'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { longDate, parseIsoDate } from '@/lib/dates'
@@ -183,7 +184,7 @@ function StepForm({ step, steps, today, onClose }: { step?: PlanStep; steps: Pla
           <select className="input" value={domain} onChange={(e) => setDomain(e.target.value)}>
             {stepDomains(modules, domain).map((d) => (
               <option key={d} value={d}>
-                {d === 'timeline' ? t('app.steps.domain_other') : tOr(`nav.${d}`, d)}
+                {d === 'timeline' ? t('app.steps.domain_other') : domainName({ t, tOr }, d)}
               </option>
             ))}
           </select>

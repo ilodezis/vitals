@@ -27,6 +27,14 @@ function formatter(lang: Lang, digits: number): Intl.NumberFormat {
   return nf
 }
 
+/** A number typed by hand, with a comma or a dot. Zero is a number; an empty or broken field is none. */
+export function parseLocaleNumber(raw: string): number | undefined {
+  const cleaned = raw.trim().replace(',', '.')
+  if (cleaned === '') return undefined
+  const n = Number(cleaned)
+  return Number.isFinite(n) ? n : undefined
+}
+
 /** A whole number, grouped: 2150 → "2 150". */
 export const formatInt = (value: number, lang: Lang): string => formatNumber(value, lang, 0)
 

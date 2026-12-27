@@ -1,0 +1,83 @@
+/* ==========================================================================
+   Medical: the doctors' reports — the list, the open report, its scans
+   ========================================================================== */
+.rec-filters { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s5); }
+.rec-search { flex: 1 1 240px; min-width: 0; }
+.rec-spec { flex: 0 1 240px; min-width: 0; }
+.rec-filters .input { height: 44px; }
+.rec-filters + .filters { margin-top: var(--s3); }
+/* How many, not how bad. */
+.rec-filters + .filters .n { color: inherit; opacity: .7; }
+.rec-loading { min-height: 240px; }
+.rec-none .drop { max-width: 560px; }
+
+.rec-list { display: grid; margin-top: var(--s3); transition: opacity var(--d2); }
+.rec-list[aria-busy="true"] { opacity: .6; }
+.rec-row {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 4px var(--s3); align-items: start;
+  width: 100%; min-height: 64px; padding: var(--s3); border-radius: var(--r);
+  text-align: left; box-shadow: 0 1px 0 var(--line); cursor: pointer; transition: background var(--d1) var(--ease-out);
+}
+.rec-row:hover { background: rgba(255, 255, 255, .02); }
+.rec-row:active { background: var(--surface); }
+.rec-row.sel { background: var(--surface); }
+.rec-row > .icon { width: 20px; height: 20px; margin-top: 1px; color: var(--muted); }
+.rec-row-b { display: grid; gap: 3px; min-width: 0; }
+.rec-row .t { font-size: var(--t-ui); font-weight: 500; color: var(--fg); overflow-wrap: anywhere; }
+.rec-row .m { font-size: var(--t-micro); color: var(--muted); }
+.rec-row-s { font-size: var(--t-label); line-height: 1.45; color: var(--fg-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rec-row-e { display: grid; justify-items: end; gap: 4px; font-size: var(--t-micro); color: var(--muted); white-space: nowrap; }
+.rec-row-f { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+
+.rec-side { margin-top: var(--s5); }
+.rec-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
+.rec-head { display: grid; gap: 4px; }
+.rec-head h3 { margin: 0; font-family: var(--f-display); font-size: var(--t-lead); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
+.rec-head p { margin: 0; }
+.rec-lead { margin: 0; font-size: var(--t-ui); line-height: 1.5; color: var(--fg); white-space: pre-line; overflow-wrap: anywhere; max-width: 75ch; }
+.rec-block { display: grid; gap: 4px; }
+.rec-block-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.rec-block-h .ghost { margin-right: -12px; }
+.rec-block h4 { margin: 0; font-size: var(--t-label); font-weight: 600; color: var(--muted); }
+.rec-block p, .rec-body { margin: 0; font-size: var(--t-body); line-height: 1.55; color: var(--fg-2); white-space: pre-line; overflow-wrap: anywhere; max-width: 75ch; }
+.rec-body { padding: 0 0 var(--s4) 26px; }
+.rec-follow { display: flex; align-items: center; gap: var(--s2); margin: 0; color: var(--fg-2); }
+.rec-follow .icon { width: 18px; height: 18px; color: var(--muted); }
+.rec-follow b { font-weight: 600; color: var(--fg); }
+.rec-plan, .rec-add { justify-self: start; margin-left: -12px; }
+.rec-step { display: grid; gap: var(--s3); padding: var(--s4); border-radius: var(--r); background: var(--bg-deep); }
+.rec-step.form > .field + .field { margin-top: 0; }
+.rec-step .input { background: var(--surface); }
+
+.rec-scans { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
+.rec-page { flex: none; width: 104px; height: 140px; border-radius: var(--r-sm); overflow: hidden; background: var(--surface-3); cursor: zoom-in; }
+.rec-page img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: opacity var(--d2); }
+.rec-page:hover img { opacity: .85; }
+.rec-file { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; }
+.rec-file a { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; min-height: 44px; font-size: var(--t-label); color: var(--fg-2); }
+.rec-file a:hover { color: var(--fg); }
+.rec-file a .icon { width: 18px; height: 18px; color: var(--muted); }
+.rec-file a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-file .ibtn { flex: none; margin-right: -10px; }
+.rec-card > .disc { margin-top: calc(-1 * var(--s3)); }
+.rec-labs { border-top: 0; padding-left: 26px; }
+.rec-labs .row { width: 100%; text-align: left; cursor: pointer; }
+.rec-labs .row:last-child { border-bottom: 0; }
+.rec-labs .v.bad { color: var(--bad-strong); }
+.rec-acts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1); margin: 0 -12px calc(-1 * var(--s2)); }
+
+/* The report and the marker typed in by hand */
+.med-form { max-width: 760px; }
+.med-form .alert { margin-top: var(--s3); }
+.med-form-hint { margin-top: var(--s3); }
+.med-text { field-sizing: content; max-height: 420px; }
+.med-follow { max-width: 260px; }
+.input[aria-invalid="true"] { border-color: var(--bad-strong); }
+
+@container app (max-width: 767px) {
+  .rec-card { background: none; padding: 0; border-radius: 0; margin-top: var(--s2); }
+  .rec-row { margin: 0 -12px; width: calc(100% + 24px); }
+  .rec-spec { flex: 1 1 100%; }
+  .med-follow { max-width: none; }
+  .med-name { grid-column: 1 / -1; }
+}

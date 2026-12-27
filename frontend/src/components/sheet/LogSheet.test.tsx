@@ -4,10 +4,10 @@ import {
   buildInjectionBody,
   buildMealBody,
   buildMeasureBody,
-  parseLocaleNumber,
   restoreSheetFocus,
   selectDoseAlert,
 } from './LogSheet'
+import { parseLocaleNumber } from '@/lib/format'
 import {
   closeLogSheet,
   getNutritionContextDate,

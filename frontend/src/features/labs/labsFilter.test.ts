@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveLabGroups, filterLabMarkers, groupArchiveByDate, normalizeGroupKey, pickSelectedMarker } from './LabsScreen'
+import { deriveLabGroups, filterLabMarkers, groupArchiveByDate, normalizeGroupKey, pickSelectedMarker } from './labsFilter'
 import { countLatestMarkers, countLatestOutOfRange, effectiveStatusOf, type LabMarker } from './types'
 
 describe('normalizeGroupKey', () => {

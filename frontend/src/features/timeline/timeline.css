@@ -34,3 +34,8 @@
 .tl-cluster-list { padding-left: 16px; }
 .filter-more { color: var(--fg-2); border: 1px dashed var(--line-2); }
 
+
+/* A derived event that opens what it was made from */
+.tl-link { display: inline-flex; align-items: center; gap: 4px; color: inherit; }
+.tl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tl-link .icon { width: 14px; height: 14px; color: var(--muted); }

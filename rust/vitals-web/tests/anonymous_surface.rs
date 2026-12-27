@@ -334,6 +334,7 @@ async fn anonymous_allowlist_surface_has_expected_statuses_and_never_leaks() {
         "/glp1",
         "/hrt",
         "/labs",
+        "/medical",
         "/genetics",
         "/supplements",
         "/skincare",

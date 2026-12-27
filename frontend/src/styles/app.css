@@ -757,8 +757,6 @@ textarea.input { height: auto; min-height: 48px; padding: 12px 14px; line-height
 .hrt-form-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .hrt-form-body { display: grid; gap: 12px; }
 .hrt-form-grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.lab-modal-title { font-weight: 700; font-size: var(--t-heading); }
-.lab-modal-sub { font-size: var(--t-micro); color: var(--muted); margin-top: 2px; }
 
 /* A dated photo diary (the weight's progress photos, the face photos): tiles in a row, one large */
 .ribbon { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }

@@ -16,7 +16,7 @@ import { Route as GeneticsRouteImport } from './routes/genetics'
 import { Route as Glp1RouteImport } from './routes/glp1'
 import { Route as HrtRouteImport } from './routes/hrt'
 import { Route as InteractionsRouteImport } from './routes/interactions'
-import { Route as LabsRouteImport } from './routes/labs'
+import { Route as MedicalRouteImport } from './routes/medical'
 import { Route as MoreRouteImport } from './routes/more'
 import { Route as NutritionRouteImport } from './routes/nutrition'
 import { Route as RecoveryRouteImport } from './routes/recovery'
@@ -70,9 +70,9 @@ const InteractionsRoute = InteractionsRouteImport.update({
   path: '/interactions',
   getParentRoute: () => rootRouteImport,
 } as any)
-const LabsRoute = LabsRouteImport.update({
-  id: '/labs',
-  path: '/labs',
+const MedicalRoute = MedicalRouteImport.update({
+  id: '/medical',
+  path: '/medical',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MoreRoute = MoreRouteImport.update({
@@ -169,7 +169,7 @@ export interface FileRoutesByFullPath {
   '/glp1': typeof Glp1Route
   '/hrt': typeof HrtRoute
   '/interactions': typeof InteractionsRoute
-  '/labs': typeof LabsRoute
+  '/medical': typeof MedicalRoute
   '/more': typeof MoreRoute
   '/nutrition': typeof NutritionRoute
   '/recovery': typeof RecoveryRouteWithChildren
@@ -196,7 +196,7 @@ export interface FileRoutesByTo {
   '/glp1': typeof Glp1Route
   '/hrt': typeof HrtRoute
   '/interactions': typeof InteractionsRoute
-  '/labs': typeof LabsRoute
+  '/medical': typeof MedicalRoute
   '/more': typeof MoreRoute
   '/nutrition': typeof NutritionRoute
   '/recovery': typeof RecoveryRouteWithChildren
@@ -224,7 +224,7 @@ export interface FileRoutesById {
   '/glp1': typeof Glp1Route
   '/hrt': typeof HrtRoute
   '/interactions': typeof InteractionsRoute
-  '/labs': typeof LabsRoute
+  '/medical': typeof MedicalRoute
   '/more': typeof MoreRoute
   '/nutrition': typeof NutritionRoute
   '/recovery': typeof RecoveryRouteWithChildren
@@ -253,7 +253,7 @@ export interface FileRouteTypes {
     | '/glp1'
     | '/hrt'
     | '/interactions'
-    | '/labs'
+    | '/medical'
     | '/more'
     | '/nutrition'
     | '/recovery'
@@ -280,7 +280,7 @@ export interface FileRouteTypes {
     | '/glp1'
     | '/hrt'
     | '/interactions'
-    | '/labs'
+    | '/medical'
     | '/more'
     | '/nutrition'
     | '/recovery'
@@ -307,7 +307,7 @@ export interface FileRouteTypes {
     | '/glp1'
     | '/hrt'
     | '/interactions'
-    | '/labs'
+    | '/medical'
     | '/more'
     | '/nutrition'
     | '/recovery'
@@ -335,7 +335,7 @@ export interface RootRouteChildren {
   Glp1Route: typeof Glp1Route
   HrtRoute: typeof HrtRoute
   InteractionsRoute: typeof InteractionsRoute
-  LabsRoute: typeof LabsRoute
+  MedicalRoute: typeof MedicalRoute
   MoreRoute: typeof MoreRoute
   NutritionRoute: typeof NutritionRoute
   RecoveryRoute: typeof RecoveryRouteWithChildren
@@ -402,11 +402,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InteractionsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/labs': {
-      id: '/labs'
-      path: '/labs'
-      fullPath: '/labs'
-      preLoaderRoute: typeof LabsRouteImport
+    '/medical': {
+      id: '/medical'
+      path: '/medical'
+      fullPath: '/medical'
+      preLoaderRoute: typeof MedicalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/more': {
@@ -566,7 +566,7 @@ const rootRouteChildren: RootRouteChildren = {
   Glp1Route: Glp1Route,
   HrtRoute: HrtRoute,
   InteractionsRoute: InteractionsRoute,
-  LabsRoute: LabsRoute,
+  MedicalRoute: MedicalRoute,
   MoreRoute: MoreRoute,
   NutritionRoute: NutritionRoute,
   RecoveryRoute: RecoveryRouteWithChildren,

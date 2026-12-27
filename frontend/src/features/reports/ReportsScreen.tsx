@@ -12,6 +12,7 @@ import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useGo } from '@/components/shell/navigation'
 import { requestSettingsTab } from '@/features/settings/settingsTabIntent'
 import { settingsQuery } from '@/features/settings/useSettingsView'
+import { domainName } from '@/i18n/domainName'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
 import { formatCompact, formatNumber, formatPercent } from '@/lib/format'
@@ -64,7 +65,7 @@ export default function ReportsScreen() {
     void queryClient.invalidateQueries({ queryKey: ['reports'] })
   }
 
-  const getDomainLabel = (d: string): string => tOr(`nav.${d}`, tOr(`app.domain.${d}`, d))
+  const getDomainLabel = (d: string): string => domainName({ t, tOr }, d)
 
   const handleCreateGoal = async (): Promise<boolean> => {
     if (!goalName.trim()) {

@@ -23,19 +23,11 @@ import { computeNavyFatPct } from '@/features/weight/navy'
 import { measuresQuery } from '@/features/weight/measuresQuery'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, weekdayLongDate } from '@/lib/dates'
-import { formatCompact, formatNumber } from '@/lib/format'
+import { formatCompact, formatNumber, parseLocaleNumber } from '@/lib/format'
 import { EASE_SHEET, animate, settle } from '@/lib/motion'
 import { useClock } from '@/lib/useClock'
 import { useConflictMutation } from '@/lib/useConflictMutation'
 import { closeLogSheet, setLogTab, useLogSheet } from './logSheetStore'
-
-/** Parse a user-typed decimal string that may use either comma or dot as decimal separator. */
-export function parseLocaleNumber(raw: string): number | undefined {
-  const cleaned = raw.trim().replace(',', '.')
-  if (cleaned === '') return undefined
-  const n = Number(cleaned)
-  return Number.isFinite(n) ? n : undefined
-}
 
 export interface MealInput {
   date: string
