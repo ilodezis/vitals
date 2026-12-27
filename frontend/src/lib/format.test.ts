@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clockTime, formatCompact, formatCompactNumber, formatNumber, formatPercent, joinKnown } from './format'
+import { clockTime, formatCompact, formatCompactNumber, formatNumber, formatPercent, joinKnown, precisionForRange } from './format'
 
 const MINUS = '−'
 const THIN = ' ' // narrow no-break space
@@ -91,5 +91,29 @@ describe('joinKnown', () => {
     expect(joinKnown(['SpO₂ 93 %', 'Body Battery +55'])).toBe('SpO₂ 93 % · Body Battery +55')
     expect(joinKnown([null, 'Body Battery +55'])).toBe('Body Battery +55')
     expect(joinKnown([false, undefined, ''])).toBe('')
+  })
+})
+
+describe('precisionForRange', () => {
+  it('bumps precision until a violated bound and distinct bounds read differently', () => {
+    expect(precisionForRange(3.44, 0, 3.4)).toBe(2)
+    expect(precisionForRange(1.02, 1.01, 1.04)).toBe(2)
+    expect(precisionForRange(100.4, 0, 100.0)).toBe(1)
+    expect(precisionForRange(50.6, 50.7, 60)).toBe(1)
+    expect(precisionForRange(50.4, 50.44, 60)).toBe(2)
+  })
+
+  it('keeps minDecimals when there is no collision and caps at 3 decimals', () => {
+    expect(precisionForRange(42, 30, 100)).toBe(0)
+    expect(precisionForRange(42, 30, 100, 1)).toBe(1)
+    expect(precisionForRange(1.0004, 1.0, 1.0003)).toBe(3)
+    expect(precisionForRange(50.4, 50.5, 60)).toBe(0)
+  })
+
+  it('formats value and bounds consistently without contradicting the verdict', () => {
+    const d = precisionForRange(3.44, 0, 3.4)
+    expect(formatNumber(3.44, 'ru', d)).toBe('3,44')
+    expect(formatNumber(3.4, 'ru', d)).toBe('3,40')
+    expect(formatNumber(3.44, 'ru', d)).not.toBe(formatNumber(3.4, 'ru', d))
   })
 })

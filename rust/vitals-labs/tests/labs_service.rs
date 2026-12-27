@@ -1227,3 +1227,69 @@ async fn collect_merges_yo_and_e_marker_histories_without_mutating_db() {
         .collect();
     assert_eq!(raw_names, vec!["Тест объём", "Тест объем"]);
 }
+
+#[tokio::test]
+async fn display_decimals_separates_violated_bounds_and_narrow_ranges() {
+    assert_eq!(
+        labs_service::display_decimals(3.44, Some(1.0), Some(3.4)),
+        2
+    );
+    assert_eq!(
+        labs_service::display_decimals(1.02, Some(1.01), Some(1.04)),
+        2
+    );
+    assert_eq!(
+        labs_service::display_decimals(100.4, Some(50.0), Some(100.0)),
+        1
+    );
+    assert_eq!(
+        labs_service::display_decimals(50.4, Some(50.5), Some(60.0)),
+        1
+    );
+    assert_eq!(
+        labs_service::display_decimals(0.004, Some(0.001), Some(0.003)),
+        3
+    );
+    // Capped at 3 decimal places.
+    assert_eq!(
+        labs_service::display_decimals(0.0004, Some(0.0001), Some(0.0003)),
+        3
+    );
+
+    let mut t = common::setup().await;
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 10), "CloseHigh", 3.44)
+            .unit("u1")
+            .range(Some(1.0), Some(3.4)),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 10), "NarrowBand", 1.02)
+            .unit("u1")
+            .range(Some(1.01), Some(1.04)),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(jiff::civil::date(2026, 6, 10), "CloseLarge", 100.4)
+            .unit("u1")
+            .range(Some(50.0), Some(100.0)),
+    )
+    .await
+    .unwrap();
+
+    let view = labs_service::collect(&mut t.conn).await.unwrap();
+    let markers = view["markers"].as_array().unwrap();
+    let dec = |name: &str| {
+        markers.iter().find(|m| m["name"] == name).unwrap()["decimals"]
+            .as_u64()
+            .unwrap()
+    };
+    assert_eq!(dec("CloseHigh"), 2);
+    assert_eq!(dec("NarrowBand"), 2);
+    assert_eq!(dec("CloseLarge"), 1);
+}

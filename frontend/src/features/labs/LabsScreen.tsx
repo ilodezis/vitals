@@ -19,7 +19,7 @@ import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { longDate, parseIsoDate, shortDate, toIsoDate } from '@/lib/dates'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, precisionForRange } from '@/lib/format'
 import { useConflictMutation } from '@/lib/useConflictMutation'
 import { buildMarkerNote, rangeText } from './notes'
 import {
@@ -346,7 +346,9 @@ export default function LabsScreen() {
   const activeSelected = useMemo(() => pickSelectedMarker(visible, selected, desktop), [visible, selected, desktop])
 
   const shown = visible.find((m) => m.id === activeSelected) ?? null
-  const num = (m: LabMarker, v: number) => formatNumber(v, lang, m.decimals)
+  const markerDecimals = (m: Pick<LabMarker, 'value' | 'lo' | 'hi' | 'decimals'>) =>
+    precisionForRange(m.value, m.lo, m.hi, m.decimals)
+  const num = (m: LabMarker, v: number) => formatNumber(v, lang, markerDecimals(m))
   const collected = parseIsoDate(view.collectedIso)
 
   const pick = (id: string) => setSelected((prev) => (desktop ? id : prev === id ? null : id))
@@ -550,7 +552,7 @@ export default function LabsScreen() {
                     <RangeBar value={m.value} lo={m.lo} hi={m.hi} min={m.min} max={m.max} tone={bad ? 'bad' : ''} />
                     <div className="scale">
                       <span>{num(m, m.min)}</span>
-                      <span>{t('app.labs.norm', { range: rangeText(m, (v, d) => formatNumber(v, lang, d)) })}</span>
+                      <span>{t('app.labs.norm', { range: rangeText(m, (v) => formatNumber(v, lang, markerDecimals(m))) })}</span>
                       <span>{num(m, m.max)}</span>
                     </div>
                     <div className={cx('mk-detail', 'collapse', open && 'open')}>
@@ -595,7 +597,7 @@ export default function LabsScreen() {
                   </div>
                   <div className="side">
                     <Delta tone={effectiveStatusOf(shown) !== 'ok' ? 'bad' : undefined}>{statusText(shown)}</Delta>
-                    <span className="sub">{t('app.labs.norm', { range: rangeText(shown, (v, d) => formatNumber(v, lang, d)) })}</span>
+                    <span className="sub">{t('app.labs.norm', { range: rangeText(shown, (v) => formatNumber(v, lang, markerDecimals(shown))) })}</span>
                   </div>
                 </div>
                 {desktop && (

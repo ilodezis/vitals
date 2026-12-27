@@ -671,3 +671,100 @@ async fn share_api_create_unlock_and_download_produce_same_document() {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let _ = form_headers(None);
 }
+
+#[tokio::test]
+async fn public_report_keeps_precision_for_close_lab_verdicts() {
+    let state = test_state().await;
+    let app = build_app(state.clone());
+    let today = vitals_core::timeutils::today_local();
+    {
+        let mut conn = state.db.acquire().await.unwrap();
+        let now = vitals_core::timeutils::now_local();
+        conn.begin().await.unwrap();
+        conn.execute(
+            "INSERT INTO lab_results (marker, value, unit, ref_low, ref_high, flag, date, domain, source, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            vitals_core::params![
+                "MarkerClose",
+                3.44,
+                "u1",
+                1.0,
+                3.4,
+                "high",
+                today - 2.days(),
+                "labs",
+                "manual",
+                now,
+                now
+            ],
+        )
+        .await
+        .unwrap();
+        conn.execute(
+            "INSERT INTO lab_results (marker, value, unit, ref_low, ref_high, flag, date, domain, source, created_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            vitals_core::params![
+                "MarkerNarrow",
+                1.02,
+                "u1",
+                1.01,
+                1.04,
+                "normal",
+                today - 2.days(),
+                "labs",
+                "manual",
+                now,
+                now
+            ],
+        )
+        .await
+        .unwrap();
+        conn.commit().await.unwrap();
+    }
+
+    let (status, created) = post_json_authed(
+        &app,
+        &state,
+        Method::POST,
+        "/api/v1/share",
+        &json!({
+            "title": "Lab precision check",
+            "preset": "endocrinologist",
+            "domains": ["labs"],
+            "period": "90",
+            "expiresDays": 30,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let token = created["token"].as_str().unwrap().to_string();
+    let password = created["password"].as_str().unwrap().to_string();
+
+    let (status, headers, _) = form_post(
+        &app,
+        &format!("/r/{token}"),
+        &[("password", &password)],
+        &[],
+    )
+    .await;
+    assert_eq!(status, StatusCode::SEE_OTHER);
+    let report_cookie = header_str(&headers, "set-cookie")
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    let (status, _, served_bytes) = send(
+        &app,
+        Method::GET,
+        &format!("/r/{token}"),
+        None,
+        &[("cookie", report_cookie.as_str())],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let served = body_text(&served_bytes);
+    assert!(served.contains("3,44"), "expected 3,44 in report");
+    assert!(served.contains("1,00–3,40"), "expected 1,00–3,40 in report");
+    assert!(served.contains("1,02"), "expected 1,02 in report");
+    assert!(served.contains("1,01–1,04"), "expected 1,01–1,04 in report");
+}

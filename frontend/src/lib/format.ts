@@ -97,6 +97,36 @@ export function formatNumber(value: number, lang: Lang, digits = 1): string {
   return out
 }
 
+const MAX_RANGE_DECIMALS = 3
+
+function roundAt(value: number, digits: number): number {
+  const factor = 10 ** digits
+  return Math.round(value * factor) / factor
+}
+
+/** Pick fixed decimal places (0..=3) so a reading never rounds onto a violated bound and distinct
+ *  bounds never collapse to the same printed number. Always format value and bounds with this result. */
+export function precisionForRange(
+  value: number | null | undefined,
+  lo: number | null | undefined,
+  hi: number | null | undefined,
+  minDecimals = 0,
+): number {
+  const hasLo = typeof lo === 'number' && Number.isFinite(lo)
+  const hasHi = typeof hi === 'number' && Number.isFinite(hi)
+  const hasVal = typeof value === 'number' && Number.isFinite(value)
+  let digits = Math.min(MAX_RANGE_DECIMALS, Math.max(0, Math.trunc(minDecimals)))
+
+  while (digits < MAX_RANGE_DECIMALS) {
+    const boundsCollide = hasLo && hasHi && lo !== hi && roundAt(lo, digits) === roundAt(hi, digits)
+    const lowCollides = hasVal && hasLo && value < lo && roundAt(value, digits) === roundAt(lo, digits)
+    const highCollides = hasVal && hasHi && value > hi && roundAt(value, digits) === roundAt(hi, digits)
+    if (!boundsCollide && !lowCollides && !highCollides) break
+    digits += 1
+  }
+  return digits
+}
+
 /** ["SpO₂ 93 %", null, "Body Battery +55"] → "SpO₂ 93 % · Body Battery +55": only what is known,
  *  so a missing reading leaves no separator behind. */
 export function joinKnown(parts: (string | false | null | undefined)[]): string {

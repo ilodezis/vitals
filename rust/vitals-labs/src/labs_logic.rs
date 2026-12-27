@@ -543,6 +543,44 @@ fn strip_trailing_zeros(s: &str) -> String {
     }
 }
 
+/// Choose the smallest decimal precision in `min..=3` where `value` remains
+/// distinguishable from any violated bound and distinct bounds remain
+/// distinguishable from each other. Uses ties-to-even rounding to match display
+/// formatters so rendered numbers never contradict the flag.
+pub fn display_decimals(value: f64, lo: Option<f64>, hi: Option<f64>) -> usize {
+    let base = if !value.is_finite() {
+        1
+    } else if value.abs() < 1.0 {
+        2
+    } else if value.abs() < 100.0 {
+        1
+    } else {
+        0
+    };
+    const MAX_DECIMALS: usize = 3;
+    for d in base..=MAX_DECIMALS {
+        let rv = round_to(value, d);
+        let lo_ok = match lo.filter(|x| x.is_finite()) {
+            Some(l) if value < l => rv < round_to(l, d),
+            _ => true,
+        };
+        let hi_ok = match hi.filter(|x| x.is_finite()) {
+            Some(h) if value > h => rv > round_to(h, d),
+            _ => true,
+        };
+        let bounds_ok = match (lo, hi) {
+            (Some(l), Some(h)) if l.is_finite() && h.is_finite() && l < h => {
+                round_to(l, d) < round_to(h, d)
+            }
+            _ => true,
+        };
+        if lo_ok && hi_ok && bounds_ok {
+            return d;
+        }
+    }
+    MAX_DECIMALS
+}
+
 /// Round helper matching Python `round(x, n)` for display bounds.
 pub fn round_decimals(value: f64, decimals: usize) -> f64 {
     round_to(value, decimals)

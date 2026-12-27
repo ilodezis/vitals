@@ -27,9 +27,21 @@ fn as_f64(value: &Value) -> Option<f64> {
     f64::try_from(value.clone()).ok()
 }
 
-fn format_number(value: Value) -> String {
+fn format_number(value: Value, decimals: Option<Value>) -> String {
+    let fixed_decimals = decimals.and_then(|d| {
+        if d.is_undefined() || d.is_none() {
+            None
+        } else {
+            d.as_i64()
+                .filter(|&x| (0..=6).contains(&x))
+                .map(|x| x as usize)
+        }
+    });
     let n = if let Some(i) = value.as_i64() {
-        return group_int(i);
+        if fixed_decimals.is_none_or(|d| d == 0) {
+            return group_int(i);
+        }
+        i as f64
     } else if let Some(f) = as_f64(&value) {
         f
     } else if let Some(s) = value.as_str() {
@@ -43,6 +55,29 @@ fn format_number(value: Value) -> String {
     if n.is_nan() || n.is_infinite() {
         return value.to_string();
     }
+    let dec = i18n::decimal(".").chars().next().unwrap_or('.');
+    if let Some(d) = fixed_decimals {
+        let s = format!("{:.*}", d, n);
+        if d == 0 {
+            let trimmed = s.trim_start_matches('-');
+            let sign = if s.starts_with('-') && trimmed != "0" {
+                "-"
+            } else {
+                ""
+            };
+            return format!("{}{}", sign, group_digits(trimmed));
+        }
+        if let Some(dot) = s.find('.') {
+            let int_part = &s[..dot];
+            let (sign, digits) = if let Some(rest) = int_part.strip_prefix('-') {
+                ("-", rest)
+            } else {
+                ("", int_part)
+            };
+            return format!("{}{}{}{}", sign, group_digits(digits), dec, &s[dot + 1..]);
+        }
+        return s;
+    }
     if (n - n.round()).abs() < 1e-9 {
         return group_int(n.round() as i64);
     }
@@ -53,7 +88,6 @@ fn format_number(value: Value) -> String {
         return group_int(rounded.round() as i64);
     }
     let s = format!("{:.1}", rounded);
-    let dec = i18n::decimal(".").chars().next().unwrap_or('.');
     let mut parts = s.replace('.', &dec.to_string());
     if let Some(dot) = s.find('.') {
         let int_part: String = s[..dot].replace(',', "");

@@ -10,7 +10,9 @@ use vitals_core::timeutils::{format_date, today_local};
 
 use crate::labs_alerts::refresh_alerts;
 use crate::labs_catalog::list_markers;
-use crate::labs_logic::{group_lab_results, is_out_of_range, normalize_marker, round_decimals};
+use crate::labs_logic::{
+    display_decimals, group_lab_results, is_out_of_range, normalize_marker, round_decimals,
+};
 use crate::models::{lab_result_from_row, LabMarker, LabResult};
 
 async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
@@ -146,13 +148,7 @@ async fn collect_inner(conn: &mut Conn) -> CoreResult<(Value, Vec<LabMarker>)> {
         };
         let min_val = (chart_lo - span * 0.3).max(0.0);
         let max_val = chart_hi + span * 0.3;
-        let decimals = if r.value < 1.0 {
-            2
-        } else if r.value < 100.0 {
-            1
-        } else {
-            0
-        };
+        let decimals = display_decimals(r.value, lo, hi);
 
         let mut hist_list: Vec<Value> = item
             .history

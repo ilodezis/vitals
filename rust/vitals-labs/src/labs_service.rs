@@ -6,11 +6,11 @@ pub use crate::labs_data::{
     RETEST_DUE_KEY, VALUE_ABS_MAX,
 };
 pub use crate::labs_logic::{
-    base_marker_key, compute_flag, compute_flag_with, convertible, effective_flag, effective_range,
-    format_general, group_lab_results, is_critical, is_implausible, is_out_of_range, lab_flag,
-    normalize_extracted, normalize_marker, parse_date_value, parse_num_value, rule_value,
-    unit_class, units_compatible, ExtractedRow, GroupedLabResult, LabFreshness, LabsGrouping,
-    LATEST_WINDOW_DAYS,
+    base_marker_key, compute_flag, compute_flag_with, convertible, display_decimals,
+    effective_flag, effective_range, format_general, group_lab_results, is_critical,
+    is_implausible, is_out_of_range, lab_flag, normalize_extracted, normalize_marker,
+    parse_date_value, parse_num_value, rule_value, unit_class, units_compatible, ExtractedRow,
+    GroupedLabResult, LabFreshness, LabsGrouping, LATEST_WINDOW_DAYS,
 };
 
 pub use crate::labs_alerts::refresh_alerts;

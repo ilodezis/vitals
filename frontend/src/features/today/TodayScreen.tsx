@@ -20,7 +20,7 @@ import { useLatestWeight } from '@/features/weight/weightLog'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { daysBetween, fullDate, longDate, parseIsoDate, relativeDay } from '@/lib/dates'
-import { formatCompact, formatInt, formatNumber, formatPercent, formatSigned } from '@/lib/format'
+import { formatCompact, formatInt, formatNumber, formatPercent, formatSigned, precisionForRange } from '@/lib/format'
 import { prefersReducedMotion, useReducedMotion } from '@/lib/motion'
 import { durationText } from '@/lib/units'
 import { useClock } from '@/lib/useClock'
@@ -121,6 +121,8 @@ export default function TodayScreen() {
   const trend = weight?.trend ?? null
   const flat = trend === null || Math.abs(trend) < 0.05
   const hrvStatus = corridorStatus(hrv?.value ?? null, hrv?.corridor ?? null)
+  const hrvDigits = hrv?.corridor != null ? precisionForRange(hrv.value, hrv.corridor.lo, hrv.corridor.hi, 0) : 1
+  const caloriesDigits = calories?.corridor != null ? precisionForRange(calories.value, calories.corridor.lo, calories.corridor.hi, 0) : 0
   const shown = view.figures.length
 
   const chevron = <Icon name="chevR" className="go" />
@@ -312,7 +314,7 @@ export default function TodayScreen() {
             {hrv !== undefined && (
               <ScreenLink screen="recovery" className="f">
                 <FigureBody
-                  value={<Reading value={hrv.value} format={(n) => formatNumber(n, lang, 1)} />}
+                  value={<Reading value={hrv.value} format={(n) => formatNumber(n, lang, hrvDigits)} />}
                   unit={t('app.unit.ms')}
                   label={t('today.metric_hrv_avg')}
                   sub={
@@ -321,8 +323,8 @@ export default function TodayScreen() {
                       : hrvStatus === 'in'
                         ? t('app.today.in_norm')
                         : t(hrvStatus === 'below' ? 'app.today.below_norm' : 'app.today.above_norm', {
-                            lo: formatInt(hrv.corridor.lo, lang),
-                            hi: formatInt(hrv.corridor.hi, lang),
+                            lo: formatNumber(hrv.corridor.lo, lang, hrvDigits),
+                            hi: formatNumber(hrv.corridor.hi, lang, hrvDigits),
                           })
                   }
                   tone={hrvStatus === 'below' ? 'bad' : undefined}
@@ -364,13 +366,16 @@ export default function TodayScreen() {
             {calories !== undefined && (
               <ScreenLink screen="nutrition" className="f">
                 <FigureBody
-                  value={<Reading value={calories.value} format={(n) => formatInt(n, lang)} />}
+                  value={<Reading value={calories.value} format={(n) => formatNumber(n, lang, caloriesDigits)} />}
                   unit={t('app.unit.kcal')}
                   label={t('today.metric_calories')}
                   sub={
                     calories.corridor === null
                       ? undefined
-                      : t('today.corridor', { min: formatInt(calories.corridor.lo, lang), max: formatInt(calories.corridor.hi, lang) })
+                      : t('today.corridor', {
+                          min: formatNumber(calories.corridor.lo, lang, caloriesDigits),
+                          max: formatNumber(calories.corridor.hi, lang, caloriesDigits),
+                        })
                   }
                 />
                 {chevron}
@@ -392,7 +397,7 @@ export default function TodayScreen() {
                     <p className="week-dots-legend">{t('app.today.week_dots_legend')}</p>
                     <div className="rows">
                       {view.changes.map((c) => {
-                        const digits = CHANGE_DIGITS[c.key] ?? 1
+                        const digits = precisionForRange(c.after, c.lo, c.hi, CHANGE_DIGITS[c.key] ?? 1)
                         const unit = CHANGE_UNIT[c.key]
                         const corridor = c.lo === null || c.hi === null ? null : { lo: c.lo, hi: c.hi }
                         const axis = rangeAxis([c.before, c.after], corridor)

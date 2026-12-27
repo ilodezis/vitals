@@ -19,7 +19,7 @@ import { useOwnerToday } from '@/app/session'
 import { useT } from '@/i18n/useT'
 import { cx } from '@/lib/cx'
 import { daysBetween, longDate, parseIsoDate, shortDate, syncedLabel, weekdayShort } from '@/lib/dates'
-import { formatCompact, formatCompactNumber, formatInt } from '@/lib/format'
+import { formatCompact, formatCompactNumber, formatInt, formatNumber, precisionForRange } from '@/lib/format'
 import { durationShort, durationText } from '@/lib/units'
 import { isDayInProgress, isWorse, shouldToneDayCell, toneCell } from './tones'
 import type { Norm, NormKey } from './types'
@@ -94,8 +94,16 @@ export default function RecoveryScreen() {
     .join(' · ')
   const dash = '—'
   const num = (v: number | null) => (v === null ? dash : formatCompact(v, lang))
-  const cellText = (key: NormKey, value: number | null) => (value === null ? dash : key === 'steps' ? formatCompactNumber(value, lang) : formatCompact(value, lang))
-  const rangeText = (norm: Norm) => `${formatInt(norm.lo, lang)}–${formatInt(norm.hi, lang)}`
+  const numIn = (v: number | null, norm: Norm | undefined) =>
+    v === null ? dash : norm === undefined ? formatCompact(v, lang) : formatNumber(v, lang, precisionForRange(v, norm.lo, norm.hi, 0))
+  const cellText = (key: NormKey, value: number | null) => {
+    if (value === null) return dash
+    if (key === 'steps') return formatCompactNumber(value, lang)
+    const norm = norms[key]
+    return norm === undefined ? formatCompact(value, lang) : formatNumber(value, lang, precisionForRange(value, norm.lo, norm.hi, 0))
+  }
+  const rangeText = (norm: Norm, digits = precisionForRange(norm.lo, norm.lo, norm.hi, 0)) =>
+    `${formatNumber(norm.lo, lang, digits)}–${formatNumber(norm.hi, lang, digits)}`
   const relative = (iso: string) => {
     const k = daysBetween(parseIsoDate(iso), today)
     return k === 0 ? t('app.today_word_lower') : k === 1 ? t('app.yesterday_word_lower') : weekdayShort(parseIsoDate(iso), lang)
@@ -144,7 +152,7 @@ export default function RecoveryScreen() {
           </div>
           <div className="f">
             <FigureBody
-              value={num(h.hrv)}
+              value={numIn(h.hrv, norms.hrv)}
               unit={h.hrv === null ? undefined : t('app.unit.ms')}
               label={t('today.metric_hrv_avg')}
               sub={
@@ -269,19 +277,20 @@ export default function RecoveryScreen() {
                 const norm = norms[bar.key]
                 const bad = !dayInProgress && isWorse(bar.value, norm)
                 const unitLabel = unitName(bar.unit, t)
+                const digits = norm === undefined ? undefined : precisionForRange(bar.value, norm.lo, norm.hi, 0)
                 return (
                   <div key={bar.key} className="row">
                     <div>
                       <div className="t">{t(`app.metric.${bar.key}`)}</div>
                       {norm !== undefined && (
                         <div className="m">
-                          {t('app.recovery.norm', { range: rangeText(norm) })}
+                          {t('app.recovery.norm', { range: rangeText(norm, digits) })}
                           {unitLabel !== '' && ` ${unitLabel}`}
                         </div>
                       )}
                     </div>
                     <div className={cx('v', bad && 'bad')}>
-                      {num(bar.value)}
+                      {bar.value === null ? dash : digits === undefined ? formatCompact(bar.value, lang) : formatNumber(bar.value, lang, digits)}
                       {bar.value !== null && unitLabel !== '' && <span className="u">{unitLabel}</span>}
                     </div>
                     {bar.value !== null && norm !== undefined && <RangeBar value={bar.value} lo={norm.lo} hi={norm.hi} min={bar.min} max={bar.max} tone={bad ? 'bad' : ''} />}

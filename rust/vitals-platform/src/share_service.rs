@@ -426,6 +426,8 @@ async fn labs_block(
             .map(|r| json!({"date": util::date_str(r.date), "value": r.value}))
             .collect();
         history_out.reverse();
+        let decimals =
+            vitals_labs::labs_service::display_decimals(current.value, ref_low, ref_high);
         markers.push(json!({
             "marker": marker,
             "value": current.value,
@@ -434,6 +436,7 @@ async fn labs_block(
             "date": util::date_str(current.date),
             "ref_low": ref_low,
             "ref_high": ref_high,
+            "decimals": decimals,
             "history": history_out,
         }));
     }

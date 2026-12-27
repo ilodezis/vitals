@@ -213,7 +213,7 @@ footer {
   {% endif %}
   {% if flagged %}
   <p><b>{{ t("doc.summary_flagged") }}:</b>
-    {% for m in flagged %}{{ m.marker }} {{ m.value | format_number }}{% if m.unit %} {{ m.unit | format_unit }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% for m in flagged %}{{ m.marker }} {{ m.value | format_number(m.decimals) }}{% if m.unit %} {{ m.unit | format_unit }}{% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
   {% elif blocks.labs %}
   <p>{{ t("doc.summary_all_normal") }}</p>
   {% endif %}
@@ -307,14 +307,14 @@ footer {
       <tr>
         <td class="name">{{ m.marker }}<span class="sub">{{ m.date | format_date }}</span></td>
         <td class="num">
-          {{ m.value | format_number }}{% if m.unit %} {{ m.unit | format_unit }}{% endif %}
+          {{ m.value | format_number(m.decimals) }}{% if m.unit %} {{ m.unit | format_unit }}{% endif %}
           {%- if m.flag and m.flag != "normal" %}
           <span class="flag">{{ "↓" if "low" in m.flag else "↑" }} {{ t("enum.flag." ~ m.flag) }}</span>
           {%- endif %}
         </td>
         <td class="was">
           {%- if m.ref_low is not none or m.ref_high is not none -%}
-            {{ m.ref_low | format_number if m.ref_low is not none else "" }}–{{ m.ref_high | format_number if m.ref_high is not none else "" }}
+            {{ m.ref_low | format_number(m.decimals) if m.ref_low is not none else "" }}–{{ m.ref_high | format_number(m.decimals) if m.ref_high is not none else "" }}
           {%- else -%}{{ t("doc.no_range") }}{%- endif -%}
         </td>
         <td class="was">{% for p in m.history %}{{ p.value | format_number }}{% if not loop.last %} → {% endif %}{% endfor %}</td>
