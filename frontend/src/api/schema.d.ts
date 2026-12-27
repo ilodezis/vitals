@@ -2859,8 +2859,12 @@ export interface components {
         };
         /** AttentionItem */
         AttentionItem: {
+            /** Alert Key */
+            alert_key?: string | null;
             /** Domain */
             domain: string | null;
+            /** Id */
+            id?: number | null;
             /** Message */
             message: string;
             /**
@@ -7123,11 +7127,19 @@ export interface components {
              * Key
              * @enum {string}
              */
-            key: "weight" | "sleep_score" | "hrv_avg" | "body_battery_high" | "steps" | "calories";
+            key: "weight" | "sleep_score" | "hrv_avg" | "resting_hr" | "body_battery_high" | "avg_stress" | "steps" | "calories";
             /** Sleep Seconds */
             sleep_seconds: number | null;
             /** Trend */
             trend: number | null;
+            /**
+             * Series
+             * @default []
+             */
+            series: {
+                date: string;
+                value: number | null;
+            }[];
             /** Value */
             value: number | null;
         };
@@ -7179,6 +7191,27 @@ export interface components {
             steps: components["schemas"]["PlanStep"][];
             /** Sync */
             sync: components["schemas"]["SyncStamp"][];
+            /**
+             * Todo
+             * @default []
+             */
+            todo: {
+                done: boolean;
+                dose_mg?: number | null;
+                drug?: string | null;
+                due_date?: string | null;
+                id: string;
+                /** @enum {string} */
+                kind: "step" | "skincare" | "glp1";
+                overdue: boolean;
+                product_id?: number | null;
+                skincare_slot?: string | null;
+                step_id?: number | null;
+                subtitle?: string | null;
+                suggested_site?: string | null;
+                suggested_site_label?: string | null;
+                title: string;
+            }[];
         };
         /** TwoFaCodeUpdate */
         TwoFaCodeUpdate: {
@@ -15444,4 +15477,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: 4c5ac9771ef6ecda058a32ca04a4403573009df0b472365812aa6563bbbc336b
+// openapi.json sha256: dbea74828760658847a3623919318a52a4e92b380e2b937b26907868984c642f

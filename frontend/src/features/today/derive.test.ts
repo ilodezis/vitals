@@ -4,10 +4,13 @@ import {
   corridorStatus,
   forecastPhrase,
   goalProgress,
+  groupAttention,
   isEmptyToday,
+  metricBarTone,
   partitionAttention,
   pickTodayHeadline,
   splitNarrative,
+  todayHeadline,
   weightTrendTone,
 } from './derive'
 
@@ -190,8 +193,8 @@ describe('isEmptyToday', () => {
     const empty = sampleTodayView({
       sync: [],
       figures: [
-        { key: 'weight', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null },
-        { key: 'sleep_score', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null },
+        { key: 'weight', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null, series: [] },
+        { key: 'sleep_score', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null, series: [] },
       ],
       changes: [],
       feed: [],
@@ -222,5 +225,42 @@ describe('weightTrendTone', () => {
     expect(weightTrendTone({ status: 'above' }, -0.2)).toBe('bad')
     expect(weightTrendTone({ status: 'below' }, 0.2)).toBe('bad')
     expect(weightTrendTone({ status: null }, -0.5)).toBeUndefined()
+  })
+})
+
+describe('todayHeadline, metricBarTone, and groupAttention', () => {
+  it('returns none for empty computed narrative and preserves digest/computed text', () => {
+    expect(todayHeadline({ narrative: '', narrative_source: 'computed' })).toEqual({ kind: 'none' })
+    expect(todayHeadline({ narrative: '   ', narrative_source: 'computed' })).toEqual({ kind: 'none' })
+    expect(todayHeadline({ narrative: 'HRV below range.', narrative_source: 'computed' })).toEqual({
+      kind: 'computed',
+      text: 'HRV below range.',
+    })
+    expect(todayHeadline({ narrative: 'Lead. Details.', narrative_source: 'digest' })).toEqual({
+      kind: 'digest',
+      lead: 'Lead.',
+      note: 'Details.',
+    })
+  })
+
+  it('colors bars inversely for resting HR and stress vs sleep/HRV', () => {
+    expect(metricBarTone('hrv_avg', 44, { lo: 50, hi: 60 })).toBe('bad')
+    expect(metricBarTone('hrv_avg', 64, { lo: 50, hi: 60 })).toBe('good')
+    expect(metricBarTone('resting_hr', 62, { lo: 50, hi: 58 })).toBe('bad')
+    expect(metricBarTone('resting_hr', 47, { lo: 50, hi: 58 })).toBe('good')
+    expect(metricBarTone('avg_stress', 30, { lo: 20, hi: 40 })).toBe('')
+  })
+
+  it('groups alerts sharing severity, domain, and alert_key while keeping distinct items separate', () => {
+    const groups = groupAttention([
+      { severity: 'warn', domain: 'labs', alert_key: 'labs.out_of_range', message: 'A out' },
+      { severity: 'warn', domain: 'labs', alert_key: 'labs.out_of_range', message: 'B out' },
+      { severity: 'warn', domain: 'labs', alert_key: 'labs.retest', message: 'C retest' },
+      { severity: 'warn', domain: 'garmin', message: 'Distinct notice' },
+    ])
+    expect(groups).toHaveLength(3)
+    expect(groups[0]?.items).toHaveLength(2)
+    expect(groups[1]?.items).toHaveLength(1)
+    expect(groups[2]?.items).toHaveLength(1)
   })
 })

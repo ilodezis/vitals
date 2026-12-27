@@ -70,7 +70,7 @@ async fn build_survives_an_empty_database() {
         .unwrap();
     let ctx = build(&mut env.conn, Some(&common::all_on())).await.unwrap();
     assert_eq!(ctx["date"], util_today());
-    assert!(!ctx["narrative"].as_str().unwrap().is_empty());
+    assert_eq!(ctx["narrative"], "");
     assert_eq!(ctx["narrative_source"], "computed");
     assert_eq!(ctx["feed"], json!([]));
     assert_eq!(ctx["changes"], json!([]));
@@ -79,18 +79,26 @@ async fn build_survives_an_empty_database() {
         .as_array()
         .unwrap()
         .iter()
-        .take(4)
+        .take(7)
         .map(|f| f["key"].as_str().unwrap())
         .collect();
     assert_eq!(
         keys,
-        vec!["weight", "sleep_score", "hrv_avg", "body_battery_high"]
+        vec![
+            "weight",
+            "sleep_score",
+            "hrv_avg",
+            "resting_hr",
+            "body_battery_high",
+            "avg_stress",
+            "steps"
+        ]
     );
     assert!(ctx["figures"]
         .as_array()
         .unwrap()
         .iter()
-        .take(4)
+        .take(7)
         .all(|f| f["value"] == "—"));
 }
 
@@ -194,7 +202,7 @@ async fn weight_drives_the_figure_and_the_fallback_sentence() {
         .unwrap();
     assert_eq!(ctx["figures"][0]["key"], "weight");
     assert_eq!(ctx["figures"][0]["value"], "92");
-    assert!(ctx["narrative"].as_str().unwrap().contains("92"));
+    assert_eq!(ctx["narrative"], "");
     let keys: Vec<&str> = ctx["changes"]
         .as_array()
         .unwrap()
@@ -796,12 +804,16 @@ async fn attention_names_the_domain_it_is_about() {
     )
     .await
     .unwrap();
-    let data = collect(&mut env.conn, Some(&common::all_off()), false, None)
+    let data = collect(&mut env.conn, Some(&only("labs")), false, None)
         .await
         .unwrap();
-    assert!(data["attention"].as_array().unwrap().contains(
-        &json!({"severity": "warn", "message": "Витамин D ниже референса", "domain": "labs"})
-    ));
+    assert!(data["attention"].as_array().unwrap().iter().any(|a| {
+        a["severity"] == "warn"
+            && a["message"] == "Витамин D ниже референса"
+            && a["domain"] == "labs"
+            && a["alert_key"] == "labs.out_of_range"
+            && a["id"].is_i64()
+    }));
 }
 
 #[tokio::test]
@@ -915,13 +927,15 @@ async fn holding_the_weight_puts_recovery_first_and_the_goal_aside() {
         [
             "sleep_score",
             "hrv_avg",
+            "resting_hr",
             "body_battery_high",
+            "avg_stress",
             "steps",
             "weight"
         ]
     );
     assert_eq!(
-        held["figures"][4]["corridor"],
+        held["figures"][6]["corridor"],
         json!({"lo": 70.0, "hi": 71.0})
     );
     assert!(held["attention"].as_array().unwrap().is_empty());
@@ -1034,4 +1048,146 @@ async fn today_brief_and_recovery_share_sixty_day_corridors() {
         assert_eq!(fig["corridor"], expected, "{field}");
         assert_eq!(fig["baseline"].as_f64(), Some(norm.mean), "{field}");
     }
+}
+
+#[tokio::test]
+async fn today_emits_six_metric_series_unified_todo_and_filters_disabled_modules() {
+    let env = common::setup().await;
+    let mut conn = env.conn;
+    let today = vitals_core::conflict_registrations::owner_today(&mut conn)
+        .await
+        .unwrap();
+    let cal_today = today_local();
+    // Seed 20 days of Garmin data for all 6 metrics.
+    for i in 0..=20i64 {
+        let d = today - i.days();
+        let out_today = i == 0;
+        let out_yesterday = i == 1;
+        conn.execute(
+            "INSERT INTO garmin_daily (date, domain, source, sleep_score, hrv_avg, resting_hr, body_battery_high, avg_stress, steps) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            params![
+                d,
+                "garmin",
+                "garmin_api",
+                if out_today { 50 } else { 80 },
+                if out_yesterday { 30.0 } else { 55.0 },
+                52,
+                75,
+                28,
+                if i % 2 == 0 { 8000 } else { 8200 },
+            ],
+        )
+        .await
+        .unwrap();
+    }
+    // Seed a plan step, a skincare product scheduled every day in both slots, and a due GLP-1 injection.
+    plan_steps_service::create_step(&mut conn, &StepInput::new("Book lab", today), "manual")
+        .await
+        .unwrap();
+    let now = vitals_core::timeutils::now_local();
+    let pid = conn
+        .insert(
+            "INSERT INTO skincare_products (name, type, default_time, schedule_days, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            vec![
+                "TestCream".into(),
+                "cream".into(),
+                "both".into(),
+                SqlVal::Json(json!([0, 1, 2, 3, 4, 5, 6])),
+                true.into(),
+                now.into(),
+                now.into(),
+            ],
+        )
+        .await
+        .unwrap();
+    assert!(pid > 0);
+    conn.execute(
+        "INSERT INTO glp1_dose_phases (domain, source, start_date, drug, dose_mg) VALUES (?, ?, ?, ?, ?)",
+        params!["glp1", "manual", cal_today - 14.days(), "semaglutide", 0.5],
+    )
+    .await
+    .unwrap();
+    conn.execute(
+        "INSERT INTO glp1_injections (domain, source, date, drug, dose_mg, site) VALUES (?, ?, ?, ?, ?, ?)",
+        params!["glp1", "manual", cal_today - 7.days(), "semaglutide", 0.5, "abdomen_left"],
+    )
+    .await
+    .unwrap();
+    // Seed two alerts: one enabled (labs) and one disabled when skincare is off.
+    conn.execute(
+        "INSERT INTO system_alerts (domain, severity, message, alert_key, entity_ref, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        params!["labs", "warn", "Marker high", "labs.out_of_range", "M1:1", now],
+    )
+    .await
+    .unwrap();
+    conn.execute(
+        "INSERT INTO system_alerts (domain, severity, message, alert_key, entity_ref, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+        params!["skincare", "info", "Skincare alert", "skincare.test", "SC:1", now],
+    )
+    .await
+    .unwrap();
+
+    // All enabled: 6 metric series, todo has step + skincare + glp1 (skipping abdomen_left).
+    let full = collect(&mut conn, Some(&common::all_on()), false, None)
+        .await
+        .unwrap();
+    let figures = full["figures"].as_array().unwrap();
+    for key in [
+        "sleep_score",
+        "hrv_avg",
+        "resting_hr",
+        "body_battery_high",
+        "avg_stress",
+        "steps",
+    ] {
+        let fig = figures.iter().find(|f| f["key"] == key).unwrap();
+        let series = fig["series"].as_array().unwrap();
+        assert_eq!(series.len(), 14, "{key}");
+        assert!(
+            series[0]["date"].as_str().unwrap() < series[13]["date"].as_str().unwrap(),
+            "{key} series must be oldest -> newest"
+        );
+    }
+    let todo = full["todo"].as_array().unwrap();
+    assert!(todo
+        .iter()
+        .any(|t| t["kind"] == "step" && t["title"] == "Book lab"));
+    assert!(todo
+        .iter()
+        .any(|t| t["kind"] == "skincare" && t["title"] == "TestCream"));
+    let glp1_item = todo.iter().find(|t| t["kind"] == "glp1").expect("glp1 due");
+    assert_ne!(glp1_item["suggested_site"], "abdomen_left");
+    assert!(glp1_item["suggested_site_label"].is_string());
+
+    // Headline puts out-of-corridor sleep before returned-into-corridor HRV.
+    let narrative = full["narrative"].as_str().unwrap();
+    let sleep_pos = narrative
+        .find("Сон")
+        .or_else(|| narrative.find("Sleep"))
+        .unwrap();
+    let hrv_pos = narrative.find("HRV").unwrap();
+    assert!(sleep_pos < hrv_pos, "narrative order wrong: {narrative}");
+
+    // Attention carries id + alert_key.
+    assert!(full["attention"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|a| a["alert_key"] == "labs.out_of_range" && a["id"].is_i64()));
+
+    // Disabled skincare and glp1 leave ZERO todo items or alerts from those domains.
+    let mut restricted = common::all_on();
+    restricted.insert("skincare".to_string(), false);
+    restricted.insert("glp1".to_string(), false);
+    let partial = collect(&mut conn, Some(&restricted), false, None)
+        .await
+        .unwrap();
+    let p_todo = partial["todo"].as_array().unwrap();
+    assert!(!p_todo.iter().any(|t| t["kind"] == "skincare"));
+    assert!(!p_todo.iter().any(|t| t["kind"] == "glp1"));
+    assert!(!partial["attention"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|a| a["domain"] == "skincare"));
 }

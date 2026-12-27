@@ -147,3 +147,81 @@ export function weightTrendTone(
   if (trend === null || Math.abs(trend) < 0.05) return undefined
   return trend < 0 ? 'good' : undefined
 }
+
+/** Headline sentence for Today: brief prose if present, computed narrative if non-empty, or none. */
+export function todayHeadline(
+  view: Pick<TodayView, 'narrative' | 'narrative_source'>,
+): { kind: 'digest'; lead: string; note: string } | { kind: 'computed'; text: string } | { kind: 'none' } {
+  const trimmed = view.narrative.trim()
+  if (trimmed === '') return { kind: 'none' }
+  if (view.narrative_source === 'digest') {
+    const { lead, note } = splitNarrative(trimmed)
+    return { kind: 'digest', lead, note }
+  }
+  return { kind: 'computed', text: trimmed }
+}
+
+export type MetricDirection = 'higher_better' | 'lower_better'
+
+export function metricDirection(key: string): MetricDirection {
+  return key === 'resting_hr' || key === 'avg_stress' ? 'lower_better' : 'higher_better'
+}
+
+/** Tone of a metric bar against its 60-day corridor. */
+export function metricBarTone(
+  key: string,
+  value: number | null,
+  corridor: Corridor | null,
+): '' | 'good' | 'bad' {
+  if (value === null || corridor === null) return ''
+  const lowerBetter = metricDirection(key) === 'lower_better'
+  if (value < corridor.lo) return lowerBetter ? 'good' : 'bad'
+  if (value > corridor.hi) return lowerBetter ? 'bad' : 'good'
+  return ''
+}
+
+/** Backend alert key for out-of-range lab markers (matches `labs_data::ALERT_KEY`). */
+export const LABS_OUT_ALERT_KEY = ['labs', 'out_of_range'].join('.')
+
+export interface AttentionGroup {
+  key: string
+  severity: AttentionItem['severity']
+  domain: string | null
+  alertKey: string | null
+  items: AttentionItem[]
+}
+
+/** Group identical alerts (same severity, domain, and alert_key) while keeping distinct items separate. */
+export function groupAttention(items: readonly AttentionItem[]): AttentionGroup[] {
+  const groups: AttentionGroup[] = []
+  const byKey = new Map<string, AttentionGroup>()
+  for (const item of items) {
+    const alertKey = item.alert_key ?? null
+    if (alertKey === null) {
+      groups.push({
+        key: `${item.severity}:${item.domain ?? 'none'}:${item.message}:${groups.length}`,
+        severity: item.severity,
+        domain: item.domain,
+        alertKey: null,
+        items: [item],
+      })
+      continue
+    }
+    const gKey = `${item.severity}:${item.domain ?? 'none'}:${alertKey}`
+    const existing = byKey.get(gKey)
+    if (existing !== undefined) {
+      existing.items.push(item)
+    } else {
+      const group: AttentionGroup = {
+        key: gKey,
+        severity: item.severity,
+        domain: item.domain,
+        alertKey,
+        items: [item],
+      }
+      byKey.set(gKey, group)
+      groups.push(group)
+    }
+  }
+  return groups
+}

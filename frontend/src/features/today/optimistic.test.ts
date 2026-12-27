@@ -50,7 +50,7 @@ describe('applyLoggedWeight', () => {
   it('transitions an empty database view to populated on weigh-in and undo restores prior state', () => {
     const empty = sampleTodayView({
       sync: [],
-      figures: [{ key: 'weight', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null }],
+      figures: [{ key: 'weight', value: null, trend: null, baseline: null, corridor: null, sleep_seconds: null, gained: null, series: [] }],
       changes: [],
       feed: [],
       goal: null,

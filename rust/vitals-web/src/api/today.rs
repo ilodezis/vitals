@@ -44,6 +44,7 @@ async fn read_today(
         "goal",
         "phase",
         "steps",
+        "todo",
         "latest_weight",
     ];
     let mut out = Map::new();
@@ -94,5 +95,6 @@ fn project_figure(figure: &Value) -> Value {
         "corridor": corridor.unwrap_or(Value::Null),
         "sleep_seconds": obj.get("sleep_seconds").cloned().unwrap_or(Value::Null),
         "gained": obj.get("gained").cloned().unwrap_or(Value::Null),
+        "series": obj.get("series").cloned().unwrap_or_else(|| serde_json::json!([])),
     })
 }

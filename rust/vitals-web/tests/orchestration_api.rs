@@ -256,11 +256,12 @@ async fn today_shape_data_and_module_gate() {
             "narrative_source",
             "phase",
             "steps",
-            "sync"
+            "sync",
+            "todo"
         ]
     );
     assert_eq!(body["date"], today.strftime("%Y-%m-%d").to_string());
-    assert!(!body["narrative"].as_str().unwrap().is_empty());
+    assert_eq!(body["narrative"], "");
     assert_eq!(body["narrative_source"], "computed");
     let figure_keys: Vec<&str> = body["figures"]
         .as_array()
@@ -274,7 +275,10 @@ async fn today_shape_data_and_module_gate() {
             "weight",
             "sleep_score",
             "hrv_avg",
+            "resting_hr",
             "body_battery_high",
+            "avg_stress",
+            "steps",
             "calories"
         ]
     );
@@ -310,6 +314,7 @@ async fn today_shape_data_and_module_gate() {
                 "corridor",
                 "gained",
                 "key",
+                "series",
                 "sleep_seconds",
                 "trend",
                 "value"

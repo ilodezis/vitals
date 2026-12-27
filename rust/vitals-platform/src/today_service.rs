@@ -36,6 +36,16 @@ pub const WEEK_MEAN_SE: f64 = 0.534_522_486_452_449_5; // sqrt(2/7)
 pub const WEIGHT_CHANGE_FLOOR_KG: f64 = 0.2;
 pub const FEED_LIMIT: usize = 12;
 pub const RECOVERY_KEYS: &[&str] = &["sleep_score", "hrv_avg", "body_battery_high"];
+pub const TODAY_METRIC_KEYS: &[(&str, &str)] = &[
+    ("sleep_score", "sleep"),
+    ("hrv_avg", "hrv"),
+    ("resting_hr", "rhr"),
+    ("body_battery_high", "bb"),
+    ("avg_stress", "stress"),
+    ("steps", "steps"),
+];
+const GLP1_ROTATION_SITES: &[&str] =
+    &["abdomen_left", "abdomen_right", "thigh_left", "thigh_right"];
 pub const FORECAST_HORIZON_DAYS: i64 = 730;
 
 fn module_on(enabled: Option<&EnabledModules>, key: &str) -> bool {
@@ -235,6 +245,7 @@ fn raw_figure(key: &str, value: Value, extra: Map<String, Value>) -> Value {
     map.insert("corridor".to_string(), Value::Null);
     map.insert("sleep_seconds".to_string(), Value::Null);
     map.insert("gained".to_string(), Value::Null);
+    map.insert("series".to_string(), Value::Array(Vec::new()));
     for (k, v) in extra {
         map.insert(k, v);
     }
@@ -424,6 +435,12 @@ pub async fn collect(
     let ctx = brief::headline_context(conn, Some(today), Some(&daily)).await?;
     let weight = ctx.get("weight").cloned().unwrap_or(Value::Null);
     let garmin = ctx.get("garmin").cloned().unwrap_or(Value::Null);
+    let norms = garmin_service::norms_from(
+        &daily,
+        today,
+        garmin_service::NORM_WINDOW_DAYS,
+        garmin_service::NORM_MIN_DAYS,
+    );
     let baseline = garmin.get("baseline").cloned().unwrap_or_else(|| json!({}));
     let baseline_sd = garmin
         .get("baseline_sd")
@@ -437,21 +454,23 @@ pub async fn collect(
     // ── Key figures ─────────────────────────────────────────────────────────
     let trend = util::as_f64(weight.get("trend_kg_per_week"));
     let mut figures: Vec<Value> = Vec::new();
-    figures.push(raw_figure(
+    let mut weight_fig = raw_figure(
         "weight",
         weight
             .get("latest_kg")
             .map(|v| json!(util::as_f64(Some(v))))
             .unwrap_or(Value::Null),
         Map::new(),
-    ));
-    if let Some(f) = figures.last_mut() {
-        f["trend"] = json!(trend);
-        if let WeightPhase::Maintain { min_kg, max_kg } = phase {
-            f["corridor"] = json!({"lo": min_kg, "hi": max_kg});
-        }
+    );
+    weight_fig["trend"] = json!(trend);
+    if let WeightPhase::Maintain { min_kg, max_kg } = phase {
+        weight_fig["corridor"] = json!({"lo": min_kg, "hi": max_kg});
     }
-    for key in RECOVERY_KEYS {
+    if !phase.is_maintain() {
+        figures.push(weight_fig.clone());
+    }
+
+    for (key, norm_key) in TODAY_METRIC_KEYS {
         let mut extra = Map::new();
         if *key == "sleep_score" {
             extra.insert(
@@ -467,30 +486,55 @@ pub async fn collect(
                     .unwrap_or(Value::Null),
             );
         }
-        let value = garmin.get(*key).cloned().unwrap_or(Value::Null);
-        let base = util::as_f64(baseline.get(*key));
-        let spread = util::as_f64(baseline_sd.get(*key));
-        // Preserve the original JSON number type (Python passes the value
-        // through unchanged: integer scores stay integers, not 78.0).
-        let figure_value = if value.is_number() {
-            value
+        let value = if *key == "steps" {
+            daily
+                .iter()
+                .find(|r| r.date == today)
+                .and_then(|r| r.steps)
+                .map(|v| json!(v))
+                .unwrap_or(Value::Null)
         } else {
-            Value::Null
+            let v = garmin.get(*key).cloned().unwrap_or(Value::Null);
+            if v.is_number() {
+                v
+            } else {
+                Value::Null
+            }
         };
-        let mut figure = raw_figure(key, figure_value, extra);
+        let norm = norms.get(*norm_key);
+        let base = if *key == "steps" {
+            norm.map(|n| n.mean).or_else(|| {
+                let week: Vec<f64> = daily
+                    .iter()
+                    .filter(|r| (1..=7).contains(&(today - r.date).get_days()))
+                    .filter_map(|r| r.steps.map(|v| v as f64))
+                    .collect();
+                (!week.is_empty()).then(|| (week.iter().sum::<f64>() / week.len() as f64).round())
+            })
+        } else {
+            norm.map(|n| n.mean)
+                .or_else(|| util::as_f64(baseline.get(*key)))
+        };
+        let spread = norm
+            .map(|n| n.sd)
+            .filter(|sd| *sd > 0.0)
+            .or_else(|| util::as_f64(baseline_sd.get(*key)));
+        let corr = norm
+            .map(|n| json!({"lo": n.lo, "hi": n.hi}))
+            .or_else(|| garmin_corridors.get(*key).cloned())
+            .unwrap_or(Value::Null);
+        let mut figure = raw_figure(key, value, extra);
         figure["baseline"] = base.map(|v| json!(v)).unwrap_or(Value::Null);
         figure["baseline_sd"] = spread.map(|v| json!(v)).unwrap_or(Value::Null);
-        figure["corridor"] = garmin_corridors.get(*key).cloned().unwrap_or(Value::Null);
+        figure["corridor"] = corr;
+        figure["series"] = Value::Array(metric_series_14(&daily, today, key));
         figures.push(figure);
     }
 
     if phase.is_maintain() {
-        figures.push(steps_figure(&daily, today));
-        // The scale is not the news while the weight is held: recovery leads.
-        figures.rotate_left(1);
+        figures.push(weight_fig);
     }
 
-    let mut calories: Option<f64> = None;
     if module_on(enabled_modules, "nutrition") {
         let summary = nutrition_service::daily_summary(conn, today, &cfg).await?;
         let calories_value = summary
@@ -498,7 +542,7 @@ pub async fn collect(
             .and_then(|t| t.get("calories"))
             .cloned()
             .unwrap_or(json!(0));
-        calories = calories_value.as_f64();
+        let calories = calories_value.as_f64();
         let goals = summary.get("goals").cloned().unwrap_or(Value::Null);
         let lo_value = goals.get("calories_min").cloned().unwrap_or(Value::Null);
         let hi_value = goals.get("calories_max").cloned().unwrap_or(Value::Null);
@@ -678,7 +722,7 @@ pub async fn collect(
         feed.push(raw_feed("brief", "amber", "", "", "", None));
         (brief_prose, "digest")
     } else {
-        (fallback_narrative(&ctx, calories), "computed")
+        (computed_headline(&daily, &norms, today), "computed")
     };
 
     feed.sort_by_key(|row| {
@@ -702,24 +746,38 @@ pub async fn collect(
     };
     let mut attention: Vec<Value> = Vec::new();
     for alert in vitals_core::alerts_service::list_active(conn, None).await? {
+        let domain = alert.opt_str("domain");
+        if let (Some(em), Some(dom)) = (enabled_modules, domain.as_deref()) {
+            if em.get(dom) == Some(&false) {
+                continue;
+            }
+        }
         attention.push(json!({
+            "id": alert.opt_int("id"),
+            "alert_key": alert.opt_str("alert_key"),
             "severity": alert.str("severity").unwrap_or_default(),
             "message": alert.str("message").unwrap_or_default(),
-            "domain": alert.opt_str("domain"),
+            "domain": domain,
         }));
     }
-    if let Some(advice) = garmin.get("advice").and_then(Value::as_str) {
-        if !advice.is_empty() {
-            attention.push(json!({
-                "severity": Severity::Note.as_str(),
-                "message": advice,
-                "domain": "garmin",
-            }));
+    if enabled_modules.is_none_or(|em| em.get("garmin") != Some(&false)) {
+        if let Some(advice) = garmin.get("advice").and_then(Value::as_str) {
+            if !advice.is_empty() {
+                attention.push(json!({
+                    "id": Value::Null,
+                    "alert_key": "garmin.recovery_advice",
+                    "severity": Severity::Note.as_str(),
+                    "message": advice,
+                    "domain": "garmin",
+                }));
+            }
         }
     }
     let held_at = ma7.or_else(|| util::as_f64(weight.get("latest_kg")));
     if let Some(note) = corridor_note(&phase, held_at) {
         attention.push(json!({
+            "id": Value::Null,
+            "alert_key": "weight.corridor",
             "severity": Severity::Info.as_str(),
             "message": note,
             "domain": "weight",
@@ -751,6 +809,7 @@ pub async fn collect(
         .iter()
         .map(|view| view.to_json(today))
         .collect();
+    let todo = build_todo(conn, enabled_modules, &steps, today, calendar_today).await?;
 
     Ok(json!({
         "date": util::date_str(today),
@@ -765,11 +824,280 @@ pub async fn collect(
         "goal": goal,
         "phase": phase_view(&phase, held_at),
         "steps": steps,
+        "todo": todo,
         "latest_weight": latest_weight,
     }))
 }
 
+/// Up to 14 chronological daily values (`oldest -> newest`) for one Garmin metric.
+fn metric_series_14(daily: &[GarminDaily], today: Date, key: &str) -> Vec<Value> {
+    let mut rows: Vec<&GarminDaily> = daily
+        .iter()
+        .filter(|r| {
+            let days = i64::from((today - r.date).get_days());
+            (0..14).contains(&days)
+        })
+        .collect();
+    rows.sort_by_key(|r| r.date);
+    rows.into_iter()
+        .map(|r| {
+            let value = r.metric_value(key).map(|v| json!(v)).unwrap_or(Value::Null);
+            json!({
+                "date": util::date_str(r.date),
+                "value": value,
+            })
+        })
+        .collect()
+}
+
+fn headline_metric_label(key: &str, lang: &str) -> &'static str {
+    match (key, lang) {
+        ("sleep_score", "en") => "Sleep",
+        ("sleep_score", _) => "Сон",
+        ("hrv_avg", _) => "HRV",
+        ("resting_hr", "en") => "Resting HR",
+        ("resting_hr", _) => "Пульс покоя",
+        ("body_battery_high", _) => "Body Battery",
+        ("avg_stress", "en") => "Stress",
+        ("avg_stress", _) => "Стресс",
+        ("steps", "en") => "Steps",
+        ("steps", _) => "Шаги",
+        _ => "",
+    }
+}
+
+/// Deterministic one-line headline derived from today's metrics vs 60-day norms.
+/// Out-of-corridor metrics come first, followed by metrics that returned into
+/// their corridor after being outside yesterday. Returns `""` when no metric
+/// moved outside or returned, or when no data is recorded.
+pub fn computed_headline(
+    daily: &[GarminDaily],
+    norms: &std::collections::BTreeMap<String, vitals_garmin::models::Norm>,
+    today: Date,
+) -> String {
+    let lang = i18n::current_lang();
+    let today_row = daily.iter().find(|r| r.date == today);
+    let yesterday = today - 1.day();
+    let yesterday_row = daily.iter().find(|r| r.date == yesterday);
+    let Some(row) = today_row else {
+        return String::new();
+    };
+
+    let mut out_parts: Vec<String> = Vec::new();
+    let mut returned_parts: Vec<String> = Vec::new();
+    for (key, norm_key) in TODAY_METRIC_KEYS {
+        let Some(val) = row.metric_value(key) else {
+            continue;
+        };
+        let Some(norm) = norms.get(*norm_key) else {
+            continue;
+        };
+        let label = headline_metric_label(key, &lang);
+        if val < norm.lo || val > norm.hi {
+            let side = if val < norm.lo {
+                if lang == "en" {
+                    "below"
+                } else {
+                    "ниже"
+                }
+            } else if lang == "en" {
+                "above"
+            } else {
+                "выше"
+            };
+            let v_txt = decimal(&util::num_text(val));
+            let lo_txt = decimal(&util::num_text(norm.lo));
+            let hi_txt = decimal(&util::num_text(norm.hi));
+            out_parts.push(if lang == "en" {
+                format!("{label} {v_txt} ({side} norm {lo_txt}–{hi_txt})")
+            } else {
+                format!("{label} {v_txt} ({side} нормы {lo_txt}–{hi_txt})")
+            });
+        } else if let Some(prev_val) = yesterday_row.and_then(|r| r.metric_value(key)) {
+            if prev_val < norm.lo || prev_val > norm.hi {
+                returned_parts.push(if lang == "en" {
+                    format!("{label} back in norm")
+                } else {
+                    format!("{label} снова в норме")
+                });
+            }
+        }
+    }
+
+    let mut parts = out_parts;
+    parts.extend(returned_parts);
+    if parts.is_empty() {
+        String::new()
+    } else {
+        format!("{}.", parts.join(", "))
+    }
+}
+
+/// Choose the least-recently-used standard rotation site, skipping the last
+/// injection's site whenever another option exists.
+pub fn suggested_glp1_site(injections: &[Value]) -> &'static str {
+    let last_site = injections
+        .first()
+        .and_then(|i| i.get("site"))
+        .and_then(Value::as_str);
+    let mut best_site = GLP1_ROTATION_SITES[0];
+    let mut best_rank: Option<usize> = None;
+    for site in GLP1_ROTATION_SITES {
+        if last_site == Some(*site) && GLP1_ROTATION_SITES.len() > 1 {
+            continue;
+        }
+        let last_seen_idx = injections
+            .iter()
+            .position(|i| i.get("site").and_then(Value::as_str) == Some(*site));
+        let rank = last_seen_idx.unwrap_or(usize::MAX);
+        if best_rank.is_none_or(|b| rank > b) {
+            best_rank = Some(rank);
+            best_site = site;
+        }
+    }
+    best_site
+}
+
+async fn build_todo(
+    conn: &mut Conn,
+    enabled_modules: Option<&EnabledModules>,
+    steps: &[Value],
+    owner_today: Date,
+    calendar_today: Date,
+) -> CoreResult<Vec<Value>> {
+    let mut todo: Vec<Value> = Vec::new();
+    for step in steps {
+        let id = step.get("id").and_then(Value::as_i64);
+        let status = step.get("status").and_then(Value::as_str).unwrap_or("");
+        let days_left = step.get("days_left").and_then(Value::as_i64).unwrap_or(0);
+        todo.push(json!({
+            "id": format!("step:{}", id.unwrap_or(0)),
+            "kind": "step",
+            "title": step.get("title").cloned().unwrap_or_else(|| json!("")),
+            "subtitle": step.get("note").cloned().unwrap_or(Value::Null),
+            "done": status == "done",
+            "overdue": days_left < 0 && status != "done",
+            "due_date": step.get("date").cloned().unwrap_or(Value::Null),
+            "step_id": id,
+            "skincare_slot": Value::Null,
+            "product_id": Value::Null,
+            "drug": Value::Null,
+            "dose_mg": Value::Null,
+            "suggested_site": Value::Null,
+            "suggested_site_label": Value::Null,
+        }));
+    }
+
+    if module_on(enabled_modules, "skincare") {
+        let slot = if now_local().hour() < 15 {
+            "morning"
+        } else {
+            "evening"
+        };
+        let plan = vitals_care::skincare_service::plan_for(conn, owner_today).await?;
+        let slot_label = if i18n::current_lang() == "en" {
+            if slot == "morning" {
+                "Morning"
+            } else {
+                "Evening"
+            }
+        } else if slot == "morning" {
+            "Утро"
+        } else {
+            "Вечер"
+        };
+        if let Some(items) = plan.get(slot).and_then(Value::as_array) {
+            for item in items {
+                let product_id = item.get("product_id").and_then(Value::as_i64);
+                let title = item.get("name").and_then(Value::as_str).unwrap_or_default();
+                let done = item.get("done").and_then(Value::as_bool).unwrap_or(false);
+                todo.push(json!({
+                    "id": format!("skincare:{slot}:{}", product_id.unwrap_or(0)),
+                    "kind": "skincare",
+                    "title": title,
+                    "subtitle": slot_label,
+                    "done": done,
+                    "overdue": false,
+                    "due_date": util::date_str(owner_today),
+                    "step_id": Value::Null,
+                    "skincare_slot": slot,
+                    "product_id": product_id,
+                    "drug": Value::Null,
+                    "dose_mg": Value::Null,
+                    "suggested_site": Value::Null,
+                    "suggested_site_label": Value::Null,
+                }));
+            }
+        }
+    }
+
+    if module_on(enabled_modules, "glp1") {
+        let glp1 = vitals_therapy::glp1_service::collect(conn, Some(calendar_today)).await?;
+        let cycle = glp1.get("cycle").unwrap_or(&Value::Null);
+        let unscheduled = cycle
+            .get("unscheduled")
+            .and_then(Value::as_bool)
+            .unwrap_or(true);
+        let days_to_next = cycle.get("daysToNext").and_then(Value::as_i64);
+        if !unscheduled && days_to_next.is_some_and(|d| d <= 1) {
+            let overdue = cycle
+                .get("overdue")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let next_iso = cycle
+                .get("nextIso")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+            let drug = glp1.get("drug").and_then(Value::as_str).unwrap_or("");
+            let dose_mg = glp1.get("doseMg").and_then(Value::as_f64);
+            let injections = glp1
+                .get("injections")
+                .and_then(Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            let site = suggested_glp1_site(injections);
+            let site_label = glp1
+                .get("siteLabels")
+                .and_then(|m| m.get(site))
+                .and_then(Value::as_str)
+                .unwrap_or(site);
+            let drug_label = if drug.is_empty() {
+                "GLP-1".to_string()
+            } else {
+                i18n::t(&format!("enum.drug.{drug}"), &[])
+            };
+            let title = match dose_mg {
+                Some(d) => format!(
+                    "{drug_label} {} {}",
+                    decimal(&util::num_text(d)),
+                    i18n::t("common.mg", &[])
+                ),
+                None => drug_label,
+            };
+            todo.push(json!({
+                "id": "glp1:next",
+                "kind": "glp1",
+                "title": title,
+                "subtitle": site_label,
+                "done": false,
+                "overdue": overdue,
+                "due_date": next_iso,
+                "step_id": Value::Null,
+                "skincare_slot": Value::Null,
+                "product_id": Value::Null,
+                "drug": if drug.is_empty() { Value::Null } else { json!(drug) },
+                "dose_mg": dose_mg,
+                "suggested_site": site,
+                "suggested_site_label": site_label,
+            }));
+        }
+    }
+
+    Ok(todo)
+}
+
 /// Today's steps so far, against the mean of the last seven finished days.
+#[allow(dead_code)]
 fn steps_figure(daily: &[GarminDaily], today: Date) -> Value {
     let now = daily.iter().find(|r| r.date == today).and_then(|r| r.steps);
     let week: Vec<f64> = daily

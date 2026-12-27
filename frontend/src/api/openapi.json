@@ -471,6 +471,17 @@
       },
       "AttentionItem": {
         "properties": {
+          "alert_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Key"
+          },
           "domain": {
             "anyOf": [
               {
@@ -481,6 +492,17 @@
               }
             ],
             "title": "Domain"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
           },
           "message": {
             "title": "Message",
@@ -12333,7 +12355,9 @@
               "weight",
               "sleep_score",
               "hrv_avg",
+              "resting_hr",
               "body_battery_high",
+              "avg_stress",
               "steps",
               "calories"
             ],
@@ -12362,6 +12386,33 @@
             ],
             "title": "Trend"
           },
+          "series": {
+            "default": [],
+            "items": {
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "value": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "date",
+                "value"
+              ],
+              "type": "object"
+            },
+            "title": "Series",
+            "type": "array"
+          },
           "value": {
             "anyOf": [
               {
@@ -12381,7 +12432,8 @@
           "baseline",
           "corridor",
           "sleep_seconds",
-          "gained"
+          "gained",
+          "series"
         ],
         "title": "TodayFigure",
         "type": "object"
@@ -12532,6 +12584,133 @@
             },
             "title": "Sync",
             "type": "array"
+          },
+          "todo": {
+            "default": [],
+            "items": {
+              "properties": {
+                "done": {
+                  "type": "boolean"
+                },
+                "dose_mg": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "drug": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "due_date": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "step",
+                    "skincare",
+                    "glp1"
+                  ],
+                  "type": "string"
+                },
+                "overdue": {
+                  "type": "boolean"
+                },
+                "product_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "skincare_slot": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "step_id": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "subtitle": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "suggested_site": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "suggested_site_label": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "done",
+                "overdue"
+              ],
+              "type": "object"
+            },
+            "title": "Todo",
+            "type": "array"
           }
         },
         "required": [
@@ -12546,7 +12725,8 @@
           "goal",
           "latest_weight",
           "phase",
-          "steps"
+          "steps",
+          "todo"
         ],
         "title": "TodayView",
         "type": "object"
