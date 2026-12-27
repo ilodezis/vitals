@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SectionTabs } from '@/components/controls/SectionTabs'
 import { Icon, type IconName } from '@/components/icons/Icon'
 import { useLayout } from '@/components/shell/layout'
@@ -11,6 +11,7 @@ import { DataSection } from './DataSection'
 import { NotificationsSection } from './NotificationsSection'
 import { ProfileSection } from './ProfileSection'
 import { SecuritySection } from './SecuritySection'
+import { onSettingsTabRequest, takeSettingsTabRequest } from './settingsTabIntent'
 import { useSettingsView } from './useSettingsView'
 import './settings.css'
 
@@ -36,8 +37,17 @@ export default function SettingsScreen() {
   const { t } = useT()
   const { desktop } = useLayout()
   const settings = useSettingsView()
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('profile')
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [requestedInitial] = useState(() => takeSettingsTabRequest())
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(requestedInitial ?? 'profile')
+  const [mobileOpen, setMobileOpen] = useState(requestedInitial !== null)
+
+  useEffect(() => {
+    return onSettingsTabRequest((tab) => {
+      takeSettingsTabRequest()
+      setActiveTab(tab)
+      setMobileOpen(true)
+    })
+  }, [])
 
   const activeMeta = SETTINGS_TABS.find((tab) => tab.id === activeTab) ?? SETTINGS_TABS[0]!
   const body = (

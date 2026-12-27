@@ -14,6 +14,9 @@
 .arch-g.ok > svg { color: var(--good); stroke-width: 2; }
 .dg-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .dg-bar .opts { flex: 1 1 auto; }
+.dg-stale { color: var(--warn); }
+.dg-auto-off { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: -10px 0 16px; font-size: var(--t-label); color: var(--muted); }
+.dg-auto-off .ghost { min-height: 44px; padding: 0 10px; font-size: var(--t-label); }
 .digest { width: 100%; font-size: var(--t-body); line-height: 1.62; color: var(--fg-2); }
 .digest h3 { font-family: var(--f-display); font-size: var(--t-lead); font-weight: 600; letter-spacing: -.02em; line-height: 1.2; color: var(--fg); margin: 0 0 10px; }
 .digest h4 { font-family: var(--f-display); font-size: var(--t-ui); font-weight: 600; letter-spacing: -.01em; color: var(--fg); margin: 24px 0 6px; }

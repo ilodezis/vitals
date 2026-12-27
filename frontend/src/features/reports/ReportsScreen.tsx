@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ok, failText } from '@/api/client'
 import { ActionMenu, ConfirmButton } from '@/components/controls/ConfirmButton'
 import { Disclosure } from '@/components/controls/Disclosure'
@@ -9,10 +9,14 @@ import { PrimaryButton } from '@/components/controls/PrimaryButton'
 import { toast } from '@/components/controls/toast'
 import { Icon } from '@/components/icons/Icon'
 import { Headline, Mast, TopBar } from '@/components/shell/PageHead'
+import { useGo } from '@/components/shell/navigation'
+import { requestSettingsTab } from '@/features/settings/settingsTabIntent'
+import { settingsQuery } from '@/features/settings/useSettingsView'
 import { useT } from '@/i18n/useT'
 import { parseIsoDate, shortDate } from '@/lib/dates'
 import { formatCompact, formatNumber, formatPercent } from '@/lib/format'
 import { Markdown } from '@/lib/markdown'
+import { staleDigestWeeks } from './digest'
 import { goalDisplay } from './goals'
 import type { MilestoneItem } from './types'
 import { useReportsView } from './useReportsView'
@@ -25,9 +29,17 @@ const DOM_TONE: Record<string, 'good' | 'cool' | 'violet'> = {
 }
 
 export default function ReportsScreen() {
-  const { t, tOr, lang } = useT()
+  const { t, tOr, lang, plural } = useT()
   const view = useReportsView()
+  const go = useGo()
   const queryClient = useQueryClient()
+  const settings = useQuery({ ...settingsQuery, retry: false }).data
+  const autoDigestOff = settings?.proactive?.weekly_digest_enabled === false
+  const staleWeeks = staleDigestWeeks(view.latestDigest?.date, view.today)
+  const openNotifySettings = () => {
+    requestSettingsTab('notify')
+    go('settings')
+  }
 
   // Goal modal states
   const [goalFormOpen, setGoalFormOpen] = useState(false)
@@ -432,11 +444,33 @@ export default function ReportsScreen() {
               {view.latestDigest && (
                 <span className="meta num">
                   {view.latestDigest.date ? shortDate(parseIsoDate(view.latestDigest.date), lang) : ''}
+                  {staleWeeks !== null && (
+                    <span className="dg-stale">
+                      {' · '}
+                      {plural(
+                        staleWeeks,
+                        t('app.reports.weeks_ago.one', { n: staleWeeks }),
+                        t('app.reports.weeks_ago.few', { n: staleWeeks }),
+                        t('app.reports.weeks_ago.many', { n: staleWeeks }),
+                      )}
+                    </span>
+                  )}
                   {view.latestDigest.model ? ` · ${view.latestDigest.model}` : ''}
                 </span>
               )}
             </div>
             <div className="dg-bar">
+              {staleWeeks !== null && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={handleGenerateDigest}
+                  disabled={isGeneratingDigest}
+                >
+                  <Icon name="sync" />
+                  <span>{isGeneratingDigest ? t('app.reports.generating') : t('app.reports.generate_now')}</span>
+                </button>
+              )}
               <div className="opts rep-opts">
                 {[1, 3, 7, 30].map((d) => (
                   <button
@@ -449,16 +483,26 @@ export default function ReportsScreen() {
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                className="ghost"
-                onClick={handleGenerateDigest}
-                disabled={isGeneratingDigest}
-              >
-                <Icon name="sync" />
-                <span>{isGeneratingDigest ? t('app.reports.generating') : t('app.reports.generate_now')}</span>
-              </button>
+              {staleWeeks === null && (
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={handleGenerateDigest}
+                  disabled={isGeneratingDigest}
+                >
+                  <Icon name="sync" />
+                  <span>{isGeneratingDigest ? t('app.reports.generating') : t('app.reports.generate_now')}</span>
+                </button>
+              )}
             </div>
+            {autoDigestOff && (
+              <div className="dg-auto-off">
+                <span>{t('app.reports.auto_digest_off')}</span>
+                <button type="button" className="ghost" onClick={openNotifySettings}>
+                  {t('app.reports.open_settings')}
+                </button>
+              </div>
+            )}
 
             {view.latestDigest ? (
               <article className="digest">
