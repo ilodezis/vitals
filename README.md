@@ -11,7 +11,7 @@ Vitals puts those records on the same timeline. Plot resting heart rate against 
 
 ![Vitals dashboard walkthrough](gifs/dashboard_en.gif)
 
-[Watch the walkthrough](https://github.com/user-attachments/assets/171de17f-538b-4395-a9b6-656670380811)
+https://github.com/user-attachments/assets/f608a691-a8db-4b7f-9a38-b911de7231a9
 
 ## What you can track
 
