@@ -75,7 +75,7 @@ reqwest = { version = "0.13", default-features = false, features = ["json", "mul
 rqrr = { version = "0.11", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
-rusqlite = { version = "0.43", features = ["backup", "bundled"] }
+rusqlite = { version = "0.44", features = ["backup", "bundled"] }
 zstd = "0.14.6"
 serde-saphyr = "3.1"
 sha1 = "0.11"
