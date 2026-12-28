@@ -28,7 +28,7 @@ uuid = { workspace = true }
 # webauthn-rs's engine. Used directly because Vitals stores/serves legacy flat
 # options JSON and raw COSE keys, and injects the challenge into the
 # verification state; the state types live in this crate.
-webauthn-rs-core = "0.6"
+webauthn-rs-core = "0.6.3"
 
 [dev-dependencies]
 # Software P-256 authenticator for real ES256 registration/assertion tests.

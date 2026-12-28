@@ -1,7 +1,7 @@
 # ── Stage 1: build the React app ─────────────────────────────────────────────
 # Vite writes to ../web/static/app (see frontend/vite.config.ts), so the layout
 # mirrors the repo: /build/frontend in, /build/web/static/app out.
-FROM node:26-alpine@sha256:40cd011b55415bc894e45b02fdd5a5dfde056921b7d23a64c74f80497af48797 AS frontend
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend
 
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
@@ -11,7 +11,7 @@ RUN npm run build
 
 # ── Stage 2: build the Rust backend ──────────────────────────────────────────
 # One pure-Rust binary serves HTTP + MCP + scheduler + CLI/migrations.
-FROM rust:1.99-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c AS backend
+FROM rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS backend
 
 WORKDIR /build
 COPY rust/ ./rust/
@@ -24,7 +24,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp /build/rust/target/release/vitals /usr/local/bin/vitals
 
 # ── Stage 3: runtime ─────────────────────────────────────────────────────────
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
 # Runtime runs as an unprivileged user. Match the host's owner of the bind
 # mounts (./web/static/uploads, ./.env) by building with
