@@ -35,19 +35,15 @@ fn parse_sse(bytes: &[u8]) -> Value {
 async fn post_rpc(
     app: &Router,
     token: &str,
-    session: Option<&str>,
     body: Value,
 ) -> (StatusCode, axum::http::HeaderMap, Vec<u8>) {
     let auth = format!("Bearer {token}");
-    let mut headers: Vec<(&str, &str)> = vec![
+    let headers: Vec<(&str, &str)> = vec![
         ("host", "test"),
         ("content-type", "application/json"),
         ("accept", ACCEPT_BOTH),
         ("authorization", auth.as_str()),
     ];
-    if let Some(sid) = session {
-        headers.push(("mcp-session-id", sid));
-    }
     send(
         app,
         Method::POST,
@@ -58,11 +54,10 @@ async fn post_rpc(
     .await
 }
 
-async fn initialize(app: &Router, token: &str) -> String {
-    let (status, headers, bytes) = post_rpc(
+async fn initialize(app: &Router, token: &str) {
+    let (status, _, bytes) = post_rpc(
         app,
         token,
-        None,
         json!({
             "jsonrpc": "2.0",
             "id": 1,
@@ -81,18 +76,12 @@ async fn initialize(app: &Router, token: &str) -> String {
         "{}",
         String::from_utf8_lossy(&bytes)
     );
-    headers
-        .get("mcp-session-id")
-        .and_then(|v| v.to_str().ok())
-        .expect("session id")
-        .to_string()
 }
 
-async fn list_tool_names(app: &Router, token: &str, session: &str) -> Vec<String> {
+async fn list_tool_names(app: &Router, token: &str) -> Vec<String> {
     let (status, _, bytes) = post_rpc(
         app,
         token,
-        Some(session),
         json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
     )
     .await;
@@ -105,11 +94,10 @@ async fn list_tool_names(app: &Router, token: &str, session: &str) -> Vec<String
         .collect()
 }
 
-async fn call_tool(app: &Router, token: &str, session: &str, name: &str, args: Value) -> Value {
+async fn call_tool(app: &Router, token: &str, name: &str, args: Value) -> Value {
     let (status, _, bytes) = post_rpc(
         app,
         token,
-        Some(session),
         json!({
             "jsonrpc": "2.0",
             "id": 9,
@@ -143,7 +131,7 @@ async fn disabled_module_hides_and_blocks_every_mapped_tool_read_and_write() {
     let state = test_state().await;
     let app = build_app(state.clone());
     let token = access_token(&state);
-    let session = initialize(&app, &token).await;
+    initialize(&app, &token).await;
 
     // Every tool module must be a registered optional module (no side list).
     let mapped_modules: std::collections::BTreeSet<String> = spec::manifest()
@@ -177,7 +165,7 @@ async fn disabled_module_hides_and_blocks_every_mapped_tool_read_and_write() {
             continue;
         }
         set_module(&state, key, false).await;
-        let listed = list_tool_names(&app, &token, &session).await;
+        let listed = list_tool_names(&app, &token).await;
         assert!(
             listed.iter().any(|n| n == "get_weight_logs"),
             "core tool must stay listed with {key} disabled"
@@ -187,7 +175,7 @@ async fn disabled_module_hides_and_blocks_every_mapped_tool_read_and_write() {
                 !listed.iter().any(|n| n == tool),
                 "tool {tool} should be hidden while module {key} is disabled"
             );
-            let raw = call_tool(&app, &token, &session, tool, json!({})).await;
+            let raw = call_tool(&app, &token, tool, json!({})).await;
             assert_eq!(
                 raw["error"],
                 json!(format!("module '{key}' is disabled")),
@@ -199,7 +187,7 @@ async fn disabled_module_hides_and_blocks_every_mapped_tool_read_and_write() {
             "expected a read tool for module {key}"
         );
         set_module(&state, key, true).await;
-        let listed = list_tool_names(&app, &token, &session).await;
+        let listed = list_tool_names(&app, &token).await;
         for (tool, _) in &tools {
             assert!(
                 listed.iter().any(|n| n == tool),
@@ -214,12 +202,12 @@ async fn database_unavailable_does_not_expose_optional_tools() {
     let state = test_state().await;
     let app = build_app(state.clone());
     let token = access_token(&state);
-    let session = initialize(&app, &token).await;
+    initialize(&app, &token).await;
     state.db.close().await;
-    let listed = list_tool_names(&app, &token, &session).await;
+    let listed = list_tool_names(&app, &token).await;
     assert!(listed.iter().any(|n| n == "get_weight_logs"));
     assert!(!listed.iter().any(|n| n == "get_nutrition"));
-    let raw = call_tool(&app, &token, &session, "get_nutrition", json!({})).await;
+    let raw = call_tool(&app, &token, "get_nutrition", json!({})).await;
     assert_eq!(raw, json!({"error": "module 'nutrition' is disabled"}));
 }
 
@@ -244,15 +232,15 @@ async fn corrupt_module_config_uses_safe_defaults_from_service() {
 
     let app = build_app(state.clone());
     let token = access_token(&state);
-    let session = initialize(&app, &token).await;
-    let listed = list_tool_names(&app, &token, &session).await;
+    initialize(&app, &token).await;
+    let listed = list_tool_names(&app, &token).await;
     assert!(!listed.iter().any(|n| n == "get_nutrition"));
     assert!(!listed.iter().any(|n| n == "save_meal"));
     assert!(listed.iter().any(|n| n == "get_weight_logs"));
 
     // Old hardcoded parser failed open on an unreadable value; the shared
     // service projects to safe defaults (core on, optional off).
-    let raw = call_tool(&app, &token, &session, "save_meal", json!({"name": "Eggs"})).await;
+    let raw = call_tool(&app, &token, "save_meal", json!({"name": "Eggs"})).await;
     assert_eq!(raw, json!({"error": "module 'nutrition' is disabled"}));
 }
 
@@ -276,10 +264,10 @@ async fn stored_truthy_values_follow_service_semantics() {
 
     let app = build_app(state.clone());
     let token = access_token(&state);
-    let session = initialize(&app, &token).await;
-    let listed = list_tool_names(&app, &token, &session).await;
+    initialize(&app, &token).await;
+    let listed = list_tool_names(&app, &token).await;
     assert!(listed.iter().any(|n| n == "get_hevy_workouts"));
     assert!(listed.iter().any(|n| n == "get_nutrition"));
-    let raw = call_tool(&app, &token, &session, "get_hevy_workouts", json!({})).await;
+    let raw = call_tool(&app, &token, "get_hevy_workouts", json!({})).await;
     assert!(raw.get("error").is_none() || raw["error"] != json!("module 'hevy' is disabled"));
 }

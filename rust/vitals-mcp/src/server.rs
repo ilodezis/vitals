@@ -1,6 +1,10 @@
-//! Streamable-HTTP MCP server (JSON-RPC 2.0): optional sessions, SSE
-//! responses, bearer auth, module visibility filtering, consolidated tools,
-//! resources, and prompts.
+//! Streamable-HTTP MCP server (JSON-RPC 2.0): stateless, SSE responses,
+//! bearer auth, module visibility filtering, consolidated tools, resources,
+//! and prompts.
+//!
+//! No `Mcp-Session-Id` is issued: the server keeps nothing between requests, so
+//! a long pause or a restart cannot invalidate a connected client. An id that a
+//! client still sends is ignored; the bearer token is checked on every request.
 
 use axum::body::Body;
 use axum::extract::{DefaultBodyLimit, Extension, FromRequest, Request};
@@ -10,18 +14,13 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use axum::Router;
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
 use vitals_runtime::AppState;
 use vitals_settings::modules_service;
 
 use crate::spec;
 use crate::tools;
 
-const SESSION_IDLE_TIMEOUT: Duration = Duration::from_secs(1800);
-const MAX_SESSIONS: usize = 1024;
-const SESSION_PRUNE_INTERVAL: Duration = Duration::from_secs(60);
 // General JSON-RPC messages are capped conservatively; only `add_photo`
 // needs room for a base64-encoded gallery photo.
 const DEFAULT_RPC_LIMIT: usize = 2 * 1024 * 1024;
@@ -38,88 +37,13 @@ pub trait TokenValidator: Send + Sync {
     fn validate(&self, token: &str) -> bool;
 }
 
-struct SessionEntry {
-    last_seen: Instant,
-}
-
-struct SessionStore {
-    entries: HashMap<String, SessionEntry>,
-    last_prune: Instant,
-}
-
 pub struct McpState {
     pub app: Arc<AppState>,
     pub validator: Arc<dyn TokenValidator>,
-    sessions: Mutex<SessionStore>,
-}
-
-fn lock_sessions(sessions: &Mutex<SessionStore>) -> std::sync::MutexGuard<'_, SessionStore> {
-    sessions.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-fn maybe_prune_sessions(store: &mut SessionStore, force: bool) {
-    let now = Instant::now();
-    if force || now.duration_since(store.last_prune) >= SESSION_PRUNE_INTERVAL {
-        store
-            .entries
-            .retain(|_, entry| now.duration_since(entry.last_seen) <= SESSION_IDLE_TIMEOUT);
-        store.last_prune = now;
-    }
-}
-
-fn insert_session(sessions: &Mutex<SessionStore>, sid: String) {
-    let mut store = lock_sessions(sessions);
-    let force_prune = store.entries.len() >= MAX_SESSIONS;
-    maybe_prune_sessions(&mut store, force_prune);
-    if store.entries.len() >= MAX_SESSIONS {
-        if let Some(oldest_key) = store
-            .entries
-            .iter()
-            .min_by_key(|(_, entry)| entry.last_seen)
-            .map(|(k, _)| k.clone())
-        {
-            store.entries.remove(&oldest_key);
-        }
-    }
-    store.entries.insert(
-        sid,
-        SessionEntry {
-            last_seen: Instant::now(),
-        },
-    );
-}
-
-fn touch_session(sessions: &Mutex<SessionStore>, sid: &str) -> bool {
-    let mut store = lock_sessions(sessions);
-    maybe_prune_sessions(&mut store, false);
-    match store.entries.get_mut(sid) {
-        Some(entry) if entry.last_seen.elapsed() <= SESSION_IDLE_TIMEOUT => {
-            entry.last_seen = Instant::now();
-            true
-        }
-        Some(_) => {
-            store.entries.remove(sid);
-            false
-        }
-        None => false,
-    }
-}
-
-fn remove_session(sessions: &Mutex<SessionStore>, sid: &str) -> bool {
-    let mut store = lock_sessions(sessions);
-    maybe_prune_sessions(&mut store, false);
-    store.entries.remove(sid).is_some()
 }
 
 pub fn mcp_router(app: Arc<AppState>, validator: Arc<dyn TokenValidator>) -> Router<Arc<AppState>> {
-    let state = Arc::new(McpState {
-        app,
-        validator,
-        sessions: Mutex::new(SessionStore {
-            entries: HashMap::new(),
-            last_prune: Instant::now(),
-        }),
-    });
+    let state = Arc::new(McpState { app, validator });
     Router::<Arc<AppState>>::new()
         .route("/mcp", any(mcp_redirect))
         .route("/mcp/", any(handle_mcp))
@@ -142,23 +66,17 @@ fn json_response(status: StatusCode, body: &Value) -> Response {
     Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "application/json")
-        .header("access-control-expose-headers", "Mcp-Session-Id")
         .body(Body::from(bytes))
         .unwrap_or_else(|_| Response::new(Body::empty()))
 }
 
-fn sse_response(body: &Value, session_id: Option<&str>) -> Response {
+fn sse_response(body: &Value) -> Response {
     let data = serde_json::to_string(body).unwrap_or_else(|_| "null".to_string());
     let payload = format!("event: message\r\ndata: {data}\r\n\r\n");
-    let mut builder = Response::builder()
+    Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, "text/event-stream; charset=utf-8")
         .header(header::CACHE_CONTROL, "no-cache")
-        .header("access-control-expose-headers", "Mcp-Session-Id");
-    if let Some(sid) = session_id {
-        builder = builder.header("mcp-session-id", sid);
-    }
-    builder
         .body(Body::from(payload))
         .unwrap_or_else(|_| Response::new(Body::empty()))
 }
@@ -207,13 +125,6 @@ fn accepts_sse_and_json(headers: &HeaderMap) -> bool {
         return false;
     };
     media_type_accepted(raw, "application/json") && media_type_accepted(raw, "text/event-stream")
-}
-
-fn get_session(headers: &HeaderMap) -> Option<String> {
-    headers
-        .get("mcp-session-id")
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.to_string())
 }
 
 fn is_safe_host(host: &str) -> bool {
@@ -287,12 +198,11 @@ async fn handle_mcp(
     if method == Method::OPTIONS {
         return Response::builder()
             .status(StatusCode::OK)
-            .header("access-control-allow-methods", "POST, DELETE, OPTIONS")
+            .header("access-control-allow-methods", "POST, OPTIONS")
             .header(
                 "access-control-allow-headers",
                 "Authorization, Content-Type, Mcp-Session-Id, MCP-Protocol-Version",
             )
-            .header("access-control-expose-headers", "Mcp-Session-Id")
             .header(header::CONTENT_LENGTH, "0")
             .body(Body::empty())
             .unwrap_or_else(|_| Response::new(Body::empty()));
@@ -321,28 +231,14 @@ async fn handle_mcp(
         return resp;
     }
 
-    if method == Method::DELETE {
-        let sid = get_session(&headers).unwrap_or_default();
-        let removed = remove_session(&state.sessions, &sid);
-        if !removed {
-            return json_response(
-                StatusCode::NOT_FOUND,
-                &rpc_error(Value::Null, -32600, "Session not found", None),
-            );
-        }
-        return Response::builder()
-            .status(StatusCode::OK)
-            .body(Body::empty())
-            .unwrap_or_else(|_| Response::new(Body::empty()));
-    }
-
-    // No unsolicited server-initiated notifications are emitted, so GET
-    // (standalone SSE stream) and other unsupported methods return 405 Method
-    // Not Allowed per the MCP Streamable HTTP specification.
+    // No unsolicited server-initiated notifications are emitted and there is no
+    // session to terminate, so GET (standalone SSE stream), DELETE and other
+    // methods return 405 Method Not Allowed per the MCP Streamable HTTP
+    // specification.
     if method != Method::POST {
         return Response::builder()
             .status(StatusCode::METHOD_NOT_ALLOWED)
-            .header(header::ALLOW, "POST, DELETE, OPTIONS")
+            .header(header::ALLOW, "POST, OPTIONS")
             .body(Body::empty())
             .unwrap_or_else(|_| Response::new(Body::empty()));
     }
@@ -473,24 +369,6 @@ async fn handle_mcp(
         }
     }
 
-    let session_header = get_session(&headers);
-    let is_initialize = method_name == "initialize";
-
-    // Some clients do not retain the transport ID across calls. Bearer
-    // authentication above applies to every request. A supplied ID must
-    // still refer to a live session, including after an explicit DELETE.
-    if !is_initialize
-        && headers.contains_key("mcp-session-id")
-        && !session_header
-            .as_deref()
-            .is_some_and(|sid| touch_session(&state.sessions, sid))
-    {
-        return json_response(
-            StatusCode::NOT_FOUND,
-            &rpc_error(Value::Null, -32600, "Session not found", None),
-        );
-    }
-
     // Notifications (no id) are acknowledged with 202 and no body.
     let Some(id) = id else {
         return Response::builder()
@@ -499,7 +377,7 @@ async fn handle_mcp(
             .unwrap_or_else(|_| Response::new(Body::empty()));
     };
 
-    if is_initialize {
+    if method_name == "initialize" {
         let requested = params
             .get("protocolVersion")
             .and_then(|v| v.as_str())
@@ -510,8 +388,6 @@ async fn handle_mcp(
             SUPPORTED_PROTOCOL_VERSIONS[0]
         }
         .to_string();
-        let sid = uuid::Uuid::new_v4().simple().to_string();
-        insert_session(&state.sessions, sid.clone());
         let m = spec::manifest();
         let result = json!({
             "protocolVersion": protocol,
@@ -524,7 +400,7 @@ async fn handle_mcp(
             "serverInfo": {"name": m.server_name, "version": env!("CARGO_PKG_VERSION")},
             "instructions": m.instructions,
         });
-        return sse_response(&rpc_result(id, result), Some(&sid));
+        return sse_response(&rpc_result(id, result));
     }
 
     let mut params = params;
@@ -554,15 +430,12 @@ async fn handle_mcp(
                 None | Some(Value::Null) => Value::Object(Map::new()),
                 Some(v) if v.is_object() => v.take(),
                 Some(_) => {
-                    return sse_response(
-                        &rpc_error(
-                            id,
-                            -32602,
-                            "Invalid params: arguments must be an object",
-                            None,
-                        ),
+                    return sse_response(&rpc_error(
+                        id,
+                        -32602,
+                        "Invalid params: arguments must be an object",
                         None,
-                    );
+                    ));
                 }
             };
             match call_tool(&state, &name, args).await {
@@ -590,15 +463,12 @@ async fn handle_mcp(
             let uri = params.get("uri").and_then(|v| v.as_str()).unwrap_or("");
             let Some(resource_spec) = spec::manifest().resources.iter().find(|r| r.uri == uri)
             else {
-                return sse_response(
-                    &rpc_error(
-                        id,
-                        -32602,
-                        &format!("Resource not found: '{uri}'"),
-                        Some(json!({"uri": uri})),
-                    ),
-                    None,
-                );
+                return sse_response(&rpc_error(
+                    id,
+                    -32602,
+                    &format!("Resource not found: '{uri}'"),
+                    Some(json!({"uri": uri})),
+                ));
             };
             match tools::read_resource(uri, &state.app).await {
                 Ok(text) => rpc_result(
@@ -654,7 +524,7 @@ async fn handle_mcp(
         }
         other => rpc_error(id, -32601, "Method not found", Some(json!(other))),
     };
-    sse_response(&response, None)
+    sse_response(&response)
 }
 
 fn check_schema(schema: &Value, value: &Value) -> Option<String> {

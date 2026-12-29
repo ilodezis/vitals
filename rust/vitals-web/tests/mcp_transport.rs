@@ -1,5 +1,5 @@
-//! Wire-level MCP tests: streamable HTTP at `/mcp/`, bearer auth, stateful
-//! sessions, SSE framing, JSON-RPC methods, resources, prompt, module
+//! Wire-level MCP tests: streamable HTTP at `/mcp/`, bearer auth, stateless
+//! transport (no session ids), SSE framing, JSON-RPC methods, resources, prompt, module
 //! visibility and validation errors. Ported from `tests/test_mcp_transport.py`,
 //! `test_mcp_access.py`, `test_mcp_oauth.py` and `rust/research/mcp.md`.
 
@@ -92,7 +92,7 @@ async fn post_rpc(
     .await
 }
 
-async fn initialize(app: &Router, bearer: &str) -> (String, Value) {
+async fn initialize(app: &Router, bearer: &str) -> Value {
     let (status, headers, bytes) = post_rpc(
         app,
         bearer,
@@ -114,9 +114,11 @@ async fn initialize(app: &Router, bearer: &str) -> (String, Value) {
         header_str(&headers, "content-type"),
         "text/event-stream; charset=utf-8"
     );
-    let session = header_str(&headers, "mcp-session-id").to_string();
-    assert_eq!(session.len(), 32, "{session}");
-    (session, parse_sse(&bytes))
+    assert!(
+        !headers.contains_key("mcp-session-id"),
+        "the server must not hand out session ids"
+    );
+    parse_sse(&bytes)
 }
 
 #[tokio::test]
@@ -161,15 +163,11 @@ async fn unauthenticated_requests_are_rejected_with_resource_metadata_challenge(
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         header_str(&headers, "access-control-allow-methods"),
-        "POST, DELETE, OPTIONS"
+        "POST, OPTIONS"
     );
     assert_eq!(
         header_str(&headers, "access-control-allow-headers"),
         "Authorization, Content-Type, Mcp-Session-Id, MCP-Protocol-Version"
-    );
-    assert_eq!(
-        header_str(&headers, "access-control-expose-headers"),
-        "Mcp-Session-Id"
     );
     assert!(headers.get("access-control-allow-origin").is_none());
     assert!(bytes.is_empty());
@@ -185,12 +183,12 @@ async fn unauthenticated_requests_are_rejected_with_resource_metadata_challenge(
 }
 
 #[tokio::test]
-async fn initialize_negotiates_session_and_lists_the_45_tools() {
+async fn initialize_negotiates_protocol_and_lists_the_tools() {
     let state = test_state().await;
     let app = build_app(state.clone());
     let token = access_token(&state);
 
-    let (session, init) = initialize(&app, &token).await;
+    let init = initialize(&app, &token).await;
     assert_eq!(init["id"], 1);
     assert_eq!(init["jsonrpc"], "2.0");
     let result = &init["result"];
@@ -210,7 +208,7 @@ async fn initialize_negotiates_session_and_lists_the_45_tools() {
     let (status, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
     )
     .await;
@@ -221,7 +219,7 @@ async fn initialize_negotiates_session_and_lists_the_45_tools() {
     let (status, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}),
     )
     .await;
@@ -252,19 +250,8 @@ async fn initialize_negotiates_session_and_lists_the_45_tools() {
     // List-returning tools advertise the wrapped output schema.
     assert!(by_name["get_alerts"]["outputSchema"]["properties"]["result"].is_object());
 
-    // The same session continues across requests.
-    let (status, _, bytes) = post_rpc(
-        &app,
-        &token,
-        Some(&session),
-        json!({"jsonrpc": "2.0", "id": 3, "method": "ping", "params": {}}),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(parse_sse(&bytes)["result"], json!({}));
-
-    // DELETE terminates the session; subsequent requests get 404.
-    let (status, _, bytes) = send(
+    // There is no session to terminate, so DELETE is not allowed.
+    let (status, headers, bytes) = send(
         &app,
         Method::DELETE,
         "/mcp/",
@@ -272,27 +259,17 @@ async fn initialize_negotiates_session_and_lists_the_45_tools() {
         &[
             ("host", "test"),
             ("authorization", &format!("Bearer {token}")),
-            ("mcp-session-id", session.as_str()),
+            ("mcp-session-id", "issued-by-an-older-server"),
         ],
     )
     .await;
-    assert_eq!(status, StatusCode::OK);
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(header_str(&headers, "allow"), "POST, OPTIONS");
     assert!(bytes.is_empty());
-    let (status, _, bytes) = post_rpc(
-        &app,
-        &token,
-        Some(&session),
-        json!({"jsonrpc": "2.0", "id": 4, "method": "tools/list", "params": {}}),
-    )
-    .await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    let err = parse_sse(&bytes)["error"].clone();
-    assert_eq!(err["code"], -32600);
-    assert_eq!(err["message"], "Session not found");
 }
 
 #[tokio::test]
-async fn standalone_tool_call_checks_bearer_and_rejects_stale_session_ids() {
+async fn tool_call_checks_bearer_and_ignores_session_ids() {
     let state = test_state().await;
     let app = build_app(state.clone());
     let token = access_token(&state);
@@ -308,14 +285,20 @@ async fn standalone_tool_call_checks_bearer_and_rejects_stale_session_ids() {
     let body = parse_sse(&bytes);
     assert!(body["result"]["content"].is_array());
     assert_ne!(body["result"]["isError"], true);
-    for id in ["", "stale"] {
-        let (status, _, _) = post_rpc(&app, &token, Some(id), call.clone()).await;
-        assert_eq!(status, StatusCode::NOT_FOUND);
+    // A client that kept an id across a restart or a long pause must not be
+    // turned away: the server holds no session that could have expired.
+    for id in ["", "issued-before-a-restart"] {
+        let (status, _, bytes) = post_rpc(&app, &token, Some(id), call.clone()).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(parse_sse(&bytes)["result"]["content"].is_array());
     }
+    // A session id never stands in for the bearer token.
+    let (status, _, _) = post_rpc(&app, "", Some("issued-before-a-restart"), call).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
-async fn transport_validation_and_session_errors() {
+async fn transport_validation_errors() {
     let state = test_state().await;
     let app = build_app(state.clone());
     let token = access_token(&state);
@@ -339,10 +322,9 @@ async fn transport_validation_and_session_errors() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(parse_sse(&bytes)["result"]["protocolVersion"], "2026-07-28");
 
-    let (session, _) = initialize(&app, &token).await;
     let list = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}});
 
-    // Stateless clients reuse the bearer token without storing the transport ID.
+    // Requests work without any handshake state.
     let (status, _, bytes) = post_rpc(
         &app,
         &token,
@@ -357,18 +339,11 @@ async fn transport_validation_and_session_errors() {
     assert_eq!(status, StatusCode::OK);
     assert!(parse_sse(&bytes)["result"]["tools"].is_array());
 
-    // Unknown session id.
-    let (status, _, bytes) = post_rpc(&app, &token, Some("deadbeef"), list.clone()).await;
-    assert_eq!(status, StatusCode::NOT_FOUND);
-    let err = parse_sse(&bytes)["error"].clone();
-    assert_eq!(err["code"], -32600);
-    assert_eq!(err["message"], "Session not found");
-
     // Wrong content type -> 400 like FastMCP.
     let (status, _, bytes) = post_raw(
         &app,
         Some(&token),
-        Some(&session),
+        None,
         &list.to_string(),
         "text/plain",
         ACCEPT_BOTH,
@@ -384,7 +359,7 @@ async fn transport_validation_and_session_errors() {
     let (status, _, bytes) = post_raw(
         &app,
         Some(&token),
-        Some(&session),
+        None,
         &list.to_string(),
         "application/json",
         "application/json",
@@ -402,7 +377,7 @@ async fn transport_validation_and_session_errors() {
     let (status, _, _) = post_raw(
         &app,
         Some(&token),
-        Some(&session),
+        None,
         &list.to_string(),
         "application/json; charset=utf-8",
         "*/*",
@@ -414,7 +389,7 @@ async fn transport_validation_and_session_errors() {
     let (status, _, bytes) = post_raw(
         &app,
         Some(&token),
-        Some(&session),
+        None,
         "{not-json",
         "application/json",
         ACCEPT_BOTH,
@@ -426,24 +401,19 @@ async fn transport_validation_and_session_errors() {
 
     // Standalone GET SSE stream is not offered: unauthenticated GET still
     // challenges with 401, while authenticated GET returns 405 Method Not
-    // Allowed with Allow header per the MCP Streamable HTTP spec, leaving the
-    // session active for subsequent POST calls.
+    // Allowed with Allow header per the MCP Streamable HTTP spec.
     let (status, headers, _) = send(
         &app,
         Method::GET,
         "/mcp/",
         None,
-        &[
-            ("host", "test"),
-            ("accept", "text/event-stream"),
-            ("mcp-session-id", session.as_str()),
-        ],
+        &[("host", "test"), ("accept", "text/event-stream")],
     )
     .await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert!(header_str(&headers, "www-authenticate").contains("resource_metadata="));
 
-    for session_hdr in [Some(session.as_str()), None, Some("unknown")] {
+    for session_hdr in [None, Some("unknown")] {
         let auth = format!("Bearer {token}");
         let mut req_headers = vec![
             ("host", "test"),
@@ -455,7 +425,7 @@ async fn transport_validation_and_session_errors() {
         }
         let (status, headers, bytes) = send(&app, Method::GET, "/mcp/", None, &req_headers).await;
         assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
-        assert_eq!(header_str(&headers, "allow"), "POST, DELETE, OPTIONS");
+        assert_eq!(header_str(&headers, "allow"), "POST, OPTIONS");
         assert!(
             !header_str(&headers, "content-type").contains("text/event-stream"),
             "405 must not open an SSE stream"
@@ -463,11 +433,11 @@ async fn transport_validation_and_session_errors() {
         assert!(bytes.is_empty());
     }
 
-    // Session stays valid after GET 405.
+    // POST keeps working after a GET 405.
     let (status, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "id": 4, "method": "ping", "params": {}}),
     )
     .await;
@@ -478,7 +448,7 @@ async fn transport_validation_and_session_errors() {
     let (status, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "id": 5, "method": "no/such", "params": {}}),
     )
     .await;
@@ -494,7 +464,7 @@ async fn mcp_photo_payloads_reach_validation_above_the_default_body_limit() {
     let state = test_state().await;
     let app = build_app(state.clone());
     let token = access_token(&state);
-    let (session, _) = initialize(&app, &token).await;
+    initialize(&app, &token).await;
     let body = json!({
         "jsonrpc": "2.0", "id": 2, "method": "tools/call",
         "params": {"name": "add_photo", "arguments": {
@@ -507,7 +477,7 @@ async fn mcp_photo_payloads_reach_validation_above_the_default_body_limit() {
     let (status, _, bytes) = post_raw(
         &app,
         Some(&token),
-        Some(&session),
+        None,
         &body,
         "application/json",
         ACCEPT_BOTH,
@@ -525,7 +495,7 @@ async fn tool_calls_validate_shape_gate_modules_and_serialize_results() {
     let state = test_state().await;
     let app = build_app(state.clone());
     let token = access_token(&state);
-    let (session, _) = initialize(&app, &token).await;
+    initialize(&app, &token).await;
 
     let call = |id: i64, name: &str, args: Value| {
         let body = json!({
@@ -536,9 +506,8 @@ async fn tool_calls_validate_shape_gate_modules_and_serialize_results() {
         });
         let app = app.clone();
         let token = token.clone();
-        let session = session.clone();
         async move {
-            let (status, _, bytes) = post_rpc(&app, &token, Some(&session), body).await;
+            let (status, _, bytes) = post_rpc(&app, &token, None, body).await;
             assert_eq!(status, StatusCode::OK);
             parse_sse(&bytes)
         }
@@ -619,7 +588,7 @@ async fn tool_calls_validate_shape_gate_modules_and_serialize_results() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "id": 6, "method": "tools/list", "params": {}}),
     )
     .await;
@@ -657,7 +626,7 @@ async fn tool_calls_validate_shape_gate_modules_and_serialize_results() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "id": 8, "method": "tools/list", "params": {}}),
     )
     .await;
@@ -675,12 +644,12 @@ async fn resources_and_prompt_are_served_over_http() {
     let state = test_state().await;
     let app = build_app(state.clone());
     let token = access_token(&state);
-    let (session, _) = initialize(&app, &token).await;
+    initialize(&app, &token).await;
 
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "id": 1, "method": "resources/list", "params": {}}),
     )
     .await;
@@ -696,7 +665,7 @@ async fn resources_and_prompt_are_served_over_http() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "id": 20, "method": "resources/templates/list", "params": {}}),
     )
     .await;
@@ -708,7 +677,7 @@ async fn resources_and_prompt_are_served_over_http() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({
             "jsonrpc": "2.0",
             "id": 2,
@@ -739,7 +708,7 @@ async fn resources_and_prompt_are_served_over_http() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({
             "jsonrpc": "2.0",
             "id": 3,
@@ -779,7 +748,7 @@ async fn resources_and_prompt_are_served_over_http() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({
             "jsonrpc": "2.0",
             "id": 4,
@@ -802,7 +771,7 @@ async fn resources_and_prompt_are_served_over_http() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({
             "jsonrpc": "2.0",
             "id": 5,
@@ -820,7 +789,7 @@ async fn resources_and_prompt_are_served_over_http() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({"jsonrpc": "2.0", "id": 6, "method": "prompts/list", "params": {}}),
     )
     .await;
@@ -832,7 +801,7 @@ async fn resources_and_prompt_are_served_over_http() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({
             "jsonrpc": "2.0",
             "id": 7,
@@ -852,7 +821,7 @@ async fn resources_and_prompt_are_served_over_http() {
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({
             "jsonrpc": "2.0",
             "id": 8,
@@ -891,11 +860,11 @@ async fn mcp_requests_stay_english_despite_russian_ui_language() {
         .unwrap();
         conn.commit().await.unwrap();
     }
-    let (session, _) = initialize(&app, &token).await;
+    initialize(&app, &token).await;
     let (_, _, bytes) = post_rpc(
         &app,
         &token,
-        Some(&session),
+        None,
         json!({
             "jsonrpc": "2.0",
             "id": 2,
