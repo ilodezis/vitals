@@ -945,6 +945,7 @@ async fn stored_alert_text_is_in_the_owner_language() {
         vitals_settings::language_service::set_language(&mut conn, "ru", None)
             .await
             .expect("language");
+        conn.commit().await.expect("commit");
     }
     vitals_core::i18n::with_lang("en".to_string(), async {
         call(

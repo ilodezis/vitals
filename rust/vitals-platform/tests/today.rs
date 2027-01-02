@@ -1289,7 +1289,9 @@ async fn seed_dose(conn: &mut Conn, start: Date, end: Option<Date>, dose: f64) {
 }
 
 async fn glp1_card(conn: &mut Conn) -> Value {
-    build(conn, Some(&only("glp1"))).await.unwrap()["todo"]
+    collect(conn, Some(&only("glp1")), false, None)
+        .await
+        .unwrap()["todo"]
         .as_array()
         .unwrap()
         .iter()

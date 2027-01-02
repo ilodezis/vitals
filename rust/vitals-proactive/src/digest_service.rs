@@ -3001,7 +3001,7 @@ pub async fn assemble_context_at(
                 || activities.iter().any(|a| {
                     a.activity_type
                         .as_deref()
-                        .is_some_and(|kind| kind.contains("strength"))
+                        .is_some_and(hevy_service::is_strength_activity_type)
                 });
             let measurement = by_date_measurement.get(&d);
             let nutrition_day = nutrition_day_totals(&meals);
