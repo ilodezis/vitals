@@ -20,7 +20,7 @@ If the index fails, stop and investigate duplicate IDs on the copy. Never discar
 
 Use the old Compose file until the import finishes. Save the old image, Compose file, environment, volumes and a fresh PostgreSQL dump. Test the dump in an isolated database. Keep the same signing secrets, origin, timezone, upload directory and Garmin session volume.
 
-Use the release image `ghcr.io/ilodezis/vitals:1.0.0` or build it separately. Run the CLI inside that image on the old Compose network with the old environment file mounted at `/app/.env` and an empty private destination directory mounted at `/data/db`. The directory must be writable by the application UID. The source must be the dedicated Vitals database at revision 0042, with the standard public schema.
+Use the release image `ghcr.io/ilodezis/vitals:1.1.0` or build it separately. Run the CLI inside that image on the old Compose network with the old environment file mounted at `/app/.env` and an empty private destination directory mounted at `/data/db`. The directory must be writable by the application UID. The source must be the dedicated Vitals database at revision 0042, with the standard public schema.
 
 1. Rehearse with `vitals import-postgres /data/db/trial.db`. The importer takes a read-only repeatable snapshot, checks the table and column inventory, compares typed row digests in primary-key order and checks integrity and references. It refuses to replace any file. A failed attempt can leave a private `.partial` file. Use another name for subsequent attempts.
 2. Run `vitals migrate` with `VITALS_DATABASE_URL=sqlite:///data/db/trial.db?mode=rw`. Verify the trial with `vitals verify /data/db/trial.db`. Use an isolated copy for application tests with outbound traffic disabled.
@@ -41,7 +41,7 @@ Extract a trusted backup into an empty private directory. For encrypted files, d
 umask 077
 mkdir recovery
 zstd -dc "$BACKUP" | tar -xf - -C recovery
-docker run --rm --network none -v "$PWD/recovery:/recovery" ghcr.io/ilodezis/vitals:1.0.0 vitals verify /recovery/vitals.db
+docker run --rm --network none -v "$PWD/recovery:/recovery" ghcr.io/ilodezis/vitals:1.1.0 vitals verify /recovery/vitals.db
 ```
 
 Stop the app, preserve the entire previous database directory including WAL files and keep a copy of both file mounts. Install the verified database in a fresh directory, restore uploads and Garmin files to their mounts, and make them accessible to the application UID. Use `mode=rwc` for the new runtime store. Start the application and check history and `/health` before accepting writes.

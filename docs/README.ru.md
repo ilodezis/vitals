@@ -32,7 +32,7 @@ https://github.com/user-attachments/assets/d1407180-9ee2-4c6d-b604-b8bc534db151
 ```sh
 umask 077
 mkdir vitals && cd vitals
-release=https://github.com/ilodezis/vitals/releases/download/v1.0.0
+release=https://github.com/ilodezis/vitals/releases/download/v1.1.0
 curl -fLsS "$release/compose.yaml" -o compose.yaml
 curl -fLsS "$release/env.example" -o .env
 mkdir -p data/db backups/sqlite web/static/uploads
@@ -62,7 +62,7 @@ curl -fsS http://127.0.0.1:8000/health
 <summary>Проверка подписи образа через Cosign</summary>
 
 ```sh
-cosign verify ghcr.io/ilodezis/vitals:1.0.0 \
+cosign verify ghcr.io/ilodezis/vitals:1.1.0 \
   --certificate-identity 'https://github.com/ilodezis/vitals/.github/workflows/ci.yml@refs/heads/master' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```

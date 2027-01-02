@@ -4226,7 +4226,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vitals-app"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "clap",
  "futures",
@@ -4259,7 +4259,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-care"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "jiff 1.1.1",
@@ -4274,7 +4274,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-core"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4292,7 +4292,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-environment"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4313,7 +4313,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-fitness"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "jiff 1.1.1",
@@ -4328,7 +4328,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-garmin"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "jiff 1.1.1",
@@ -4347,7 +4347,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-integrations"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -4370,7 +4370,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-labs"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "jiff 1.1.1",
@@ -4387,7 +4387,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-mcp"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -4421,7 +4421,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-media"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "image",
@@ -4432,7 +4432,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-notify"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "jiff 1.1.1",
@@ -4449,7 +4449,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-platform"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "jiff 1.1.1",
@@ -4479,7 +4479,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-proactive"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "jiff 1.1.1",
@@ -4504,7 +4504,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-runtime"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "redis",
@@ -4518,7 +4518,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-scheduler"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "croner",
@@ -4547,7 +4547,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-security"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "base64 0.23.1",
  "bcrypt",
@@ -4576,7 +4576,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-settings"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "jiff 1.1.1",
  "serde",
@@ -4590,7 +4590,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-signals"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "jiff 1.1.1",
  "serde",
@@ -4603,7 +4603,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-therapy"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "jiff 1.1.1",
@@ -4620,7 +4620,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-web"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -4670,7 +4670,7 @@ dependencies = [
 
 [[package]]
 name = "vitals-weight"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "async-trait",
  "jiff 1.1.1",
