@@ -2,7 +2,7 @@
 
 use jiff::civil::Date;
 use jiff::Span;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use vitals_core::alerts_service::AlertBook;
 use vitals_core::db::Conn;
@@ -12,7 +12,9 @@ use vitals_core::timeutils::{format_date, today_local};
 
 use crate::labs_catalog::markers_or_query;
 use crate::labs_data::{OUT_OF_RANGE_KEY, RETEST_DUE_KEY};
-use crate::labs_logic::{effective_flag, format_general, is_critical, is_out_of_range};
+use crate::labs_logic::{
+    effective_flag, format_general, group_lab_results, is_critical, is_out_of_range,
+};
 use crate::models::{LabMarker, LabResult};
 
 /// Raise/clear out-of-range + overdue-retest alerts from the latest values.
@@ -26,15 +28,31 @@ pub async fn refresh_alerts(
     markers: Option<HashMap<String, LabMarker>>,
 ) -> CoreResult<()> {
     let today = on_date.unwrap_or_else(today_local);
-    let latest = match latest {
-        Some(v) => v,
-        None => crate::labs_results::latest_per_marker(conn).await?,
-    };
     let markers = match markers {
         Some(m) => m,
         None => markers_or_query(conn).await?,
     };
+    // One result per marker as the Labs screen groups them, so two spellings of
+    // one test don't alert twice.
+    let latest = match latest {
+        Some(v) => v,
+        None => {
+            let per_name = crate::labs_results::latest_per_marker(conn).await?;
+            group_lab_results(&per_name, &markers)
+                .items
+                .into_iter()
+                .map(|item| item.result)
+                .collect()
+        }
+    };
     let mut book = AlertBook::load(conn, &[OUT_OF_RANGE_KEY, RETEST_DUE_KEY]).await?;
+    let current: HashSet<String> = latest
+        .iter()
+        .map(|r| format!("{}:{}", r.marker, r.id))
+        .collect();
+    for key in [OUT_OF_RANGE_KEY, RETEST_DUE_KEY] {
+        book.resolve_orphans(conn, key, &current).await?;
+    }
 
     for r in &latest {
         let key = OUT_OF_RANGE_KEY;

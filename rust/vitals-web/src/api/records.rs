@@ -18,6 +18,7 @@ use std::path::{Path as FsPath, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
+use vitals_core::conflict_engine::Violation;
 use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::{Conn, DbRowHelpers};
 use vitals_core::enums::{Domain, Source};
@@ -1279,6 +1280,61 @@ struct ParsedLabConfirm {
     override_conflict: bool,
 }
 
+/// Refuse a file that another record already holds byte for byte: the same PDF
+/// uploaded twice, or entered by hand first and parsed later.
+async fn refuse_duplicate_files(
+    conn: &mut Conn,
+    uploads_root: &FsPath,
+    files: &[NewRecordFile],
+) -> CoreResult<()> {
+    for file in files {
+        let same_size = conn
+            .query_all(
+                "SELECT f.file_key, r.id, r.title, r.date FROM medical_record_files f \
+                 JOIN medical_records r ON r.id = f.record_id \
+                 WHERE f.size_bytes = ? AND f.file_key <> ? ORDER BY r.id",
+                vitals_core::params![file.size_bytes, file.file_key.clone()],
+            )
+            .await?;
+        if same_size.is_empty() {
+            continue;
+        }
+        let Ok(uploaded) = tokio::fs::read(uploads_root.join(&file.file_key)).await else {
+            continue;
+        };
+        for row in same_size {
+            let (Some(key), Some(id), Some(date)) =
+                (row.str("file_key"), row.int("id"), row.date("date"))
+            else {
+                continue;
+            };
+            let Ok(path) = resolve_upload_path(uploads_root, &key) else {
+                continue;
+            };
+            // A file missing from disk cannot be compared, so it blocks nothing.
+            if tokio::fs::read(path).await.ok().as_ref() != Some(&uploaded) {
+                continue;
+            }
+            let message = i18n::t(
+                "records.duplicate_file",
+                &[
+                    ("title", row.str("title").unwrap_or_default()),
+                    ("date", format_date(date)),
+                ],
+            );
+            return Err(CoreError::conflict(
+                message.clone(),
+                vec![Violation::duplicate(
+                    Domain::Medical.as_str(),
+                    message,
+                    json!({"record_id": id}),
+                )],
+            ));
+        }
+    }
+    Ok(())
+}
+
 async fn create_record(
     State(state): State<Arc<AppState>>,
     _auth: Authed,
@@ -1348,6 +1404,12 @@ async fn create_record(
                 });
             }
         }
+    }
+
+    if !opt_bool(&map, "override", false)? {
+        refuse_duplicate_files(&mut conn, &uploads_root, &files)
+            .await
+            .map_err(ApiError::from)?;
     }
 
     let mut plan_inputs: Vec<StepInput> = Vec::new();

@@ -7,9 +7,15 @@ use std::sync::Arc;
 use vitals_core::db::Conn;
 use vitals_core::errors::CoreError;
 use vitals_runtime::AppState;
-use vitals_settings::modules_service;
+use vitals_settings::{language_service, modules_service};
 
 use crate::tools::ToolOutcome;
+
+/// The owner's UI language, for text a tool stores rather than returns. Tool
+/// output itself stays English.
+pub(crate) async fn owner_language(conn: &mut Conn) -> String {
+    language_service::read_language(conn, None).await
+}
 
 /// Default upper bound for list-returning tools.
 pub(crate) const MAX_LIST_LIMIT: i64 = 500;

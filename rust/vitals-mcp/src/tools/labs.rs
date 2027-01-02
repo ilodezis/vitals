@@ -5,6 +5,7 @@ use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
 use vitals_core::db::Conn;
+use vitals_core::i18n;
 use vitals_core::timeutils::{format_date, today_local};
 use vitals_labs::labs_service::{
     self, effective_flag, effective_range, get_marker, list_markers, marker_history,
@@ -15,8 +16,8 @@ use vitals_labs::models::{LabMarker, LabResult};
 use vitals_runtime::AppState;
 
 use super::common::{
-    build_given, check_route, choice_error, map_opt_f64, map_opt_i64, map_opt_str, parse_date,
-    parse_limit, strict_f64, strict_i64, MAX_HISTORY_ITEMS, MAX_LIST_LIMIT,
+    build_given, check_route, choice_error, map_opt_f64, map_opt_i64, map_opt_str, owner_language,
+    parse_date, parse_limit, strict_f64, strict_i64, MAX_HISTORY_ITEMS, MAX_LIST_LIMIT,
 };
 use super::{core_error_outcome, ToolOutcome};
 
@@ -363,7 +364,13 @@ async fn log_lab_result(given: &Map<String, Value>, state: &Arc<AppState>) -> To
             return core_error_outcome(e);
         }
     };
-    if let Err(e) = labs_service::refresh_alerts(&mut conn, None, None, None).await {
+    let lang = owner_language(&mut conn).await;
+    if let Err(e) = i18n::with_lang(
+        lang,
+        labs_service::refresh_alerts(&mut conn, None, None, None),
+    )
+    .await
+    {
         let _ = conn.rollback().await;
         return core_error_outcome(e);
     }
@@ -453,7 +460,13 @@ async fn update_lab_result(given: &Map<String, Value>, state: &Arc<AppState>) ->
             "error": format!("Lab result {result_id} not found")
         }));
     };
-    if let Err(e) = labs_service::refresh_alerts(&mut conn, None, None, None).await {
+    let lang = owner_language(&mut conn).await;
+    if let Err(e) = i18n::with_lang(
+        lang,
+        labs_service::refresh_alerts(&mut conn, None, None, None),
+    )
+    .await
+    {
         let _ = conn.rollback().await;
         return core_error_outcome(e);
     }
@@ -508,7 +521,13 @@ async fn log_lab_results(given: &Map<String, Value>, state: &Arc<AppState>) -> T
             return core_error_outcome(e);
         }
     };
-    if let Err(e) = labs_service::refresh_alerts(&mut conn, None, None, None).await {
+    let lang = owner_language(&mut conn).await;
+    if let Err(e) = i18n::with_lang(
+        lang,
+        labs_service::refresh_alerts(&mut conn, None, None, None),
+    )
+    .await
+    {
         let _ = conn.rollback().await;
         return core_error_outcome(e);
     }
@@ -617,7 +636,13 @@ async fn update_lab_marker(given: &Map<String, Value>, state: &Arc<AppState>) ->
             return core_error_outcome(e);
         }
     }
-    if let Err(e) = labs_service::refresh_alerts(&mut conn, None, None, None).await {
+    let lang = owner_language(&mut conn).await;
+    if let Err(e) = i18n::with_lang(
+        lang,
+        labs_service::refresh_alerts(&mut conn, None, None, None),
+    )
+    .await
+    {
         let _ = conn.rollback().await;
         return core_error_outcome(e);
     }

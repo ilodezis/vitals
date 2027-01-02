@@ -35,13 +35,17 @@ async fn log_and_list_injection() {
 #[tokio::test]
 async fn site_frequency_counts_by_site() {
     let (_db, mut conn) = common::setup().await;
-    for site in [
+    for (week, site) in [
         Some("abdomen_left"),
         Some("abdomen_left"),
         Some("thigh_right"),
         None,
-    ] {
-        let mut input = InjectionInput::new(d(2026, 6, 1), "semaglutide", 0.25);
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let on_date = d(2026, 6, 1) + (week as i64 * 7).days();
+        let mut input = InjectionInput::new(on_date, "semaglutide", 0.25);
         input.site = site.map(str::to_string);
         glp1_service::log_injection(&mut conn, &input)
             .await
@@ -558,4 +562,33 @@ async fn update_injection_runs_conflict_engine() {
     .await
     .unwrap_err();
     assert!(err.is_conflict());
+}
+
+#[tokio::test]
+async fn second_injection_on_a_date_needs_an_override() {
+    let (_db, mut conn) = common::setup().await;
+    let mut input = InjectionInput::new(d(2026, 6, 1), "tirzepatide", 12.5);
+    let first = glp1_service::log_injection(&mut conn, &input)
+        .await
+        .unwrap();
+    // The other client may spell the drug by its brand name.
+    input.drug = "Mounjaro".to_string();
+    match glp1_service::log_injection(&mut conn, &input).await {
+        Err(CoreError::ConflictBlocked { violations, .. }) => {
+            assert_eq!(violations[0].rule_type, "duplicate");
+            assert_eq!(violations[0].params["injection_id"], first.id);
+        }
+        other => panic!("expected a conflict, got {other:?}"),
+    }
+    input.override_ = true;
+    glp1_service::log_injection(&mut conn, &input)
+        .await
+        .unwrap();
+    assert_eq!(
+        glp1_service::list_injections(&mut conn)
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
 }

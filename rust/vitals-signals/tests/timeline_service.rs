@@ -834,3 +834,30 @@ async fn medical_records_appear_as_derived_events() {
         .expect("events");
     assert!(events.is_empty());
 }
+
+#[tokio::test]
+async fn a_dose_phase_is_an_event_on_its_start_only() {
+    let (_db, mut conn) = db().await;
+    for (start, end, dose) in [
+        (date(2026, 6, 1), Some(date(2026, 6, 20)), 12.5),
+        (date(2026, 6, 21), None, 10.0),
+    ] {
+        conn.execute(
+            "INSERT INTO glp1_dose_phases (domain, source, start_date, end_date, drug, dose_mg, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            params!["glp1", "manual", start, end, "tirzepatide", dose, now_local(), now_local()],
+        )
+        .await
+        .expect("phase");
+    }
+    let last_day = date(2026, 6, 20);
+    let events = svc::list_events(&mut conn, None, Some(last_day), Some(last_day), 200)
+        .await
+        .expect("events");
+    assert!(events.is_empty(), "{:?}", events.len());
+    let switch = date(2026, 6, 21);
+    let events = svc::list_events(&mut conn, None, Some(switch), Some(switch), 200)
+        .await
+        .expect("events");
+    assert_eq!(events.len(), 1);
+    assert!(events[0].title.contains("10"));
+}

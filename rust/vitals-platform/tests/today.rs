@@ -1278,3 +1278,65 @@ fn computed_headline_respects_polarity_and_integer_bounds() {
         "{headline}"
     );
 }
+
+async fn seed_dose(conn: &mut Conn, start: Date, end: Option<Date>, dose: f64) {
+    conn.execute(
+        "INSERT INTO glp1_dose_phases (domain, source, start_date, end_date, drug, dose_mg) VALUES (?, ?, ?, ?, ?, ?)",
+        params!["glp1", "manual", start, end, "tirzepatide", dose],
+    )
+    .await
+    .unwrap();
+}
+
+async fn glp1_card(conn: &mut Conn) -> Value {
+    build(conn, Some(&only("glp1"))).await.unwrap()["todo"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["kind"] == "glp1")
+        .expect("glp1 card")
+        .clone()
+}
+
+#[tokio::test]
+async fn next_injection_card_follows_the_plan() {
+    let mut env = common::setup().await;
+    let conn = &mut env.conn;
+    let today = today_local();
+    seed_dose(conn, today - 27.days(), None, 12.5).await;
+    for (weeks, site) in ["abdomen_left", "abdomen_right"]
+        .into_iter()
+        .cycle()
+        .take(6)
+        .enumerate()
+    {
+        conn.execute(
+            "INSERT INTO glp1_injections (domain, source, date, drug, dose_mg, site) VALUES (?, ?, ?, ?, ?, ?)",
+            params!["glp1", "manual", today - (6 + 7 * weeks as i64).days(), "tirzepatide", 12.5, site],
+        )
+        .await
+        .unwrap();
+    }
+    // Due tomorrow, at the current dose, between the sites actually in use.
+    let card = glp1_card(conn).await;
+    assert_eq!(card["dose_mg"], 12.5);
+    assert_eq!(card["suggested_site"], "abdomen_right");
+
+    // A step that names another dose: the card stops printing the old one.
+    let tomorrow = today + 1.day();
+    let mut step = StepInput::new("Перейти на 10 мг", tomorrow);
+    step.domain = "glp1".to_string();
+    plan_steps_service::create_step(conn, &step, "manual")
+        .await
+        .unwrap();
+    let card = glp1_card(conn).await;
+    assert!(card["dose_mg"].is_null(), "{card}");
+    assert!(!card["title"].as_str().unwrap().contains("12"), "{card}");
+
+    // A phase that starts with that injection settles it.
+    conn.execute("UPDATE glp1_dose_phases SET end_date = ?", params![today])
+        .await
+        .unwrap();
+    seed_dose(conn, tomorrow, None, 10.0).await;
+    assert_eq!(glp1_card(conn).await["dose_mg"], 10.0);
+}

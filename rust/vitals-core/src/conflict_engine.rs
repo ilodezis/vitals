@@ -39,6 +39,24 @@ pub struct Violation {
 }
 
 impl Violation {
+    /// A record that is already there. Not a catalog rule, so it has no id and
+    /// raises no alert; it blocks like one until the owner overrides it.
+    pub fn duplicate(domain: &str, message: String, params: Value) -> Self {
+        Self {
+            rule_id: None,
+            rule_type: "duplicate".to_string(),
+            severity: "block".to_string(),
+            message,
+            domain_a: domain.to_string(),
+            domain_b: domain.to_string(),
+            params,
+            category: None,
+            source: None,
+            evidence: None,
+            entity_refs: Vec::new(),
+        }
+    }
+
     pub fn is_blocking(&self) -> bool {
         self.severity == "block"
     }

@@ -1018,3 +1018,55 @@ async fn medical_upload_and_reparse_validation_and_unconfigured_llm() {
     assert_eq!(resp["stagedFiles"][0]["fileKey"], staged_key);
     assert!(uploads_root.join(&staged_key).is_file());
 }
+
+#[tokio::test]
+async fn the_same_file_in_a_second_record_needs_an_override() {
+    let _guard = upload_dir_lock().read().await;
+    let state = test_state().await;
+    let app = build_app(state.clone());
+    let uploads_root = test_uploads_root();
+    let dir = uploads_root.join("records");
+    std::fs::create_dir_all(&dir).expect("records dir");
+    let tag = format!("dup-{}", std::process::id());
+    let png = tiny_png_bytes();
+    let mut other = png.clone();
+    *other.last_mut().unwrap() ^= 1;
+    let keys: Vec<String> = ["a", "b", "c"]
+        .iter()
+        .map(|n| format!("records/{tag}-{n}.png"))
+        .collect();
+    for (key, bytes) in keys.iter().zip([&png, &png, &other]) {
+        std::fs::write(uploads_root.join(key), bytes).expect("write");
+    }
+    let body = |key: &str, force: bool| {
+        json!({
+            "date": "2026-12-27", "kind": "other", "title": "ECG", "override": force,
+            "files": [{"fileKey": key, "mimeType": "image/png", "originalName": "ecg.png"}],
+        })
+    };
+    let mut seen = Vec::new();
+    for (key, force) in [
+        (&keys[0], false),
+        (&keys[1], false),
+        (&keys[2], false),
+        (&keys[1], true),
+    ] {
+        let (status, reply) = post_json_authed(
+            &app,
+            &state,
+            Method::POST,
+            "/api/v1/records",
+            &body(key, force),
+        )
+        .await;
+        seen.push((status, reply));
+    }
+    for key in &keys {
+        let _ = std::fs::remove_file(uploads_root.join(key));
+    }
+    assert_eq!(seen[0].0, StatusCode::CREATED, "{}", seen[0].1);
+    assert_eq!(seen[1].0, StatusCode::CONFLICT, "{}", seen[1].1);
+    assert!(seen[1].1.to_string().contains("ECG"), "{}", seen[1].1);
+    assert_eq!(seen[2].0, StatusCode::CREATED, "{}", seen[2].1);
+    assert_eq!(seen[3].0, StatusCode::CREATED, "{}", seen[3].1);
+}

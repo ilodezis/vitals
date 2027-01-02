@@ -427,7 +427,9 @@ async fn derived_events(
         let mut sql = String::from("SELECT * FROM glp1_dose_phases WHERE domain = ?");
         let mut p: Vec<SqlVal> = vec![GLP1_DOMAIN.into()];
         if let Some(start) = start {
-            sql.push_str(" AND COALESCE(end_date, start_date) >= ?");
+            // The event is the start: a phase that merely ends in the window
+            // would read as a switch to the dose being left.
+            sql.push_str(" AND start_date >= ?");
             p.push(start.into());
         }
         if let Some(end) = end {

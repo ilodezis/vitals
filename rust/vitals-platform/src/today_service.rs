@@ -44,6 +44,8 @@ pub const TODAY_METRIC_KEYS: &[(&str, &str)] = &[
     ("avg_stress", "stress"),
     ("steps", "steps"),
 ];
+/// Injections with a known site that are enough to call the sites a habit.
+const GLP1_HABIT_INJECTIONS: usize = 6;
 const GLP1_ROTATION_SITES: &[&str] =
     &["abdomen_left", "abdomen_right", "thigh_left", "thigh_right"];
 pub const FORECAST_HORIZON_DAYS: i64 = 730;
@@ -953,17 +955,38 @@ pub fn computed_headline(
     }
 }
 
-/// Choose the least-recently-used standard rotation site, skipping the last
-/// injection's site whenever another option exists.
-pub fn suggested_glp1_site(injections: &[Value]) -> &'static str {
+/// The sites to rotate between: the ones the owner has been using, once there
+/// is enough history to tell, otherwise the standard four.
+fn rotation_sites(injections: &[Value]) -> Vec<&str> {
+    let recent: Vec<&str> = injections
+        .iter()
+        .filter_map(|i| i.get("site").and_then(Value::as_str))
+        .take(GLP1_HABIT_INJECTIONS)
+        .collect();
+    let mut used: Vec<&str> = Vec::new();
+    for site in &recent {
+        if !used.contains(site) {
+            used.push(site);
+        }
+    }
+    if recent.len() < GLP1_HABIT_INJECTIONS || used.len() < 2 {
+        return GLP1_ROTATION_SITES.to_vec();
+    }
+    used
+}
+
+/// Choose the least-recently-used rotation site, skipping the last injection's
+/// site whenever another option exists.
+pub fn suggested_glp1_site(injections: &[Value]) -> &str {
     let last_site = injections
         .first()
         .and_then(|i| i.get("site"))
         .and_then(Value::as_str);
-    let mut best_site = GLP1_ROTATION_SITES[0];
+    let sites = rotation_sites(injections);
+    let mut best_site = sites[0];
     let mut best_rank: Option<usize> = None;
-    for site in GLP1_ROTATION_SITES {
-        if last_site == Some(*site) && GLP1_ROTATION_SITES.len() > 1 {
+    for site in &sites {
+        if last_site == Some(*site) && sites.len() > 1 {
             continue;
         }
         let last_seen_idx = injections
@@ -976,6 +999,53 @@ pub fn suggested_glp1_site(injections: &[Value]) -> &'static str {
         }
     }
     best_site
+}
+
+/// Doses in milligrams named in a plan step's title ("switch to 7.5 mg").
+fn doses_named(title: &str) -> Vec<f64> {
+    let chars: Vec<char> = title.to_lowercase().chars().collect();
+    let mut doses = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if !chars[i].is_ascii_digit() {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len()
+            && (chars[i].is_ascii_digit()
+                || (matches!(chars[i], '.' | ',')
+                    && chars.get(i + 1).is_some_and(char::is_ascii_digit)))
+        {
+            i += 1;
+        }
+        let number: String = chars[start..i].iter().collect();
+        let unit: String = chars[i..]
+            .iter()
+            .skip_while(|c| c.is_whitespace())
+            .take_while(|c| c.is_alphabetic())
+            .collect();
+        if matches!(unit.as_str(), "мг" | "mg") {
+            doses.extend(number.replace(',', ".").parse::<f64>());
+        }
+    }
+    doses
+}
+
+/// Whether an open plan step due by `due` names another dose than `dose_mg`.
+fn plan_changes_dose(steps: &[Value], due: Date, dose_mg: f64) -> bool {
+    steps.iter().any(|step| {
+        step.get("domain").and_then(Value::as_str) == Some("glp1")
+            && step.get("status").and_then(Value::as_str) == Some("open")
+            && step.get("date").and_then(as_date).is_some_and(|d| d <= due)
+            && step
+                .get("title")
+                .and_then(Value::as_str)
+                .map(doses_named)
+                .is_some_and(|doses| {
+                    !doses.is_empty() && doses.iter().all(|d| (d - dose_mg).abs() > 1e-6)
+                })
+    })
 }
 
 async fn build_todo(
@@ -1068,8 +1138,24 @@ async fn build_todo(
                 .get("nextIso")
                 .and_then(Value::as_str)
                 .map(str::to_string);
-            let drug = glp1.get("drug").and_then(Value::as_str).unwrap_or("");
-            let dose_mg = glp1.get("doseMg").and_then(Value::as_f64);
+            // The dose of the day it is due, not of today: a phase that starts
+            // with the next injection is already in force for it.
+            let due = cycle
+                .get("nextIso")
+                .and_then(as_date)
+                .map_or(calendar_today, |next| next.max(calendar_today));
+            let phase = vitals_therapy::glp1_service::active_dose_phase(conn, Some(due)).await?;
+            let drug = match &phase {
+                Some(phase) => phase.drug.as_str(),
+                None => glp1.get("drug").and_then(Value::as_str).unwrap_or(""),
+            };
+            // A step planning another dose that no phase reflects yet: name the
+            // drug alone rather than print a dose the plan contradicts.
+            let dose_mg = phase
+                .as_ref()
+                .map(|phase| phase.dose_mg)
+                .or_else(|| glp1.get("doseMg").and_then(Value::as_f64))
+                .filter(|dose| !plan_changes_dose(steps, due, *dose));
             let injections = glp1
                 .get("injections")
                 .and_then(Value::as_array)

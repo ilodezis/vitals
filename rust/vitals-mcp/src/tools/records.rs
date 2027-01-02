@@ -8,6 +8,7 @@ use std::sync::Arc;
 use vitals_core::db::{Conn, DbRow, DbRowHelpers, SqlVal};
 use vitals_core::enums::MILESTONE_STATUSES;
 use vitals_core::errors::CoreError;
+use vitals_core::i18n;
 use vitals_core::params;
 use vitals_core::timeutils::{format_iso_dt, today_local};
 use vitals_platform::milestones_service::{self, MilestoneInput, MilestoneUpdate};
@@ -16,7 +17,7 @@ use vitals_signals::timeline_service;
 
 use super::common::{
     describe_value, ensure_module_enabled, error_value, opt_f64, opt_i64, opt_str, opt_str_list,
-    parse_date, parse_limit, round_dec, strict_i64, MAX_LIST_LIMIT,
+    owner_language, parse_date, parse_limit, round_dec, strict_i64, MAX_LIST_LIMIT,
 };
 use super::{core_error_outcome, ToolOutcome};
 
@@ -444,7 +445,12 @@ async fn perform_delete(
         "labs" => {
             let deleted = vitals_labs::labs_service::delete_result(conn, id).await?;
             if deleted {
-                vitals_labs::labs_service::refresh_alerts(conn, None, None, None).await?;
+                let lang = owner_language(conn).await;
+                i18n::with_lang(
+                    lang,
+                    vitals_labs::labs_service::refresh_alerts(conn, None, None, None),
+                )
+                .await?;
             }
             Ok((deleted, None))
         }
@@ -501,7 +507,9 @@ async fn perform_delete(
                 });
             let deleted = vitals_weight::body_scan_service::delete_scan(conn, id).await?;
             if deleted {
-                vitals_weight::body_scan_service::refresh_alerts(conn).await?;
+                let lang = owner_language(conn).await;
+                i18n::with_lang(lang, vitals_weight::body_scan_service::refresh_alerts(conn))
+                    .await?;
             }
             Ok((deleted, upload))
         }

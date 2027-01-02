@@ -407,6 +407,27 @@ impl AlertBook {
         Ok(())
     }
 
+    /// Close every active `alert_key` alert about an entity outside `current`:
+    /// a renamed or deleted one leaves its alert with nothing to refresh it.
+    pub async fn resolve_orphans(
+        &mut self,
+        conn: &mut Conn,
+        alert_key: &str,
+        current: &HashSet<String>,
+    ) -> CoreResult<()> {
+        self.check(alert_key)?;
+        let orphans: Vec<String> = self
+            .active
+            .keys()
+            .filter(|(key, entity)| key == alert_key && !current.contains(entity))
+            .map(|(_, entity)| entity.clone())
+            .collect();
+        for entity in orphans {
+            self.resolve_by_key(conn, alert_key, &entity).await?;
+        }
+        Ok(())
+    }
+
     pub fn was_ever_dismissed(&self, alert_key: &str, entity_ref: &str) -> CoreResult<bool> {
         self.check(alert_key)?;
         Ok(self

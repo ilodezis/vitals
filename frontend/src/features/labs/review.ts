@@ -248,6 +248,7 @@ export function createBody(d: Draft, staged: readonly StagedFile[], rawPayloadId
     rawPayloadId,
     files: staged.map(({ fileKey, mimeType, originalName, pageCount, sizeBytes }) => ({ fileKey, mimeType, originalName, pageCount, sizeBytes })),
     createPlanSteps: plannedSteps(d).map((f) => ({ title: f.title.trim(), date: f.date, domain: f.domain ?? 'medical', note: orNull(d.record.title) })),
+    override,
     labConfirm: markers.length === 0 ? null : { date: d.labDate, labName: orNull(d.labName), markers, override },
   }
 }

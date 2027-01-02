@@ -399,16 +399,23 @@ fn recovery_advice_flags_low_values_and_breathing() {
     low.sleep_seconds = Some(6 * 3600);
     low.sleep_score = Some(50);
     low.body_battery_high = Some(30);
-    let advice = recovery_advice(Some(&low)).expect("advice");
+    let advice = recovery_advice(Some(&low), None).expect("advice");
     assert!(advice.contains("низкий сон"));
     assert!(advice.contains("Body Battery"));
 
+    // One deep reading is not a bad night; a long dip is.
     let mut spo2 = GarminDaily::new(day());
-    spo2.spo2_lowest = Some(85);
-    assert!(recovery_advice(Some(&spo2)).unwrap().contains("SpO2"));
+    spo2.spo2_lowest = Some(80);
+    assert!(recovery_advice(Some(&spo2), None).is_none());
+    assert!(recovery_advice(Some(&spo2), Some(4.0)).is_none());
+    let advice = recovery_advice(Some(&spo2), Some(27.0)).expect("advice");
+    assert!(
+        advice.contains("SpO2") && advice.contains("27 мин"),
+        "{advice}"
+    );
     let mut breathing = GarminDaily::new(day());
     breathing.breathing_disruption = Some("MILD".to_string());
-    assert!(recovery_advice(Some(&breathing))
+    assert!(recovery_advice(Some(&breathing), None)
         .unwrap()
         .contains("дыхания"));
 
@@ -418,8 +425,8 @@ fn recovery_advice_flags_low_values_and_breathing() {
     fine.body_battery_high = Some(90);
     fine.spo2_lowest = Some(95);
     fine.breathing_disruption = Some("NONE".to_string());
-    assert!(recovery_advice(Some(&fine)).is_none());
-    assert!(recovery_advice(None).is_none());
+    assert!(recovery_advice(Some(&fine), None).is_none());
+    assert!(recovery_advice(None, None).is_none());
 }
 
 #[test]
@@ -427,17 +434,17 @@ fn recovery_advice_ignores_body_battery_before_sleep() {
     i18n::set_current_lang("ru");
     let mut no_sleep = GarminDaily::new(day());
     no_sleep.body_battery_high = Some(30);
-    assert!(recovery_advice(Some(&no_sleep)).is_none());
+    assert!(recovery_advice(Some(&no_sleep), None).is_none());
 
     let mut zero_sleep = GarminDaily::new(day());
     zero_sleep.sleep_seconds = Some(0);
     zero_sleep.body_battery_high = Some(30);
-    assert!(recovery_advice(Some(&zero_sleep)).is_none());
+    assert!(recovery_advice(Some(&zero_sleep), None).is_none());
 
     let mut with_sleep = GarminDaily::new(day());
     with_sleep.sleep_seconds = Some(5 * 3600);
     with_sleep.body_battery_high = Some(30);
-    let advice = recovery_advice(Some(&with_sleep)).expect("advice");
+    let advice = recovery_advice(Some(&with_sleep), None).expect("advice");
     assert!(advice.contains("Body Battery"));
 }
 
@@ -1426,4 +1433,27 @@ async fn insert_daily_for_test(conn: &mut vitals_core::db::Conn, row: &GarminDai
     .await
     .unwrap();
     let _ = now_local();
+}
+
+#[tokio::test]
+async fn spo2_low_minutes_counts_time_not_the_lowest_point() {
+    let (_db, mut conn) = test_db().await;
+    let start = day().at(3, 0, 0, 0);
+    assert_eq!(spo2_low_minutes(&mut conn, day()).await.unwrap(), None);
+    let mut points: Vec<(DateTime, f64)> = (0..30i64)
+        .map(|i| {
+            (
+                start + i.minutes(),
+                if (5..9).contains(&i) { 80.0 } else { 96.0 },
+            )
+        })
+        .collect();
+    // A low sample before a 40-minute gap speaks for itself, not for the gap.
+    points.push((start + 30.minutes(), 88.0));
+    points.push((start + 70.minutes(), 97.0));
+    ingest_intraday(&mut conn, day(), "sleep_spo2", &points, None, "garmin_api")
+        .await
+        .unwrap();
+    let minutes = spo2_low_minutes(&mut conn, day()).await.unwrap().unwrap();
+    assert!((minutes - 6.0).abs() < 1e-6, "{minutes}");
 }

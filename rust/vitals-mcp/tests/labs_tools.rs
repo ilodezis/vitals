@@ -936,3 +936,30 @@ async fn genetics_tools_filters_upsert_preserves_genotype_and_gate() {
         validation_error(call(&state, "upsert_genetic_variant", json!({"gene": "COMT"})).await);
     assert_eq!(msg, "rsid: Field required");
 }
+
+#[tokio::test]
+async fn stored_alert_text_is_in_the_owner_language() {
+    let state = test_state().await;
+    {
+        let mut conn = state.db.acquire().await.expect("conn");
+        vitals_settings::language_service::set_language(&mut conn, "ru", None)
+            .await
+            .expect("language");
+    }
+    vitals_core::i18n::with_lang("en".to_string(), async {
+        call(
+            &state,
+            "save_lab",
+            json!({"entry": "result", "marker": "TSH", "value": 5.5, "on_date": "2026-06-10",
+                   "ref_low": 0.4, "ref_high": 4.0}),
+        )
+        .await;
+    })
+    .await;
+    let mut conn = state.db.acquire().await.expect("conn");
+    let alerts = vitals_core::alerts_service::list_active(&mut conn, Some("labs"))
+        .await
+        .expect("alerts");
+    let message = alerts[0]["message"].as_str().unwrap_or_default();
+    assert!(message.contains("вне нормы"), "{message}");
+}

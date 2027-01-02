@@ -43,7 +43,7 @@ export function RecordForm({ record, onClose, onSaved }: { record?: RecordDetail
         await ok(api.PATCH('/api/v1/records/{record_id}', { params: { path: { record_id: record.id } }, body: recordBody(fields) }))
         return record.id
       }
-      return (await ok(api.POST('/api/v1/records', { body: recordBody(fields) }))).record.id
+      return (await ok(api.POST('/api/v1/records', { body: { ...recordBody(fields), override: false } }))).record.id
     },
     onSuccess: (id) => {
       refreshMedical(queryClient)

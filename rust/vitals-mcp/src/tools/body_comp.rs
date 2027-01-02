@@ -4,13 +4,14 @@ use jiff::civil::Date;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 use vitals_core::enums::Source;
+use vitals_core::i18n;
 use vitals_core::timeutils::today_local;
 use vitals_runtime::AppState;
 use vitals_weight::body_scan_service::{self, BodyScan, BodyScanMetric};
 
 use super::common::{
-    build_given, check_route, error_value, opt_bool, opt_i64, opt_str, parse_date, parse_limit,
-    MAX_HISTORY_ITEMS, MAX_LIST_LIMIT,
+    build_given, check_route, error_value, opt_bool, opt_i64, opt_str, owner_language, parse_date,
+    parse_limit, MAX_HISTORY_ITEMS, MAX_LIST_LIMIT,
 };
 use super::{core_error_outcome, ToolOutcome};
 
@@ -267,7 +268,8 @@ async fn handle_log_body_scan(args: &Value, state: &Arc<AppState>) -> ToolOutcom
             return core_error_outcome(e);
         }
     };
-    if let Err(e) = body_scan_service::refresh_alerts(&mut conn).await {
+    let lang = owner_language(&mut conn).await;
+    if let Err(e) = i18n::with_lang(lang, body_scan_service::refresh_alerts(&mut conn)).await {
         let _ = conn.rollback().await;
         return core_error_outcome(e);
     }

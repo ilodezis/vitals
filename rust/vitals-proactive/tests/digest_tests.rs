@@ -1095,3 +1095,38 @@ async fn medical_records_are_capped_and_carry_no_full_text() {
     assert_eq!(ctx["coverage"]["medical"]["truncated"], true);
     assert!(!ctx.to_string().contains("FULL-TEXT"));
 }
+
+#[tokio::test]
+async fn day_table_does_not_pass_the_template_off_as_the_day() {
+    let db = setup().await;
+    let mut conn = conn_of(&db).await;
+    let day = date(2026, 8, 4);
+    for (on, answers) in [
+        (day - 1.day(), json!({})),
+        (day, json!({"where": "remote"})),
+    ] {
+        signals_service::set_day_context(
+            &mut conn,
+            on,
+            answers,
+            Some(json!({"where": "office", "gym": true})),
+            "template",
+        )
+        .await
+        .expect("ctx");
+    }
+    conn.execute(
+        "INSERT INTO garmin_activities (external_id, activity_type, date, domain, source) VALUES (?, ?, ?, ?, ?)",
+        vitals_core::params!["a1", "strength_training", day, "garmin", "garmin_api"],
+    )
+    .await
+    .expect("activity");
+    let ctx = digest_service::assemble_context(&mut conn, Some(day), 2, "closed_period", None, 90)
+        .await
+        .expect("context");
+    assert_eq!(ctx["days"][0]["day"], json!({}));
+    assert_eq!(
+        ctx["days"][1]["day"],
+        json!({"where": "remote", "gym": true})
+    );
+}

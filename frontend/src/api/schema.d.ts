@@ -7931,6 +7931,11 @@ export interface components {
             followUpDate?: string | null;
             kind: components["schemas"]["MedicalRecordKind"];
             labConfirm?: components["schemas"]["MedicalRecordLabConfirmInput"] | null;
+            /**
+             * Override
+             * @default false
+             */
+            override: boolean;
             /** Raw Payload Id */
             rawPayloadId?: number | null;
             /** Recommendations */
@@ -16646,4 +16651,4 @@ export interface operations {
     };
 }
 
-// openapi.json sha256: dbe9cc0d615d0b6e177327cf0e010451ee8ff0522d0ad591df23e54f31350385
+// openapi.json sha256: 613b7b9da523e31e5af7b7faec913b51bbf0eb9208f8986348362105024133b4

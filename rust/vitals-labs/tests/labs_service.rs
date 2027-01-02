@@ -1347,3 +1347,50 @@ async fn classify_marker_category_uses_dictionary_and_remaps_hrt_panel() {
     assert_eq!(off["markers"][0]["groupKey"], "hormones");
     assert_eq!(off["markers"][0]["group"], "Гормоны");
 }
+
+#[tokio::test]
+async fn renamed_and_respelled_markers_keep_one_alert() {
+    let mut t = common::setup().await;
+    let first = labs_service::add_result(
+        &mut t.conn,
+        add(day(), "Density", 1.005).range(Some(1.01), Some(1.025)),
+    )
+    .await
+    .unwrap();
+    labs_service::add_result(
+        &mut t.conn,
+        add(day(), "Средний объём", 100.5).range(Some(81.0), Some(100.0)),
+    )
+    .await
+    .unwrap();
+    labs_service::refresh_alerts(&mut t.conn, Some(day()), None, None)
+        .await
+        .unwrap();
+    t.conn
+        .execute(
+            "UPDATE lab_results SET marker = ? WHERE id = ?",
+            vitals_core::params!["Relative density", first.id],
+        )
+        .await
+        .unwrap();
+    let later = day() + 30.days();
+    labs_service::add_result(
+        &mut t.conn,
+        add(later, "Средний объем", 100.6).range(Some(81.0), Some(100.0)),
+    )
+    .await
+    .unwrap();
+    labs_service::refresh_alerts(&mut t.conn, Some(later), None, None)
+        .await
+        .unwrap();
+    let mut entities: Vec<String> = core_alerts::list_active(&mut t.conn, Some("labs"))
+        .await
+        .unwrap()
+        .iter()
+        .filter(|a| a.str("alert_key").as_deref() == Some(labs_service::OUT_OF_RANGE_KEY))
+        .map(|a| a.opt_str("entity_ref").unwrap_or_default())
+        .map(|e| e.split(':').next().unwrap_or_default().to_string())
+        .collect();
+    entities.sort();
+    assert_eq!(entities, vec!["Relative density", "Средний объем"]);
+}

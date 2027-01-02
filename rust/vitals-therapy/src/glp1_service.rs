@@ -151,6 +151,30 @@ async fn fetch_injection(conn: &mut Conn, injection_id: i64) -> CoreResult<Optio
         .transpose()
 }
 
+/// A second injection on one date is nearly always the same one logged twice,
+/// in the app and through MCP. It is saved only with an explicit override.
+async fn refuse_same_day_injection(conn: &mut Conn, on_date: Date) -> CoreResult<()> {
+    let logged = list_injections_range(conn, Some(on_date), Some(on_date), 1).await?;
+    let Some(existing) = logged.first() else {
+        return Ok(());
+    };
+    let message = i18n::t(
+        "glp1.duplicate_injection",
+        &[
+            ("date", on_date.to_string()),
+            ("dose", i18n::decimal(&py_format_g(existing.dose_mg))),
+        ],
+    );
+    Err(CoreError::conflict(
+        message.clone(),
+        vec![conflict_engine::Violation::duplicate(
+            Domain::Glp1.as_str(),
+            message,
+            json!({"injection_id": existing.id}),
+        )],
+    ))
+}
+
 pub async fn log_injection(conn: &mut Conn, input: &InjectionInput) -> CoreResult<Injection> {
     let validated = validate_injection(
         &input.drug,
@@ -159,6 +183,9 @@ pub async fn log_injection(conn: &mut Conn, input: &InjectionInput) -> CoreResul
         input.site_x,
         input.site_y,
     )?;
+    if !input.override_ {
+        refuse_same_day_injection(conn, input.on_date).await?;
+    }
     conflict_engine::enforce(
         conn,
         Domain::Glp1.as_str(),

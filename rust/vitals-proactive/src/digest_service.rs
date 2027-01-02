@@ -11,6 +11,7 @@ use serde_json::{json, Map, Value};
 use vitals_care::{skincare_service, supplements_service};
 use vitals_core::alerts_service;
 use vitals_core::body_metrics::{self, HEADLINE_KEYS};
+use vitals_core::conflict_registrations::owner_today;
 use vitals_core::db::{Conn, Db, DbRow, DbRowHelpers, SqlVal};
 use vitals_core::enums::Source;
 use vitals_core::errors::{CoreError, CoreResult};
@@ -1313,7 +1314,8 @@ pub async fn assemble_context_at(
         };
         headline.insert(
             "advice".into(),
-            garmin_service::recovery_advice(g.as_ref())
+            garmin_service::recovery_advice_for(conn, g.as_ref())
+                .await?
                 .map(Value::String)
                 .unwrap_or(Value::Null),
         );
@@ -2910,6 +2912,7 @@ pub async fn assemble_context_at(
                     .push(activity.clone());
             }
         }
+        let owner_today = owner_today(conn).await?;
         let by_date_day: HashMap<Date, &DbRow> = day_rows
             .iter()
             .filter_map(|r| Some((r.date("date")?, r)))
@@ -2994,6 +2997,12 @@ pub async fn assemble_context_at(
                 .cloned()
                 .unwrap_or_default();
             let activities = by_date_activities.get(&d).cloned().unwrap_or_default();
+            let trained = !workouts.is_empty()
+                || activities.iter().any(|a| {
+                    a.activity_type
+                        .as_deref()
+                        .is_some_and(|kind| kind.contains("strength"))
+                });
             let measurement = by_date_measurement.get(&d);
             let nutrition_day = nutrition_day_totals(&meals);
             let last_meal_time = meals
@@ -3083,8 +3092,14 @@ pub async fn assemble_context_at(
                 let planned = as_object(Some(&row.opt_json("planned").unwrap_or(Value::Null)));
                 let answers = as_object(Some(&row.opt_json("answers").unwrap_or(Value::Null)));
                 let mut resolved = Map::new();
+                // A day that is over is described by what happened: an answer, or
+                // a recorded session. The template only said what was expected.
                 for (k, v) in planned {
-                    resolved.insert(k, v);
+                    if d >= owner_today {
+                        resolved.insert(k, v);
+                    } else if k == "gym" && trained {
+                        resolved.insert(k, Value::Bool(true));
+                    }
                 }
                 for (k, v) in answers {
                     resolved.insert(k, v);

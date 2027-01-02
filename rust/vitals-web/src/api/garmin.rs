@@ -441,7 +441,9 @@ async fn read_recovery_overview_inner(state: Arc<AppState>) -> ApiResult<Respons
         "active_calories": latest.as_ref().and_then(|d| d.active_calories),
     });
 
-    let advice = garmin_service::recovery_advice(latest.as_ref());
+    let advice = garmin_service::recovery_advice_for(&mut conn, latest.as_ref())
+        .await
+        .map_err(ApiError::from)?;
 
     let body = json!({
         "date": date_shown.strftime("%Y-%m-%d").to_string(),

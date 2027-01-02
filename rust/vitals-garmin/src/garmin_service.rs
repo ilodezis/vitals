@@ -42,6 +42,11 @@ pub const SYNC_BUSY: &str = "busy";
 pub const SLEEP_SCORE_FLOOR: f64 = 60.0;
 pub const BODY_BATTERY_FLOOR: f64 = 40.0;
 pub const SPO2_FLOOR: f64 = 90.0;
+/// Minutes of a night below [`SPO2_FLOOR`] that make it worth a remark. A few
+/// stray wrist readings add up to 3–4 minutes; a real dip runs to 25 and more.
+pub const SPO2_LOW_MINUTES: f64 = 15.0;
+/// Longest stretch one SpO2 sample speaks for; a wider gap is missing data.
+const SPO2_SAMPLE_MAX_MINUTES: f64 = 2.0;
 
 pub const NORM_WINDOW_DAYS: i64 = 60;
 pub const NORM_MIN_DAYS: usize = 14;
@@ -2390,8 +2395,50 @@ pub async fn ingest_health_auto_export(
 }
 
 // ── Reads / advice ───────────────────────────────────────────────────────────
+/// Minutes of `on_date`'s night spent below [`SPO2_FLOOR`], or None when the
+/// night has no SpO2 curve: its lowest point alone says nothing about length.
+pub async fn spo2_low_minutes(conn: &mut Conn, on_date: Date) -> CoreResult<Option<f64>> {
+    let samples = list_intraday(
+        conn,
+        Some(on_date),
+        Some(on_date),
+        Some(&[SERIES_SLEEP_SPO2]),
+        None,
+    )
+    .await?;
+    if samples.is_empty() {
+        return Ok(None);
+    }
+    let mut minutes = 0.0;
+    for (i, sample) in samples.iter().enumerate() {
+        if sample.value >= SPO2_FLOOR {
+            continue;
+        }
+        let gap = samples.get(i + 1).map_or(1.0, |next| {
+            next.ts.duration_since(sample.ts).as_secs_f64() / 60.0
+        });
+        minutes += gap.clamp(0.0, SPO2_SAMPLE_MAX_MINUTES);
+    }
+    Ok(Some(minutes))
+}
+
+/// [`recovery_advice`] for a stored day, with the length of its SpO2 dips.
+pub async fn recovery_advice_for(
+    conn: &mut Conn,
+    daily: Option<&GarminDaily>,
+) -> CoreResult<Option<String>> {
+    let low_minutes = match daily {
+        Some(day) => spo2_low_minutes(conn, day.date).await?,
+        None => None,
+    };
+    Ok(recovery_advice(daily, low_minutes))
+}
+
 /// Passive recovery hint for the training block, or None when recovery is fine.
-pub fn recovery_advice(daily: Option<&GarminDaily>) -> Option<String> {
+pub fn recovery_advice(
+    daily: Option<&GarminDaily>,
+    spo2_low_minutes: Option<f64>,
+) -> Option<String> {
     let daily = daily?;
     let mut notes: Vec<String> = Vec::new();
     if let Some(score) = daily.sleep_score {
@@ -2413,13 +2460,11 @@ pub fn recovery_advice(daily: Option<&GarminDaily>) -> Option<String> {
             }
         }
     }
-    if let Some(spo2) = daily.spo2_lowest {
-        if (spo2 as f64) < SPO2_FLOOR {
-            notes.push(i18n::t(
-                "alert.recovery_spo2",
-                &[("value", spo2.to_string())],
-            ));
-        }
+    if let Some(minutes) = spo2_low_minutes.filter(|m| *m >= SPO2_LOW_MINUTES) {
+        notes.push(i18n::t(
+            "alert.recovery_spo2",
+            &[("minutes", format!("{minutes:.0}"))],
+        ));
     }
     if let Some(bd) = &daily.breathing_disruption {
         if !bd.is_empty() && bd != "NONE" {
